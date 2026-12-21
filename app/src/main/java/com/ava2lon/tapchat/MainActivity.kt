@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ava2lon.tapchat.data.remote.AuthRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.launch
 
