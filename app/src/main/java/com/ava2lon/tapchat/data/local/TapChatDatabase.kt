@@ -2,8 +2,29 @@ package com.ava2lon.tapchat.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ConversationEntity::class, MessageEntity::class], version = 1, exportSchema = true)
+@Database(entities = [ConversationEntity::class, MessageEntity::class], version = 2, exportSchema = true)
 abstract class TapChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
+
+    companion object {
+        /**
+         * Preserve existing rows but leave their accountId empty. They are not
+         * visible to any authenticated account until an explicit safe migration
+         * or account ownership decision is made.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE conversations ADD COLUMN accountId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE messages ADD COLUMN accountId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("DROP INDEX IF EXISTS index_messages_conversationId_createdAt")
+                db.execSQL("DROP INDEX IF EXISTS index_messages_syncState_createdAt")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_conversations_accountId_updatedAt ON conversations(accountId, updatedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_messages_accountId_conversationId_createdAt ON messages(accountId, conversationId, createdAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_messages_accountId_syncState_createdAt ON messages(accountId, syncState, createdAt)")
+            }
+        }
+    }
 }
