@@ -44,8 +44,8 @@ jobs:
         run: yes | sdkmanager --licenses
       - name: Install Android SDK packages
         run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-      - name: Run unit tests
-        run: gradle testDebugUnitTest
+      - name: Compile Kotlin and run unit tests
+        run: gradle compileDebugKotlin testDebugUnitTest --stacktrace
       - name: Assemble debug APK
         run: gradle assembleDebug
       - name: Build release bundle
