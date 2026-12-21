@@ -15,7 +15,7 @@ class MessageRealtimeListener(private val client: SupabaseClient) {
         scope: CoroutineScope,
         onInsert: suspend (PostgresAction.Insert) -> Unit
     ) {
-        val channel = client.channel("tapchat:messages")
+        val channel = client.realtime.channel("tapchat:messages")
         channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "messages"
         }
