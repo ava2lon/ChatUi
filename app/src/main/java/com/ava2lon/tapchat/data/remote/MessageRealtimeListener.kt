@@ -1,0 +1,24 @@
+package com.ava2lon.tapchat.data.remote
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.realtime.PostgresAction
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+
+/**
+ * Realtime is the low-latency event path. Callers must reconcile missed events
+ * from PostgreSQL after reconnecting; a socket event is never the only copy.
+ */
+class MessageRealtimeListener(private val client: SupabaseClient) {
+    suspend fun observe(
+        scope: CoroutineScope,
+        onInsert: suspend (PostgresAction.Insert) -> Unit
+    ) {
+        val channel = client.channel("tapchat:messages")
+        channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public")
+            .onEach { action -> onInsert(action) }
+            .launchIn(scope)
+        channel.subscribe()
+    }
+}
