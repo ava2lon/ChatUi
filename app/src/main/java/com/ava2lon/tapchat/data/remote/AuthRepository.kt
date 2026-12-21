@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.data.remote
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 
 /**
