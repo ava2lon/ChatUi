@@ -19,6 +19,9 @@ object TapChatDatabaseProvider {
                 context.applicationContext,
                 TapChatDatabase::class.java,
                 "tapchat.db"
-            ).build().also { instance = it }
+            )
+                .addMigrations(TapChatDatabase.MIGRATION_1_2)
+                .build()
+                .also { instance = it }
         }
 }
