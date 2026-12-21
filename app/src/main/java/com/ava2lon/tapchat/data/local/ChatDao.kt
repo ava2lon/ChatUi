@@ -8,11 +8,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChatDao {
-    @Query("SELECT * FROM conversations ORDER BY updatedAt DESC")
-    fun observeConversations(): Flow<List<ConversationEntity>>
+    @Query("SELECT * FROM conversations WHERE accountId = :accountId ORDER BY updatedAt DESC")
+    fun observeConversations(accountId: String): Flow<List<ConversationEntity>>
 
-    @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY createdAt ASC")
-    fun observeMessages(conversationId: String): Flow<List<MessageEntity>>
+    @Query("SELECT * FROM messages WHERE accountId = :accountId AND conversationId = :conversationId ORDER BY createdAt ASC")
+    fun observeMessages(accountId: String, conversationId: String): Flow<List<MessageEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertConversation(conversation: ConversationEntity)
@@ -23,12 +23,12 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMessage(message: MessageEntity)
 
-    @Query("SELECT * FROM messages WHERE syncState = 'PENDING' ORDER BY createdAt ASC LIMIT :limit")
-    suspend fun pendingMessages(limit: Int = 100): List<MessageEntity>
+    @Query("SELECT * FROM messages WHERE accountId = :accountId AND syncState = 'PENDING' ORDER BY createdAt ASC LIMIT :limit")
+    suspend fun pendingMessages(accountId: String, limit: Int = 100): List<MessageEntity>
 
-    @Query("UPDATE messages SET syncState = :state WHERE id = :messageId")
-    suspend fun updateSyncState(messageId: String, state: String)
+    @Query("UPDATE messages SET syncState = :state WHERE accountId = :accountId AND id = :messageId")
+    suspend fun updateSyncState(accountId: String, messageId: String, state: String)
 
-    @Query("DELETE FROM messages WHERE conversationId = :conversationId")
-    suspend fun clearLocalConversation(conversationId: String)
+    @Query("DELETE FROM messages WHERE accountId = :accountId AND conversationId = :conversationId")
+    suspend fun clearLocalConversation(accountId: String, conversationId: String)
 }
