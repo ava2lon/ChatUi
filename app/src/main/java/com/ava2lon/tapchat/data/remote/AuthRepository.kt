@@ -1,0 +1,32 @@
+package com.ava2lon.tapchat.data.remote
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.providers.builtin.Email
+
+/**
+ * Thin authentication boundary. Supabase Auth owns credentials and refresh
+ * tokens; the application never writes passwords into Room or preferences.
+ */
+class AuthRepository(private val client: SupabaseClient) {
+    suspend fun signIn(email: String, password: String) {
+        require(email.isNotBlank()) { "Enter your email address." }
+        require(password.isNotBlank()) { "Enter your password." }
+        client.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    suspend fun signUp(email: String, password: String) {
+        require(email.isNotBlank()) { "Enter your email address." }
+        require(password.length >= 8) { "Use a password with at least 8 characters." }
+        client.auth.signUpWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    suspend fun signOut() {
+        client.auth.signOut()
+    }
+}
