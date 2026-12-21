@@ -5,14 +5,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -20,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,12 +32,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ava2lon.tapchat.data.local.TapChatDatabaseProvider
 import com.ava2lon.tapchat.data.remote.AuthRepository
+import com.ava2lon.tapchat.data.remote.DirectoryRepository
+import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -55,6 +64,9 @@ class MainActivity : ComponentActivity() {
 private fun TapChatApp() {
     val client = remember { SupabaseClientProvider.get() }
     val authRepository = remember(client) { AuthRepository(client) }
+    val context = LocalContext.current
+    val dao = remember(context) { TapChatDatabaseProvider.get(context).chatDao() }
+    val directoryRepository = remember(client, dao) { DirectoryRepository(client, dao) }
     val scope = rememberCoroutineScope()
 
     var email by remember { mutableStateOf("") }
@@ -62,12 +74,31 @@ private fun TapChatApp() {
     var isRegistering by remember { mutableStateOf(false) }
     var isSignedIn by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
+    var accountId by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
+    var isSearching by remember { mutableStateOf(false) }
+    var selectedConversationId by remember { mutableStateOf<String?>(null) }
+
+    val conversations by dao.observeConversations(accountId).collectAsState(initial = emptyList())
 
     LaunchedEffect(client) {
         client.auth.sessionStatus.collect { status ->
             isSignedIn = status is SessionStatus.Authenticated
+            if (!isSignedIn) accountId = ""
             isLoading = false
+        }
+    }
+
+    LaunchedEffect(isSignedIn) {
+        if (isSignedIn) {
+            try {
+                accountId = directoryRepository.currentAccountId()
+                directoryRepository.refreshConversations(accountId)
+            } catch (error: Exception) {
+                message = error.message ?: "Unable to load your conversations."
+            }
         }
     }
 
@@ -100,25 +131,136 @@ private fun TapChatApp() {
     }
 
     if (isSignedIn) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("TapChat", fontSize = 34.sp, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(12.dp))
-            Text("You're signed in. Your conversations will be stored on this device.")
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = {
-                    runAuth({ authRepository.signOut() }, "Signed out.")
-                },
-                enabled = !isLoading
+        selectedConversationId?.let { conversationId ->
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(if (isLoading) "Signing out…" else "Sign out")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                    TextButton(onClick = { selectedConversationId = null }) {
+                        Text("Back to chats")
+                    }
+                }
+                Text("Conversation", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(12.dp))
+                Text("Conversation ID: $conversationId", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(12.dp))
+                Text("The conversation is created and saved locally. Message history and sending are the next implementation stage.")
             }
-            message?.let { Text(it, Modifier.padding(top = 12.dp)) }
+            return
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("TapChat", fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary)
+                TextButton(
+                    onClick = { runAuth({ authRepository.signOut() }, "Signed out.") },
+                    enabled = !isLoading
+                ) {
+                    Text(if (isLoading) "Please wait…" else "Sign out")
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text("Find people", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Search by display name") },
+                    singleLine = true
+                )
+                Spacer(Modifier.padding(4.dp))
+                Button(
+                    onClick = {
+                        scope.launch {
+                            isSearching = true
+                            message = null
+                            try {
+                                searchResults = directoryRepository.searchProfiles(searchQuery)
+                                if (searchResults.isEmpty()) message = "No matching users found. Enter at least two characters."
+                            } catch (error: Exception) {
+                                message = error.message ?: "User search failed."
+                            } finally {
+                                isSearching = false
+                            }
+                        }
+                    },
+                    enabled = !isSearching && searchQuery.trim().length >= 2
+                ) {
+                    Text(if (isSearching) "…" else "Search")
+                }
+            }
+
+            if (searchResults.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.height(180.dp)) {
+                    items(searchResults, key = { it.id }) { profile ->
+                        ProfileResultRow(
+                            profile = profile,
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        val id = directoryRepository.createDirectConversation(profile.id)
+                                        selectedConversationId = id
+                                        searchResults = emptyList()
+                                        searchQuery = ""
+                                        message = null
+                                    } catch (error: Exception) {
+                                        message = error.message ?: "Could not start this conversation."
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            message?.let {
+                Text(it, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(vertical = 6.dp))
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Divider()
+            Spacer(Modifier.height(12.dp))
+            Text("Chats", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+
+            if (accountId.isBlank()) {
+                CircularProgressIndicator()
+            } else if (conversations.isEmpty()) {
+                Text("No conversations yet. Search for someone above to start a chat.")
+            } else {
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(conversations, key = { it.id }) { conversation ->
+                        TextButton(
+                            onClick = { selectedConversationId = conversation.id },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(
+                                    conversation.title ?: if (conversation.kind == "direct") "Direct chat" else "Group chat",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(conversation.kind, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
         }
         return
     }
@@ -165,10 +307,7 @@ private fun TapChatApp() {
                         "Registration submitted. Check your email if confirmation is required."
                     )
                 } else {
-                    runAuth(
-                        { authRepository.signIn(email, password) },
-                        "Signed in."
-                    )
+                    runAuth({ authRepository.signIn(email, password) }, "Signed in.")
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -193,9 +332,20 @@ private fun TapChatApp() {
                 else "New to TapChat? Create account")
         }
         message?.let {
-            Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun ProfileResultRow(profile: ProfileDto, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(profile.displayName, fontWeight = FontWeight.SemiBold)
+            profile.username?.let {
+                Text("@$it", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
