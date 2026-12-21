@@ -6,6 +6,8 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import java.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Remote directory operations. Conversation summaries are immediately copied
@@ -23,8 +25,13 @@ class DirectoryRepository(
         val normalized = query.trim()
         if (normalized.length < 2) return emptyList()
 
+        val params = Json.encodeToJsonElement(
+            ProfileSearchParams.serializer(),
+            ProfileSearchParams(query = normalized)
+        ).jsonObject
+
         return client.postgrest
-            .rpc("search_profiles", ProfileSearchParams(query = normalized))
+            .rpc("search_profiles", params)
             .decodeList<ProfileDto>()
     }
 
@@ -34,14 +41,16 @@ class DirectoryRepository(
             "Choose another TapChat user."
         }
 
-        val result = client.postgrest
-            .rpc(
-                "create_conversation_result",
-                ConversationCreateParams(
-                    kind = "direct",
-                    participantIds = listOf(accountId, otherUserId)
-                )
+        val params = Json.encodeToJsonElement(
+            ConversationCreateParams.serializer(),
+            ConversationCreateParams(
+                kind = "direct",
+                participantIds = listOf(accountId, otherUserId)
             )
+        ).jsonObject
+
+        val result = client.postgrest
+            .rpc("create_conversation_result", params)
             .decodeList<CreatedConversationDto>()
             .singleOrNull()
             ?: throw IllegalStateException("TapChat did not return the new conversation.")
@@ -50,8 +59,9 @@ class DirectoryRepository(
         return result.conversationId
     }
 
-    suspend fun refreshConversations(accountId: String = currentAccountId()) {
-        require(accountId == currentAccountId()) {
+    suspend fun refreshConversations(accountId: String? = null) {
+        val resolvedAccountId = accountId ?: currentAccountId()
+        require(resolvedAccountId == currentAccountId()) {
             "Conversation refresh account does not match the signed-in account."
         }
 
@@ -61,13 +71,13 @@ class DirectoryRepository(
 
         remoteConversations.forEach { remote ->
             val updatedAt = runCatching {
-                Instant.parse(remote.updatedAt).toEpochMilliseconds()
+                Instant.parse(remote.updatedAt).toEpochMilli()
             }.getOrDefault(System.currentTimeMillis())
 
             dao.upsertConversation(
                 ConversationEntity(
                     id = remote.id,
-                    accountId = accountId,
+                    accountId = resolvedAccountId,
                     title = remote.title,
                     kind = remote.kind,
                     updatedAt = updatedAt
