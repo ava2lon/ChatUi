@@ -6,9 +6,13 @@ plugins {
 }
 
 val supabaseUrl = providers.gradleProperty("SUPABASE_URL")
-    .orElse(providers.environmentVariable("SUPABASE_URL")).orElse("").get()
+    .orElse(providers.environmentVariable("SUPABASE_URL"))
+    .orElse("https://agwilnbnaswwxnrtjjxv.supabase.co")
+    .get()
 val supabasePublishableKey = providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY")
-    .orElse(providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY")).orElse("").get()
+    .orElse(providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY"))
+    .orElse("sb_publishable_vFYCJkCcZjwHlaErws-3HQ_GZFOaiBv")
+    .get()
 
 android {
     namespace = "com.ava2lon.tapchat"
