@@ -5,7 +5,7 @@ import com.ava2lon.tapchat.data.local.ConversationEntity
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
-import kotlinx.datetime.Instant
+import java.time.Instant
 
 /**
  * Remote directory operations. Conversation summaries are immediately copied
