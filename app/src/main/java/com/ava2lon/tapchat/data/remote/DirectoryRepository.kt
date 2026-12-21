@@ -1,0 +1,78 @@
+package com.ava2lon.tapchat.data.remote
+
+import com.ava2lon.tapchat.data.local.ChatDao
+import com.ava2lon.tapchat.data.local.ConversationEntity
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.datetime.Instant
+
+/**
+ * Remote directory operations. Conversation summaries are immediately copied
+ * into Room; UI should observe Room rather than render network responses.
+ */
+class DirectoryRepository(
+    private val client: SupabaseClient,
+    private val dao: ChatDao
+) {
+    suspend fun currentAccountId(): String =
+        client.auth.currentSessionOrNull()?.user?.id
+            ?: throw IllegalStateException("Your TapChat session has expired. Sign in again.")
+
+    suspend fun searchProfiles(query: String): List<ProfileDto> {
+        val normalized = query.trim()
+        if (normalized.length < 2) return emptyList()
+
+        return client.postgrest
+            .rpc("search_profiles", ProfileSearchParams(query = normalized))
+            .decodeList<ProfileDto>()
+    }
+
+    suspend fun createDirectConversation(otherUserId: String): String {
+        val accountId = currentAccountId()
+        require(otherUserId.isNotBlank() && otherUserId != accountId) {
+            "Choose another TapChat user."
+        }
+
+        val result = client.postgrest
+            .rpc(
+                "create_conversation_result",
+                ConversationCreateParams(
+                    kind = "direct",
+                    participantIds = listOf(accountId, otherUserId)
+                )
+            )
+            .decodeList<CreatedConversationDto>()
+            .singleOrNull()
+            ?: throw IllegalStateException("TapChat did not return the new conversation.")
+
+        refreshConversations(accountId)
+        return result.conversationId
+    }
+
+    suspend fun refreshConversations(accountId: String = currentAccountId()) {
+        require(accountId == currentAccountId()) {
+            "Conversation refresh account does not match the signed-in account."
+        }
+
+        val remoteConversations = client.postgrest
+            .rpc("list_my_conversations")
+            .decodeList<ConversationSummaryDto>()
+
+        remoteConversations.forEach { remote ->
+            val updatedAt = runCatching {
+                Instant.parse(remote.updatedAt).toEpochMilliseconds()
+            }.getOrDefault(System.currentTimeMillis())
+
+            dao.upsertConversation(
+                ConversationEntity(
+                    id = remote.id,
+                    accountId = accountId,
+                    title = remote.title,
+                    kind = remote.kind,
+                    updatedAt = updatedAt
+                )
+            )
+        }
+    }
+}
