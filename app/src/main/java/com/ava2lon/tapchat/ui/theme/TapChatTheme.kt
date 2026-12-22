@@ -142,11 +142,24 @@ object TapChatPalette {
     val BrandContainer = TapChatColor.BrandContainer
     val BrandOnContainer = TapChatColor.BrandOnContainer
 
-    val Online = if (MaterialTheme.colorScheme.isDark) TapChatColor.Dark.Online else TapChatColor.Light.Online
-    val Offline = if (MaterialTheme.colorScheme.isDark) TapChatColor.Dark.Offline else TapChatColor.Light.Offline
-    val Typing = if (MaterialTheme.colorScheme.isDark) TapChatColor.Dark.Typing else TapChatColor.Light.Typing
+    @Composable
+    fun Online(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.Online else TapChatColor.Light.Online
 
-    val OutgoingBubble = if (MaterialTheme.colorScheme.isDark) TapChatColor.Dark.OutgoingBubble else TapChatColor.Light.OutgoingBubble
-    val IncomingBubble = if (MaterialTheme.colorScheme.isDark) TapChatColor.Dark.IncomingBubble else TapChatColor.Light.IncomingBubble
-    val IncomingBubbleBorder = if (MaterialTheme.colorScheme.isDark) TapChatColor.Dark.IncomingBubbleBorder else TapChatColor.Light.IncomingBubbleBorder
+    @Composable
+    fun Offline(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.Offline else TapChatColor.Light.Offline
+
+    @Composable
+    fun Typing(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.Typing else TapChatColor.Light.Typing
+
+    @Composable
+    fun OutgoingBubble(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.OutgoingBubble else TapChatColor.Light.OutgoingBubble
+
+    @Composable
+    fun IncomingBubble(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.IncomingBubble else TapChatColor.Light.IncomingBubble
+
+    @Composable
+    fun IncomingBubbleBorder(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.IncomingBubbleBorder else TapChatColor.Light.IncomingBubbleBorder
+
+    @Composable
+    fun TextOnBubble(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.TextOnBubble else TapChatColor.Light.TextOnBubble
 }

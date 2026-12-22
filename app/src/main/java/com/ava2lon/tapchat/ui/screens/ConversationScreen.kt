@@ -79,8 +79,8 @@ fun ConversationScreen(
             ) {
                 Text(text = "Conversation", style = TapChatType.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.size(8.dp).background(TapChatPalette.Online, com.ava2lon.tapchat.ui.theme.TapChatShape.Full))
-                Text(text = "online", style = TapChatType.bodySmall, color = TapChatPalette.Online)
+                Box(modifier = Modifier.size(8.dp).background(TapChatPalette.Online(), com.ava2lon.tapchat.ui.theme.TapChatShape.Full))
+                Text(text = "online", style = TapChatType.bodySmall, color = TapChatPalette.Online())
             }
             Row {
                 Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,

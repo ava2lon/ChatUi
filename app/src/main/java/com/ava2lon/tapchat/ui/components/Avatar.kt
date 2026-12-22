@@ -83,7 +83,7 @@ fun Avatar(
 private fun PresenceBadge(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.size(10.dp)
-            .background(TapChatPalette.Online, CircleShape)
+            .background(TapChatPalette.Online(), CircleShape)
             .border(2.dp, if (MaterialTheme.colorScheme.isDark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface, CircleShape)
     )
 }

@@ -26,7 +26,7 @@ import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
-import com.ava2lon.tapchat.ui.theme.TapChatPalette.TextOnBubble
+
 import java.text.DateFormat
 import java.util.Locale
 
@@ -46,9 +46,9 @@ fun MessageBubble(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val bubbleColor = if (isOutgoing) Brand else TapChatPalette.IncomingBubble
-    val textColor = if (isOutgoing) TextOnBubble else MaterialTheme.colorScheme.onSurface
-    val border = if (isOutgoing) null else TapChatPalette.IncomingBubbleBorder
+    val bubbleColor = if (isOutgoing) Brand else TapChatPalette.IncomingBubble()
+    val textColor = if (isOutgoing) TapChatPalette.TextOnBubble() else MaterialTheme.colorScheme.onSurface
+    val border = if (isOutgoing) null else TapChatPalette.IncomingBubbleBorder()
 
     val contentModifier = Modifier
         .then(modifier)
@@ -90,7 +90,7 @@ fun MessageBubble(
                     Text(
                         text = senderName,
                         style = TapChatType.labelSmall,
-                        color = TapChatPalette.Typing,
+                        color = TapChatPalette.Typing(),
                         modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
                     )
                 }
