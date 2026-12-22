@@ -22,7 +22,6 @@ import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
-import com.ava2lon.tapchat.ui.components.TapChatBottomNavigation
 import com.ava2lon.tapchat.ui.screens.ChatsScreen
 import com.ava2lon.tapchat.ui.screens.ConversationScreen
 import com.ava2lon.tapchat.ui.screens.UpdatesScreen
@@ -95,7 +94,6 @@ fun TapChatNavigator(
             if (selectedTab == Tab.Chats && selectedConversationId == null && !startNewConversation) {
                 FloatingActionButton(
                     onClick = onNewConversation,
-                    backgroundColor = Brand,
                     containerColor = Brand
                 ) {
                     androidx.compose.material3.Icon(
