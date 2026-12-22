@@ -1,7 +1,6 @@
 package com.ava2lon.tapchat.ui.theme
 
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import import androidx.compose.ui.unit.sp
@@ -16,7 +15,7 @@ object TapChatType {
     private const val BodyFamily = "sans-serif"
 
     val displayLarge = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         letterSpacing = (-0.25).sp,
@@ -64,7 +63,7 @@ object TapChatType {
     )
 
     val bodyLarge = TextStyle(
-        fontFamily = FontFamily(Font(BodyFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 18.sp,
         letterSpacing = 0.sp,
