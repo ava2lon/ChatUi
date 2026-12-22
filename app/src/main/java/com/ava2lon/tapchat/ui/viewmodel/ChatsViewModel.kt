@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runCatching
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 
@@ -30,7 +29,7 @@ class ChatsViewModel(
     private val accountId: String
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ChatsUiState.Loading)
+    private val _uiState = MutableStateFlow<ChatsUiState>(ChatsUiState.Loading)
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
     var searchQuery by mutableStateOf("")

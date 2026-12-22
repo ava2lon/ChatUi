@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runCatching
 
 /**
  * Authentication state and operations. Credentials live only in Supabase Auth
@@ -15,7 +14,7 @@ import kotlinx.coroutines.runCatching
  */
 class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AuthUiState.Loading)
+    private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Loading)
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     init {

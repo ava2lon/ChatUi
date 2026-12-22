@@ -63,7 +63,7 @@ fun Avatar(
                     modifier = Modifier.size(8.dp),
                     color = TapChatPalette.Online(),
                     shape = CircleShape
-                )
+                ) { }
             }
         }
     }

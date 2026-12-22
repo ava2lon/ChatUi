@@ -12,11 +12,11 @@ import com.ava2lon.tapchat.data.local.MessageWorkScheduler
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
 import com.ava2lon.tapchat.data.remote.MessageRealtimeListener
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
+import com.ava2lon.tapchat.ui.components.MessageStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runCatching
 import java.io.InputStream
 
 /**
@@ -31,10 +31,10 @@ class ConversationViewModel(
     private val directoryRepository: DirectoryRepository,
     private val syncRepository: MessageSyncRepository,
     private val realtimeListener: MessageRealtimeListener,
-    context: android.content.Context
+    private val context: android.content.Context
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ConversationUiState.Loading)
+    private val _uiState = MutableStateFlow<ConversationUiState>(ConversationUiState.Loading)
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
 
     private val localAttachmentRepository = LocalAttachmentRepository(dao)
