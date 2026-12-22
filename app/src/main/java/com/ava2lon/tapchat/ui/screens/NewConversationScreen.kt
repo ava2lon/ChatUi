@@ -1,4 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.items
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
