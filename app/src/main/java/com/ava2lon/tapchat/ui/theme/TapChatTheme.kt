@@ -1,8 +1,11 @@
 package com.ava2lon.tapchat.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.TonalElevation
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
@@ -11,6 +14,9 @@ import androidx.compose.ui.unit.dp
 /**
  * TapChat theme entry point. Wraps MaterialTheme with our fixed brand
  * color schemes and typography, then exposes typed color/shape accessors.
+ *
+ * Note: Material 3's Shapes and Typography are final classes, so we build
+ * instances inline rather than subclassing them.
  */
 @Composable
 fun TapChatTheme(
@@ -18,10 +24,12 @@ fun TapChatTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
+    val shapes = TapChatShapes
+    val typography = TapChatTypography
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = TapChatTypography,
-        shapes = TapChatShapes,
+        typography = typography,
+        shapes = shapes,
         content = content
     )
 }
@@ -106,7 +114,7 @@ private fun darkColorScheme() = ColorScheme(
 )
 
 @Stable
-object TapChatTypography : androidx.compose.material3.Typography(
+val TapChatTypography = Typography(
     displayLarge = TapChatType.displayLarge,
     displayMedium = TapChatType.headlineLarge,
     displaySmall = TapChatType.displaySmall,
@@ -125,7 +133,7 @@ object TapChatTypography : androidx.compose.material3.Typography(
 )
 
 @Stable
-object TapChatShapes : androidx.compose.material3.Shapes(
+val TapChatShapes = Shapes(
     extraSmall = TapChatShape.Small,
     small = TapChatShape.Medium,
     medium = TapChatShape.Message,
@@ -135,7 +143,8 @@ object TapChatShapes : androidx.compose.material3.Shapes(
 
 /**
  * Typed accessors so UI code never reaches into MaterialTheme directly for
- * brand semantics.
+ * brand semantics. These are composable functions so they read the current
+ * theme's brightness at composition time.
  */
 object TapChatPalette {
     val Brand = TapChatColor.Brand
@@ -143,23 +152,23 @@ object TapChatPalette {
     val BrandOnContainer = TapChatColor.BrandOnContainer
 
     @Composable
-    fun Online(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.Online else TapChatColor.Light.Online
+    fun Online(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.Online else TapChatColor.Light.Online
 
     @Composable
-    fun Offline(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.Offline else TapChatColor.Light.Offline
+    fun Offline(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.Offline else TapChatColor.Light.Offline
 
     @Composable
-    fun Typing(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.Typing else TapChatColor.Light.Typing
+    fun Typing(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.Typing else TapChatColor.Light.Typing
 
     @Composable
-    fun OutgoingBubble(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.OutgoingBubble else TapChatColor.Light.OutgoingBubble
+    fun OutgoingBubble(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.OutgoingBubble else TapChatColor.Light.OutgoingBubble
 
     @Composable
-    fun IncomingBubble(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.IncomingBubble else TapChatColor.Light.IncomingBubble
+    fun IncomingBubble(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.IncomingBubble else TapChatColor.Light.IncomingBubble
 
     @Composable
-    fun IncomingBubbleBorder(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.IncomingBubbleBorder else TapChatColor.Light.IncomingBubbleBorder
+    fun IncomingBubbleBorder(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.IncomingBubbleBorder else TapChatColor.Light.IncomingBubbleBorder
 
     @Composable
-    fun TextOnBubble(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) TapChatColor.Dark.TextOnBubble else TapChatColor.Light.TextOnBubble
+    fun TextOnBubble(): Color = if (isSystemInDarkTheme()) TapChatColor.Dark.TextOnBubble else TapChatColor.Light.TextOnBubble
 }
