@@ -4,6 +4,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.Serializable
@@ -55,7 +56,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
         val objectPath = "$conversationId/$accountId/${UUID.randomUUID()}"
         client.storage.from(BUCKET).upload(objectPath, bytes) {
             upsert = false
-            contentType = mimeType
+            contentType = ContentType.parse(mimeType)
         }
 
         val params = Json.encodeToJsonElement(
@@ -78,12 +79,15 @@ class AttachmentRepository(private val client: SupabaseClient) {
 
     suspend fun createDownloadUrl(storagePath: String): String {
         require(storagePath.isNotBlank()) { "Attachment path is required." }
-        val accountId = client.auth.currentSessionOrNull()?.user?.id
+        client.auth.currentSessionOrNull()?.user?.id
             ?: throw IllegalStateException("Your TapChat session has expired.")
         val segments = storagePath.split('/')
-        require(segments.size == 3 && segments[0].isNotBlank() && segments[1] == accountId && segments[2].isNotBlank()) {
-            "Attachment path is not scoped to the signed-in account."
-        }
+        require(
+            segments.size == 3 &&
+                segments.all { segment -> runCatching { UUID.fromString(segment) }.isSuccess }
+        ) { "Invalid conversation attachment path." }
+        // Do not require the current user to be the uploader: every conversation
+        // member may download another member's file. Storage RLS is authoritative.
         return client.storage.from(BUCKET).createSignedUrl(
             path = storagePath,
             expiresIn = SIGNED_URL_LIFETIME_MINUTES.minutes
