@@ -152,6 +152,8 @@ class MessageSyncRepository(
         createdAt = Instant.parse(createdAt).toEpochMilli(),
         editedAt = editedAt?.let { Instant.parse(it).toEpochMilli() },
         deletedAt = deletedAt?.let { Instant.parse(it).toEpochMilli() },
-        syncState = state
+        syncState = state,
+        messageType = messageType,
+        metadataJson = metadata.toString()
     )
 }
