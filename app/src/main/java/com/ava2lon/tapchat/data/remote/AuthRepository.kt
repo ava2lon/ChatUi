@@ -27,6 +27,21 @@ class AuthRepository(private val client: SupabaseClient) {
         }
     }
 
+    suspend fun sendPasswordReset(email: String) {
+        require(email.isNotBlank()) { "Enter your email address." }
+        client.auth.resetPasswordForEmail(
+            email = email.trim(),
+            redirectUrl = "com.ava2lon.tapchat://login-callback"
+        )
+    }
+
+    suspend fun updatePassword(newPassword: String) {
+        require(newPassword.length >= 8) { "Use a password with at least 8 characters." }
+        client.auth.updateUser {
+            password = newPassword
+        }
+    }
+
     suspend fun signOut() {
         client.auth.signOut()
     }
