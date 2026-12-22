@@ -406,7 +406,7 @@ fun ConversationScreen(
                             Text(
                                 when (item.attachmentState) {
                                     "PENDING" -> "Attachment queued · waiting for network"
-                                    "UPLOADING" -> "Uploading attachment…"
+                                    "UPLOADING" -> "Uploading attachment · ${item.uploadProgress}%"
                                     "SENT" -> "Attachment sent"
                                     "FAILED" -> "Attachment upload failed"
                                     else -> item.syncState.lowercase().replaceFirstChar { it.uppercase() }
