@@ -734,6 +734,18 @@ private fun StatusViewerDialog(
                             }
                         }
                     }
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxSize()
+                                .clickable(enabled = index > 0) { index-- }
+                        )
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxSize()
+                                .clickable {
+                                    if (index < statuses.lastIndex) index++ else onDismiss()
+                                }
+                        )
+                    }
                 }
                 Column {
                     if (!status.contentText.isNullOrBlank() && status.mediaType != "text") {
