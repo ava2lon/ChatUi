@@ -71,6 +71,27 @@ class DirectoryRepository(
         refreshConversations(accountId)
     }
 
+    suspend fun fetchConversationReadCursors(
+        accountId: String,
+        conversationId: String
+    ): Map<String, Long?> {
+        require(accountId == currentAccountId()) {
+            "Read receipt account does not match the signed-in account."
+        }
+        val params = Json.encodeToJsonElement(
+            ListConversationReadCursorsParams.serializer(),
+            ListConversationReadCursorsParams(conversationId)
+        ).jsonObject
+        return client.postgrest
+            .rpc("list_conversation_read_cursors", params)
+            .decodeList<ConversationReadCursorDto>()
+            .associate { cursor ->
+                cursor.userId to cursor.lastReadAt?.let { value ->
+                    runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+                }
+            }
+    }
+
     suspend fun refreshConversations(accountId: String? = null) {
         val resolvedAccountId = accountId ?: currentAccountId()
         require(resolvedAccountId == currentAccountId()) {
