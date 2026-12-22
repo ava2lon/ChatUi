@@ -15,6 +15,7 @@ class StatusRepository(private val client: SupabaseClient) {
         const val BUCKET = "status-media"
         const val MAX_MEDIA_BYTES = 50L * 1024L * 1024L
         private const val SIGNED_URL_MINUTES = 15
+        val STATUS_REACTION_EMOJIS = setOf("❤️", "😂", "😮", "😢", "👏", "🔥", "👍", "🙏")
     }
 
     suspend fun listActiveStatuses(): List<StatusDto> {
