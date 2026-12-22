@@ -407,6 +407,7 @@ fun ConversationScreen(
                                 when (item.attachmentState) {
                                     "PENDING" -> "Attachment queued · waiting for network"
                                     "UPLOADING" -> "Uploading attachment · ${item.uploadProgress}%"
+                                    "CANCEL_REQUESTED" -> "Cancelling upload…"
                                     "SENT" -> "Attachment sent"
                                     "FAILED" -> "Attachment upload failed"
                                     else -> item.syncState.lowercase().replaceFirstChar { it.uppercase() }
@@ -427,6 +428,16 @@ fun ConversationScreen(
                                     client = client,
                                     onError = { syncError = it }
                                 )
+                            }
+                            if (item.attachmentState == "UPLOADING" && item.syncState != "CANCEL_REQUESTED") {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        dao.requestAttachmentCancel(accountId, item.id)
+                                    }
+                                }) { Text("Cancel upload") }
+                            }
+                            if (item.syncState == "CANCEL_REQUESTED") {
+                                Text("Cancelling upload…", style = MaterialTheme.typography.labelSmall)
                             }
                             if (item.attachmentState == "FAILED") {
                                 TextButton(onClick = {
