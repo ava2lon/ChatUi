@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +49,7 @@ fun NewConversationScreen(
 ) {
     var query by remember { mutableStateOf("") }
 
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val results = when (state) {
         is ChatsViewModel.ChatsUiState.Success -> state.searchResults
         else -> emptyList()
@@ -89,10 +91,10 @@ fun NewConversationScreen(
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
-                androidx.compose.foundation.lazy.LazyColumn(
+                LazyColumn(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    androidx.compose.foundation.lazy.items(items = results, key = { it.id }) { profile ->
+                    items(items = results, key = { profile -> profile.id }) { profile ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
