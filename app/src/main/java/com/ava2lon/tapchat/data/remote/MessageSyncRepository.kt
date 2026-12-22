@@ -65,7 +65,12 @@ class MessageSyncRepository(
      * on the latest local message, this is not advanced by pending or realtime
      * writes, so an incoming message cannot be skipped by a later local send.
      */
-    suspend fun syncMessagesAfter(accountId: String, conversationId: String, batchSize: Int = 100): Int {
+    suspend fun syncMessagesAfter(
+        accountId: String,
+        conversationId: String,
+        batchSize: Int = 100,
+        maxPages: Int = 5
+    ): Int {
         require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
         require(conversationId.isNotBlank())
         val conversation = dao.getConversation(accountId, conversationId)
@@ -79,7 +84,8 @@ class MessageSyncRepository(
 
         val pageSize = batchSize.coerceIn(1, 100)
         var totalSynced = 0
-        while (true) {
+        var pagesSynced = 0
+        while (pagesSynced < maxPages.coerceAtLeast(1)) {
             val params = Json.encodeToJsonElement(
                 ListMessagesAfterParams.serializer(),
                 ListMessagesAfterParams(
@@ -100,6 +106,7 @@ class MessageSyncRepository(
                 afterId = dto.id
             }
             totalSynced += remote.size
+            pagesSynced++
             if (remote.size < pageSize) break
         }
         return totalSynced
