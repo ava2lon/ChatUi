@@ -49,12 +49,7 @@ class ChatsViewModel(
         }
     }
 
-    fun setSearchQuery(query: String) {
-        searchQuery = query
-        searchProfiles(query)
-    }
-
-    private var directorySearchSnapshot: List<ProfileDto> = emptyList()
+private var directorySearchSnapshot: List<ProfileDto> = emptyList()
 
     fun searchProfiles(query: String) {
         viewModelScope.launch {
@@ -115,16 +110,24 @@ class ChatsViewModel(
         }
     }
 
-    fun createDirectConversation(otherUserId: String): String? {
-        return runCatching {
-            directoryRepository.createDirectConversation(otherUserId)
-        }.getOrNull()
+    fun createDirectConversation(otherUserId: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { directoryRepository.createDirectConversation(otherUserId) }
+            onResult(result.getOrNull())
+            result.exceptionOrNull()?.let { error ->
+                _uiState.value = ChatsUiState.Error(error.message ?: "Could not create conversation")
+            }
+        }
     }
 
-    fun createGroupConversation(title: String, participantIds: List<String>): String? {
-        return runCatching {
-            directoryRepository.createGroupConversation(title, participantIds)
-        }.getOrNull()
+    fun createGroupConversation(title: String, participantIds: List<String>, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { directoryRepository.createGroupConversation(title, participantIds) }
+            onResult(result.getOrNull())
+            result.exceptionOrNull()?.let { error ->
+                _uiState.value = ChatsUiState.Error(error.message ?: "Could not create group")
+            }
+        }
     }
 
     fun markConversationRead(conversationId: String) {

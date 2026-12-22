@@ -1,5 +1,22 @@
 package com.ava2lon.tapchat.ui.components.animations
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,11 +52,13 @@ fun TypingIndicator(
     var dot3 by remember { mutableStateOf(0f) }
 
     LaunchedEffect(Unit) {
-        withFrameNanos { frameTimeMillis ->
-            val t = (frameTimeMillis / 1_000_000_000.0 % 1.4)
-            dot1 = animateBounce(t - 0.0f)
-            dot2 = animateBounce(t - 0.45f)
-            dot3 = animateBounce(t - 0.9f)
+        while (true) {
+            withFrameNanos { frameTimeNanos ->
+                val phase = (frameTimeNanos / 1_000_000_000.0).toFloat() % 1.4f
+                dot1 = animateBounce(phase)
+                dot2 = animateBounce(phase - 0.45f)
+                dot3 = animateBounce(phase - 0.9f)
+            }
         }
     }
 
