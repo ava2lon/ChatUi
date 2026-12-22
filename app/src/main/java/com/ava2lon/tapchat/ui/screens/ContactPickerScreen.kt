@@ -1,5 +1,25 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,15 +33,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
+
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -53,14 +72,11 @@ fun ContactPickerScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    val searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
+    var searchType by remember { mutableStateOf(DiscoveryType.Name) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val results = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.searchResults
-        else -> emptyList()
-    }
+    val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
@@ -128,15 +144,15 @@ fun ContactPickerScreen(
             error != null -> ErrorState(message = error, onRetry = {})
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No contacts found",
-                description = "Try a different ${searchType.label.toLowerCase()}.",
+                description = "Try a different ${searchType.label.lowercase()}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.lazy.PaddingValues(horizontal = 12.dp)
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
                 ) {
-                    androidx.compose.foundation.lazy.items(
+                    items(
                         items = results,
                         key = { it.id }
                     ) { profile ->
@@ -205,37 +221,3 @@ fun ContactPickerScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DiscoveryChip(
-    label: String,
-    value: DiscoveryType,
-    current: DiscoveryType,
-    onClick: (DiscoveryType) -> Unit
-) {
-    val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
-        selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = Brand.copy(alpha = 0.15f)
-        )
-    ) {
-        Text(text = label, color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-private enum class DiscoveryType {
-    Name,
-    Phone,
-    Username;
-
-    val label: String
-        get() = when (this) {
-            Name -> "Name"
-            Phone -> "Phone"
-            Username -> "Username"
-        }
-}

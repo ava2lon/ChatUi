@@ -1,5 +1,23 @@
 package com.ava2lon.tapchat.ui.components
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +66,7 @@ fun AttachmentBottomSheet(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentSource(
                 icon = Icons.Default.Photo,
@@ -74,7 +92,7 @@ fun AttachmentBottomSheet(
         Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentSource(
                 icon = Icons.Default.LocationOn,
@@ -100,7 +118,7 @@ private fun AttachmentSource(
 ) {
     Column(
         modifier = Modifier
-            .weight(1f)
+            .width(72.dp)
             .height(80.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
@@ -116,7 +134,7 @@ private fun AttachmentSource(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(22.dp)
+                modifier = Modifier.align(Alignment.CenterHorizontally).size(22.dp)
             )
         }
         Spacer(Modifier.height(8.dp))

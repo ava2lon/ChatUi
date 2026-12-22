@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +38,7 @@ fun CallsScreen(
             trailingAction = {
                 IconButton(onClick = { /* new call - opens dialer */ }) {
                     Icon(
-                        imageVector = Icons.Default.AddCall,
+                        imageVector = Icons.Default.Call,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface
                     )
@@ -49,7 +52,7 @@ fun CallsScreen(
             text = "Recent",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, top = 16.dp, bottom = 8.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
         )
 
         EmptyState(

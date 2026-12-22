@@ -1,5 +1,23 @@
 package com.ava2lon.tapchat.ui.components
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextOverflow
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +91,7 @@ fun MessageListItem(
             modifier = Modifier.fillMaxWidth()
         ) {
             if (showSenderName && !isOutgoing && isGroup) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, bottom = 2.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 2.dp)) {
                     Text(
                         text = message.senderId.take(2).uppercase(),
                         style = TapChatType.labelSmall,
@@ -105,8 +123,8 @@ fun MessageListItem(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
-                                ReplyPreview(text = repliedTo)
+                            if (!repliedTo.isNullOrBlank()) {
+                                ReplyPreview(text = repliedTo.orEmpty())
                                 Spacer(Modifier.height(4.dp))
                             }
 
@@ -115,7 +133,7 @@ fun MessageListItem(
                                 DeletedMessageIndicator()
                             } else {
                                 Text(
-                                    text = message.body,
+                                    text = message.body.orEmpty(),
                                     style = TapChatType.bodyMedium,
                                     color = textColor,
                                     modifier = Modifier
@@ -219,7 +237,7 @@ private fun DeletedMessageIndicator() {
             text = "This message was deleted",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
     }
 }
@@ -232,7 +250,7 @@ fun ReactionsChipRow(reactions: List<MessageReaction>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.Start
     ) {
         reactions.forEachIndexed { index, reaction ->
