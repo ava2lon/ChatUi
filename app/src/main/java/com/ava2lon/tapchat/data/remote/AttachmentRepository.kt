@@ -122,12 +122,15 @@ class AttachmentRepository(private val client: SupabaseClient) {
         require(mimeType in allowedMimeTypes)
         require(messageType in setOf("image", "video", "audio", "document"))
 
-        // File upload streams from disk and infers MIME from the object extension.
-        // upsert remains disabled because Storage RLS intentionally grants INSERT, not UPDATE.
+        // Resumable uploads stream from disk, avoiding a 50 MB ByteArray allocation.
+        // A retry can continue the existing upload; the RPC remains the authoritative
+        // idempotency check if the object was uploaded before the previous attempt failed.
         try {
-            client.storage.from(BUCKET).upload(storagePath, file, upsert = false)
+            val upload = client.storage.from(BUCKET).resumable
+                .createOrContinueUpload(storagePath, file)
+            upload.startOrResumeUploading()
         } catch (_: Exception) {
-            // The RPC verifies whether an earlier attempt already stored this exact object.
+            // The RPC below verifies whether an earlier attempt already stored this exact object.
         }
         val params = Json.encodeToJsonElement(
             SendAttachmentMessageParams.serializer(),
