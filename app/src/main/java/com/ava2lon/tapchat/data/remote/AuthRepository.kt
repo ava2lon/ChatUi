@@ -21,7 +21,7 @@ class AuthRepository(private val client: SupabaseClient) {
     suspend fun signUp(email: String, password: String) {
         require(email.isNotBlank()) { "Enter your email address." }
         require(password.length >= 8) { "Use a password with at least 8 characters." }
-        client.auth.signUpWith(Email) {
+        client.auth.signUpWith(Email, redirectUrl = "com.ava2lon.tapchat://login-callback") {
             this.email = email.trim()
             this.password = password
         }
