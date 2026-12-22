@@ -3,7 +3,6 @@ package com.ava2lon.tapchat.data.remote
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonObjectBuilder
 
 @Serializable
 data class SendMessageParams(
