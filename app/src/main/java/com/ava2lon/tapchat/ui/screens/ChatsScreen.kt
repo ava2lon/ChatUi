@@ -94,10 +94,8 @@ fun ChatsScreen(
     fun delete(id: String) { deletedIds = deletedIds + id }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val allConversations = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.conversations
-        else -> emptyList()
-    }
+    val currentState = state
+    val allConversations = (currentState as? ChatsViewModel.ChatsUiState.Success)?.conversations.orEmpty()
     val visibleConversations = allConversations.filterNot { it.id in archivedIds || it.id in deletedIds }
     val conversations = if (searchQuery.isBlank()) visibleConversations else
         visibleConversations.filter { (it.title ?: "").lowercase().contains(searchQuery.lowercase()) ||
@@ -218,7 +216,7 @@ fun ChatsScreen(
                                     pinned = conversation.id in pinnedIds,
                                     pinnedIds = pinnedIds,
                                     mutedIds = mutedIds,
-                                    onTogglePin = { togglePin(it.id) },
+                                    onTogglePin = { togglePin(conversation.id) },
                                     onClick = { onConversationClicked(conversation.id) },
                                     onArchive = { archive(conversation.id) },
                                     onMute = { toggleMute(conversation.id) },

@@ -144,7 +144,7 @@ private fun PrivacySection(title: String) {
         text = title,
         style = TapChatType.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, top = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp)
     )
 }
 

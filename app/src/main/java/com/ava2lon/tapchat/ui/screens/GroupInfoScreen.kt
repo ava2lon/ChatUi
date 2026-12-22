@@ -139,9 +139,7 @@ fun GroupInfoScreen(
                     subtitle = "Invite more people to the group",
                     onClick = {
                         onAddMembers?.invoke()
-                        pickContactLauncher.launch(
-                            Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)
-                        )
+                        pickContactLauncher.launch(null)
                     }
                 )
                 Divider()
@@ -176,7 +174,7 @@ fun GroupInfoScreen(
             }
             item {
                 GroupSettingsRow(
-                    icon = Icons.Default.MediaLibrary,
+                    icon = Icons.Default.PhotoLibrary,
                     title = "Media, links and docs",
                     subtitle = "Shared media, links and documents",
                     onClick = { /* media */ }
