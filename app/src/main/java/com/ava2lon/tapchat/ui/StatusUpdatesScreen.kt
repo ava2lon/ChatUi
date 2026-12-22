@@ -616,6 +616,8 @@ fun StatusUpdatesScreen(
         StatusViewerDialog(
             statuses = statuses,
             mediaUrls = mediaUrls,
+            statusAuthors = statusAuthors,
+            accountId = accountId,
             initialIndex = index,
             onDismiss = { viewerIndex = null },
             onViewed = { status ->
@@ -634,6 +636,8 @@ fun StatusUpdatesScreen(
 private fun StatusViewerDialog(
     statuses: List<StatusDto>,
     mediaUrls: Map<String, String>,
+    statusAuthors: Map<String, String>,
+    accountId: String,
     initialIndex: Int,
     onDismiss: () -> Unit,
     onViewed: (StatusDto) -> Unit
@@ -690,11 +694,18 @@ private fun StatusViewerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            if (status.mediaType == "text") "Text status" else "${status.mediaType.replaceFirstChar { it.uppercase() }} status",
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleSmall
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                if (status.userId == accountId) "You" else statusAuthors[status.userId] ?: "TapChat user",
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                formatStatusTime(status.createdAt),
+                                color = Color.White.copy(alpha = 0.72f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
                     }
                 }
