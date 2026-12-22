@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.data.local
 
+import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -189,6 +190,84 @@ class TapChatDatabaseMigrationTest {
             }
         } finally {
             helper.close()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+
+    @Test
+    fun roomDatabaseOpensAndValidatesAfterVersion1To6Migration() {
+        val context = RuntimeEnvironment.getApplication()
+        val databaseName = "tapchat-room-migration-1-6-test.db"
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(databaseName)
+            .callback(
+                object : SupportSQLiteOpenHelper.Callback(1) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        createVersionOneSchema(db)
+                    }
+
+                    override fun onUpgrade(
+                        db: SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int
+                    ) {
+                        error("The test database must start at schema version 1.")
+                    }
+                }
+            )
+            .build()
+        val legacyHelper = FrameworkSQLiteOpenHelperFactory().create(configuration)
+        var roomDatabase: TapChatDatabase? = null
+
+        try {
+            legacyHelper.writableDatabase.execSQL(
+                """
+                INSERT INTO conversations (id, title, kind, updatedAt, lastMessagePreview)
+                VALUES (?, ?, ?, ?, ?)
+                """.trimIndent(),
+                arrayOf<Any?>("room-legacy-conversation", "Room legacy chat", "DIRECT", 200L, "Room preview")
+            )
+            legacyHelper.writableDatabase.execSQL(
+                """
+                INSERT INTO messages (
+                    id, conversationId, senderId, body, createdAt, editedAt,
+                    deletedAt, syncState, clientMessageId
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                arrayOf<Any?>("room-legacy-message", "room-legacy-conversation", "legacy-user",
+                    "Room must preserve this", 201L, null, null, "SENT", "room-client-message")
+            )
+            legacyHelper.close()
+
+            roomDatabase = Room.databaseBuilder(
+                context,
+                TapChatDatabase::class.java,
+                databaseName
+            ).addMigrations(
+                TapChatDatabase.MIGRATION_1_2,
+                TapChatDatabase.MIGRATION_2_3,
+                TapChatDatabase.MIGRATION_3_4,
+                TapChatDatabase.MIGRATION_4_5,
+                TapChatDatabase.MIGRATION_5_6
+            ).build()
+
+            val migratedDb = roomDatabase.openHelper.writableDatabase
+            roomDatabase.chatDao().getConversation("", "room-legacy-conversation").let { conversation ->
+                assertTrue("Room must read the migrated conversation.", conversation != null)
+                assertEquals("Room legacy chat", conversation?.title)
+                assertEquals("Room preview", conversation?.lastMessagePreview)
+            }
+            migratedDb.query(
+                "SELECT body, uploadProgress FROM messages WHERE id = 'room-legacy-message'"
+            ).use { cursor ->
+                assertTrue("Room must read the migrated message.", cursor.moveToFirst())
+                assertEquals("Room must preserve this", cursor.getString(0))
+                assertEquals(0, cursor.getInt(1))
+            }
+        } finally {
+            if (roomDatabase?.isOpen == true) roomDatabase?.close()
+            legacyHelper.close()
             context.deleteDatabase(databaseName)
         }
     }
