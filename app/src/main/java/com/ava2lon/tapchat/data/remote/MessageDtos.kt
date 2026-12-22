@@ -20,6 +20,14 @@ data class ListMessagesParams(
 )
 
 @Serializable
+data class ListMessagesAfterParams(
+    @SerialName("p_conversation_id") val conversationId: String,
+    @SerialName("p_after") val after: String,
+    @SerialName("p_after_id") val afterId: String,
+    @SerialName("p_limit") val limit: Int = 100
+)
+
+@Serializable
 data class MessageDto(
     val id: String,
     @SerialName("conversation_id") val conversationId: String,
