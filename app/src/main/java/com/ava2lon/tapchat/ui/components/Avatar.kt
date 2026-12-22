@@ -1,11 +1,10 @@
 package com.ava2lon.tapchat.ui.components
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Size
+import androidx.compose.foundation.clip
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,11 +16,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.Painter
+import androidx.compose.ui.text.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
-import com.ava2lon.tapchat.ui.theme.TapChatShape
+import com.ava2lon.tapchat.ui.theme.TapChatType
 import coil.compose.rememberImagePainter
+import coil.request.ImageRequest
 
 /**
  * Circular avatar with an optional online/offline presence badge and a subtle
@@ -38,17 +41,17 @@ fun Avatar(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    val initial = displayName?.firstOrNull()?.uppercase() ?: "?"
-    val painter = if (imageUrl.isNullOrBlank()) null else rememberImagePainter(request = imageUrl)
+    val context = LocalContext.current
+    val painter = if (imageUrl.isNullOrBlank()) null else rememberImagePainter(request = ImageRequest.Builder(context).data(imageUrl).build())
 
-    val content = Box(
+    Box(
         modifier = modifier
             .size(size)
             .background(
                 brush = if (imageUrl.isNullOrBlank()) avatarBrush(displayName) else Brush.SolidColor(Color.White),
                 shape = CircleShape
             )
-            .clickable(enabled = onClick != null, onClick = onClick)
+            .clickable(enabled = onClick != null, onClick = onClick ?: {})
             .border(
                 width = if (selected) 2.dp else 0.dp,
                 color = if (selected) TapChatPalette.Brand else Color.Transparent,
@@ -63,14 +66,14 @@ fun Avatar(
                 modifier = Modifier
                     .size(size)
                     .clip(CircleShape),
-                contentScale = androidx.compose.foundation.layout.ContentScale.Crop
+                contentScale = ContentScale.Crop
             )
         } else {
             Text(
-                text = initial,
-                style = com.ava2lon.tapchat.ui.theme.TapChatType.titleMedium,
+                text = displayName?.firstOrNull()?.uppercase() ?: "?",
+                style = TapChatType.titleMedium,
                 color = Color.White,
-                fontWeight = androidx.compose.ui.text.FontWeight.Bold
+                fontWeight = FontWeight.Bold
             )
         }
         if (online) {

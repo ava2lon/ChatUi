@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
@@ -65,7 +67,7 @@ fun MessageBubble(
         Row(
             modifier = Modifier
                 .width(IncomingBubbleMaxWidth)
-                .align(if (isOutgoing) Alignment.End else Alignment.Start)
+                .align(if (isOutgoing) Alignment.CenterEnd else Alignment.CenterStart)
         ) {
             Column(
                 modifier = Modifier
@@ -149,11 +151,11 @@ private fun ReplyPreview(text: String) {
 private fun MessageStatusIcon(status: MessageStatus, isOutgoing: Boolean) {
     if (!isOutgoing) return
     val (icon, tint) = when (status) {
-        MessageStatus.Sent -> Icons.Default.Check to Color.White.copy(alpha = 0.8f)
-        MessageStatus.Delivered -> Icons.Default.Check to Color.White
-        MessageStatus.Read -> Icons.Default.DoubleCheck to Color.White
-        MessageStatus.Sending -> Icons.Default.HourglassEmpty to Color.White.copy(alpha = 0.6f)
-        MessageStatus.Failed -> Icons.Default.ErrorOutline to Color(0xFFF48C84)
+        MessageStatus.Sent -> Pair(Icons.Default.Check, Color.White.copy(alpha = 0.8f))
+        MessageStatus.Delivered -> Pair(Icons.Default.Check, Color.White)
+        MessageStatus.Read -> Pair(Icons.Default.DoubleCheck, Color.White)
+        MessageStatus.Sending -> Pair(Icons.Default.HourglassEmpty, Color.White.copy(alpha = 0.6f))
+        MessageStatus.Failed -> Pair(Icons.Default.ErrorOutline, Color(0xFFF48C84))
     }
     Icon(
         imageVector = icon,
