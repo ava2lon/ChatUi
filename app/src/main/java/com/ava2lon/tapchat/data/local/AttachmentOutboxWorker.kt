@@ -46,6 +46,9 @@ class AttachmentOutboxWorker(
                     caption = if (local.body == local.fileName) "" else local.body,
                     onProgress = { progress ->
                         dao.updateAttachmentProgress(accountId, local.id, progress)
+                        if (dao.getMessageSyncState(accountId, local.id) == "CANCEL_REQUESTED") {
+                            throw CancellationException("Attachment upload cancelled by user.")
+                        }
                     }
                 )
                 val createdAt = Instant.parse(remote.createdAt).toEpochMilli()
@@ -71,7 +74,16 @@ class AttachmentOutboxWorker(
             if (dao.pendingAttachments(accountId, limit = 1).isNotEmpty()) Result.retry()
             else Result.success()
         } catch (cancelled: CancellationException) {
-            throw cancelled
+            val messageId = activeMessageId
+            if (messageId != null &&
+                dao.getMessageSyncState(accountId, messageId) == "CANCEL_REQUESTED"
+            ) {
+                dao.updateAttachmentState(accountId, messageId, "ATTACHMENT_PENDING", "PENDING")
+                MessageWorkScheduler.enqueueAttachmentOutbox(applicationContext)
+                Result.success()
+            } else {
+                throw cancelled
+            }
         } catch (_: Exception) {
             activeMessageId?.let { messageId ->
                 runCatching {
