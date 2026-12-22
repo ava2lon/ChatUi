@@ -56,6 +56,13 @@ fun ConversationScreen(
     var isLoadingOlder by remember { mutableStateOf(false) }
     var hasMoreHistory by remember { mutableStateOf(true) }
     var syncError by remember { mutableStateOf<String?>(null) }
+    var readCursors by remember(accountId, conversationId) {
+        mutableStateOf<Map<String, Long?>>(emptyMap())
+    }
+
+    suspend fun refreshReadCursors() {
+        readCursors = directoryRepository.fetchConversationReadCursors(accountId, conversationId)
+    }
 
     LaunchedEffect(accountId, conversationId) {
         val realtimeReady = CompletableDeferred<Unit>()
@@ -63,12 +70,14 @@ fun ConversationScreen(
             try {
                 MessageRealtimeListener(client).observeConversation(
                     conversationId = conversationId,
-                    onSubscribed = { realtimeReady.complete(Unit) }
+                    onSubscribed = { realtimeReady.complete(Unit) },
+                    onReadCursorChanged = { refreshReadCursors() }
                 ) { action ->
                     syncRepository.acceptRealtimeInsert(accountId, conversationId, action.record)
                     // The conversation is foregrounded, so incoming events are immediately read.
                     runCatching {
                         directoryRepository.markConversationRead(accountId, conversationId)
+                        refreshReadCursors()
                     }.onFailure { error ->
                         syncError = error.message ?: "Unable to update the read receipt."
                     }
@@ -85,6 +94,7 @@ fun ConversationScreen(
             val count = syncRepository.syncHistory(accountId, conversationId)
             hasMoreHistory = count >= 50
             directoryRepository.markConversationRead(accountId, conversationId)
+            refreshReadCursors()
             MessageWorkScheduler.enqueueOutbox(context)
         } catch (error: Exception) {
             syncError = error.message ?: "Unable to refresh message history. Local messages remain available."
@@ -99,6 +109,7 @@ fun ConversationScreen(
                 try {
                     syncRepository.syncHistory(accountId, conversationId)
                     directoryRepository.markConversationRead(accountId, conversationId)
+                    refreshReadCursors()
                     syncError = null
                     MessageWorkScheduler.enqueueOutbox(context)
                 } catch (error: Exception) {
@@ -163,8 +174,20 @@ fun ConversationScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(item.body, style = MaterialTheme.typography.bodyLarge)
-                        if (item.senderId == accountId && item.syncState != "SENT") {
-                            Text("Waiting to send", style = MaterialTheme.typography.labelSmall)
+                        if (item.senderId == accountId) {
+                            if (item.syncState != "SENT") {
+                                Text("Waiting to send", style = MaterialTheme.typography.labelSmall)
+                            } else if (readCursors.isNotEmpty()) {
+                                val readByCount = readCursors.values.count { readAt ->
+                                    readAt != null && readAt >= item.createdAt
+                                }
+                                val receipt = when {
+                                    readByCount == readCursors.size -> "Read"
+                                    readByCount > 0 -> "Read by $readByCount"
+                                    else -> "Sent"
+                                }
+                                Text(receipt, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
