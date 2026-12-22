@@ -2,7 +2,6 @@ package com.ava2lon.tapchat.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
-import java.util.UUID
 import org.junit.Test
 
 class AttachmentValidationTest {

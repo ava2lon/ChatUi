@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.data.remote
 
-import com.ava2lon.tapchat.data.attachmentExtensionForMime
 import com.ava2lon.tapchat.data.isSupportedAttachmentMimeType
 import com.ava2lon.tapchat.data.isValidAttachmentStoragePath
 
