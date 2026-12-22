@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.data.local
 
-import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -16,7 +15,7 @@ class TapChatDatabaseMigrationTest {
 
     @Test
     fun migration5To6_addsUploadProgressWithoutLosingLocalChatHistory() {
-        val context = RuntimeEnvironment.getApplication<Context>()
+        val context = RuntimeEnvironment.getApplication()
         val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
             .name("tapchat-migration-5-6-test.db")
             .callback(
