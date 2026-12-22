@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_emulator_tests:
+        description: Run Android emulator instrumentation tests (requires a runner with working CPU acceleration)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -94,6 +100,7 @@ jobs:
       - name: Compile Kotlin and run unit tests
         run: gradle compileDebugKotlin testDebugUnitTest --stacktrace
       - name: Run Android emulator smoke tests
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_emulator_tests }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
