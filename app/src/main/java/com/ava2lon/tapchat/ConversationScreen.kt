@@ -1,5 +1,10 @@
 package com.ava2lon.tapchat
 
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.ava2lon.tapchat.data.local.LocalAttachmentRepository
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +62,7 @@ fun ConversationScreen(
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
+    var isAttaching by remember { mutableStateOf(false) }
     var isLoadingOlder by remember { mutableStateOf(false) }
     var hasMoreHistory by remember { mutableStateOf(true) }
     var syncError by remember { mutableStateOf<String?>(null) }
@@ -74,6 +80,52 @@ fun ConversationScreen(
     var isGroupSaving by remember { mutableStateOf(false) }
     val groupRepository = remember(client) { GroupRepository(client) }
     val isGroupAdmin = groupMembers.firstOrNull { it.userId == accountId }?.role == "admin"
+
+    val attachmentPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                isAttaching = true
+                try {
+                    val resolver = context.contentResolver
+                    val metadata = resolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            (if (nameIndex >= 0) cursor.getString(nameIndex) else null) to
+                                (if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else null)
+                        } else null
+                    }
+                    val mimeType = resolver.getType(uri)
+                        ?: throw IllegalArgumentException("The selected file has no supported MIME type.")
+                    val input = resolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Unable to read the selected file.")
+                    LocalAttachmentRepository(dao).queueFromStream(
+                        context = context,
+                        accountId = accountId,
+                        conversationId = conversationId,
+                        senderId = accountId,
+                        displayName = metadata?.first ?: "attachment",
+                        mimeType = mimeType,
+                        input = input,
+                        declaredSize = metadata?.second,
+                        caption = draft
+                    )
+                    draft = ""
+                    syncError = null
+                } catch (error: Exception) {
+                    syncError = error.message ?: "Attachment could not be queued."
+                } finally {
+                    isAttaching = false
+                }
+            }
+        }
+    }
 
     suspend fun refreshReadCursors() {
         readCursors = directoryRepository.fetchConversationReadCursors(accountId, conversationId)
@@ -340,7 +392,29 @@ fun ConversationScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Text(item.body, style = MaterialTheme.typography.bodyLarge)
+                        if (item.messageType == "text") {
+                            Text(item.body, style = MaterialTheme.typography.bodyLarge)
+                        } else {
+                            Text(
+                                "${item.messageType.replaceFirstChar { it.uppercase() }} · ${item.fileName ?: item.body}",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            if (item.body.isNotBlank() && item.body != item.fileName) {
+                                Text(item.body, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(
+                                when (item.attachmentState) {
+                                    "PENDING" -> "Attachment queued · waiting for network"
+                                    "UPLOADING" -> "Uploading attachment…"
+                                    "SENT" -> "Attachment sent"
+                                    "FAILED" -> "Attachment upload failed"
+                                    else -> item.syncState.lowercase().replaceFirstChar { it.uppercase() }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (item.attachmentState == "FAILED") MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (item.senderId == accountId) {
                             if (item.syncState != "SENT") {
                                 Text("Waiting to send", style = MaterialTheme.typography.labelSmall)
@@ -361,41 +435,48 @@ fun ConversationScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("Message") },
+                label = { Text("Message or attachment caption") },
                 maxLines = 4
             )
-            Button(
-                onClick = {
-                    val text = draft.trim()
-                    if (text.isNotEmpty() && !isSending) {
-                        scope.launch {
-                            isSending = true
-                            try {
-                                LocalMessageRepository(dao).queueOutgoingMessage(
-                                    accountId = accountId,
-                                    conversationId = conversationId,
-                                    senderId = accountId,
-                                    body = text
-                                )
-                                draft = ""
-                                MessageWorkScheduler.enqueueOutbox(context)
-                            } catch (error: Exception) {
-                                syncError = error.message ?: "Message could not be queued locally."
-                            } finally {
-                                isSending = false
+            Column {
+                TextButton(
+                    enabled = !isAttaching && !isSending,
+                    onClick = { attachmentPicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.padding(start = 4.dp)
+                ) { Text(if (isAttaching) "…" else "Attach") }
+                Button(
+                    onClick = {
+                        val text = draft.trim()
+                        if (text.isNotEmpty() && !isSending) {
+                            scope.launch {
+                                isSending = true
+                                try {
+                                    LocalMessageRepository(dao).queueOutgoingMessage(
+                                        accountId = accountId,
+                                        conversationId = conversationId,
+                                        senderId = accountId,
+                                        body = text
+                                    )
+                                    draft = ""
+                                    MessageWorkScheduler.enqueueOutbox(context)
+                                } catch (error: Exception) {
+                                    syncError = error.message ?: "Message could not be queued locally."
+                                } finally {
+                                    isSending = false
+                                }
                             }
                         }
-                    }
-                },
-                enabled = draft.isNotBlank() && !isSending,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp)
-            ) {
-                Text(if (isSending) "…" else "Send")
+                    },
+                    enabled = draft.isNotBlank() && !isSending && !isAttaching,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                ) {
+                    Text(if (isSending) "…" else "Send")
+                }
             }
         }
         }
