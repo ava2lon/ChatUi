@@ -70,7 +70,7 @@ fun MessageInput(
                     maxLines = 5,
                     minLines = 1,
                     label = { Text("Message") },
-                    colors = TextFieldDefaults.textFieldColors(
+                    colors = TextFieldDefaults.colors(
                         unfocusedContainerColor = Color.Transparent,
                         focusedContainerColor = Color.Transparent
                     ),
