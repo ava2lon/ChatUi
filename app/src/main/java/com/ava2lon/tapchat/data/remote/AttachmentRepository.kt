@@ -70,6 +70,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
             contentType = ContentType.parse(mimeType)
         }
 
+        if (shouldCancel()) throw CancellationException("Attachment upload cancelled by user.")
         val params = Json.encodeToJsonElement(
             SendAttachmentMessageParams.serializer(),
             SendAttachmentMessageParams(
@@ -117,7 +118,8 @@ class AttachmentRepository(private val client: SupabaseClient) {
         file: File,
         messageType: String,
         caption: String = "",
-        onProgress: suspend (Int) -> Unit = {}
+        onProgress: suspend (Int) -> Unit = {},
+        shouldCancel: suspend () -> Boolean = { false }
     ): MessageDto {
         val accountId = client.auth.currentSessionOrNull()?.user?.id
             ?: throw IllegalStateException("Your TapChat session has expired.")
