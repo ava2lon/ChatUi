@@ -45,7 +45,7 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
             "Attachments must be between 1 byte and 50 MB."
         }
         val safeName = displayName.substringAfterLast('/').substringAfterLast('\\')
-            .filterNot { it.isISOControl() }.trim().take(255)
+            .filter { it.code >= 0x20 && it.code != 0x7f }.trim().take(255)
         require(safeName.isNotBlank()) { "Invalid attachment filename." }
 
         val messageId = UUID.randomUUID().toString()
