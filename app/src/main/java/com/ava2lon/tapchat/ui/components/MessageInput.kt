@@ -1,4 +1,6 @@
 package com.ava2lon.tapchat.ui.components
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
