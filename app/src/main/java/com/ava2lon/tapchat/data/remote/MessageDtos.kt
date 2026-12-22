@@ -2,6 +2,8 @@ package com.ava2lon.tapchat.data.remote
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 
 @Serializable
 data class SendMessageParams(
@@ -29,5 +31,6 @@ data class MessageDto(
     @SerialName("edited_at") val editedAt: String? = null,
     @SerialName("deleted_at") val deletedAt: String? = null,
     @SerialName("message_type") val messageType: String = "text",
-    @SerialName("reply_to_id") val replyToId: String? = null
+    @SerialName("reply_to_id") val replyToId: String? = null,
+    @SerialName("metadata") val metadata: JsonObject = JsonObject(emptyMap())
 )
