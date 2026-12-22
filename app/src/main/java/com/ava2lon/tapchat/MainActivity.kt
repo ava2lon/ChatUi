@@ -132,22 +132,12 @@ private fun TapChatApp() {
 
     if (isSignedIn) {
         selectedConversationId?.let { conversationId ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    TextButton(onClick = { selectedConversationId = null }) {
-                        Text("Back to chats")
-                    }
-                }
-                Text("Conversation", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(12.dp))
-                Text("Conversation ID: $conversationId", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(12.dp))
-                Text("The conversation is created and saved locally. Message history and sending are the next implementation stage.")
-            }
+            ConversationScreen(
+                accountId = accountId,
+                conversationId = conversationId,
+                dao = dao,
+                onBack = { selectedConversationId = null }
+            )
             return
         }
 
