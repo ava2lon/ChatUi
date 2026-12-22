@@ -34,6 +34,11 @@ class AttachmentOutboxWorker(
                 }
 
                 activeMessageId = local.id
+                if (dao.getMessageSyncState(accountId, local.id) == "CANCEL_REQUESTED") {
+                    dao.updateAttachmentState(accountId, local.id, "ATTACHMENT_PENDING", "PAUSED")
+                    activeMessageId = null
+                    continue
+                }
                 dao.updateAttachmentProgress(accountId, local.id, 0)
                 val remote = repository.uploadFileAndSend(
                     conversationId = local.conversationId,
@@ -81,7 +86,7 @@ class AttachmentOutboxWorker(
             if (messageId != null &&
                 dao.getMessageSyncState(accountId, messageId) == "CANCEL_REQUESTED"
             ) {
-                dao.updateAttachmentState(accountId, messageId, "ATTACHMENT_PENDING", "PENDING")
+                dao.updateAttachmentState(accountId, messageId, "ATTACHMENT_PENDING", "PAUSED")
                 MessageWorkScheduler.enqueueAttachmentOutbox(applicationContext)
                 Result.success()
             } else {
