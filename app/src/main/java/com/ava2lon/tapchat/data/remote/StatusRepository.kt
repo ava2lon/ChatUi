@@ -7,6 +7,8 @@ import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 class StatusRepository(private val client: SupabaseClient) {
     companion object {
@@ -23,27 +25,52 @@ class StatusRepository(private val client: SupabaseClient) {
             .sortedByDescending { it.createdAt }
     }
 
-    suspend fun publishTextStatus(text: String, backgroundColor: String = "#075E54"): String {
+    suspend fun searchProfiles(query: String): List<ProfileDto> {
+        val normalized = query.trim()
+        if (normalized.length < 2) return emptyList()
+        val params = Json.encodeToJsonElement(
+            ProfileSearchParams.serializer(),
+            ProfileSearchParams(query = normalized)
+        ).jsonObject
+        return client.postgrest.rpc("search_profiles", params).decodeList<ProfileDto>()
+    }
+
+    suspend fun publishTextStatus(
+        text: String,
+        backgroundColor: String = "#075E54",
+        audience: String = "everyone",
+        recipientIds: List<String> = emptyList()
+    ): String {
         val content = text.trim()
         require(content.isNotEmpty()) { "Write something before publishing." }
         require(content.length <= 700) { "Status text cannot exceed 700 characters." }
         val accountId = requireSignedIn()
         val id = UUID.randomUUID().toString()
+        val recipients = validateAudience(audience, recipientIds, accountId)
         client.postgrest.from("statuses").insert(
             CreateStatusDto(
                 id = id,
                 userId = accountId,
                 contentText = content,
-                backgroundColor = backgroundColor
+                backgroundColor = backgroundColor,
+                audience = audience
             )
         )
+        try {
+            insertAudienceRecipients(id, recipients)
+        } catch (error: Exception) {
+            runCatching { deleteStatus(id) }
+            throw error
+        }
         return id
     }
 
     suspend fun publishMediaStatus(
         bytes: ByteArray,
         mimeType: String,
-        caption: String = ""
+        caption: String = "",
+        audience: String = "everyone",
+        recipientIds: List<String> = emptyList()
     ): String {
         val accountId = requireSignedIn()
         require(bytes.isNotEmpty() && bytes.size.toLong() <= MAX_MEDIA_BYTES) {
@@ -62,21 +89,23 @@ class StatusRepository(private val client: SupabaseClient) {
         val mediaType = if (mimeType.startsWith("image/")) "image" else "video"
         val content = caption.trim()
         require(content.length <= 700) { "Status caption cannot exceed 700 characters." }
+        val recipients = validateAudience(audience, recipientIds, accountId)
         val id = UUID.randomUUID().toString()
         val path = "$accountId/$id.$extension"
 
-        // The Storage INSERT policy verifies the matching status row, so create
-        // the metadata first and remove it again if the object upload fails.
+        // Selected-audience rows remain owner-only until the recipient allowlist is inserted.
         client.postgrest.from("statuses").insert(
             CreateMediaStatusDto(
                 id = id,
                 userId = accountId,
                 contentText = content,
                 mediaType = mediaType,
-                mediaPath = path
+                mediaPath = path,
+                audience = audience
             )
         )
         try {
+            insertAudienceRecipients(id, recipients)
             client.storage.from(BUCKET).upload(path, bytes) {
                 upsert = false
                 contentType = ContentType.parse(mimeType)
@@ -86,6 +115,25 @@ class StatusRepository(private val client: SupabaseClient) {
             throw error
         }
         return id
+    }
+
+    private fun validateAudience(audience: String, recipientIds: List<String>, accountId: String): List<String> {
+        require(audience == "everyone" || audience == "selected") {
+            "Choose Everyone or Selected people."
+        }
+        val recipients = recipientIds.filter { it.isNotBlank() && it != accountId }.distinct()
+        if (audience == "selected") {
+            require(recipients.isNotEmpty()) { "Select at least one person for this status." }
+            require(recipients.size <= 500) { "A status can be shared with at most 500 people." }
+        }
+        return if (audience == "selected") recipients else emptyList()
+    }
+
+    private suspend fun insertAudienceRecipients(statusId: String, recipientIds: List<String>) {
+        if (recipientIds.isEmpty()) return
+        client.postgrest.from("status_audience_users").insert(
+            recipientIds.map { StatusAudienceUserDto(statusId = statusId, userId = it) }
+        )
     }
 
     suspend fun createMediaUrl(storagePath: String): String {
