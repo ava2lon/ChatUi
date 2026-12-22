@@ -18,6 +18,7 @@ class AttachmentOutboxWorker(
         val client = SupabaseClientProvider.get()
         val accountId = client.auth.currentSessionOrNull()?.user?.id ?: return Result.success()
         val dao = TapChatDatabaseProvider.get(applicationContext).chatDao()
+        var activeMessageId: String? = null
         return try {
             val repository = AttachmentRepository(client)
             val pending = dao.pendingAttachments(accountId, limit = 5)
@@ -32,6 +33,8 @@ class AttachmentOutboxWorker(
                     continue
                 }
 
+                activeMessageId = local.id
+                dao.updateAttachmentProgress(accountId, local.id, 0)
                 val remote = repository.uploadFileAndSend(
                     conversationId = local.conversationId,
                     clientMessageId = local.clientMessageId,
@@ -40,7 +43,10 @@ class AttachmentOutboxWorker(
                     mimeType = local.mimeType,
                     file = file,
                     messageType = local.messageType,
-                    caption = if (local.body == local.fileName) "" else local.body
+                    caption = if (local.body == local.fileName) "" else local.body,
+                    onProgress = { progress ->
+                        dao.updateAttachmentProgress(accountId, local.id, progress)
+                    }
                 )
                 val createdAt = Instant.parse(remote.createdAt).toEpochMilli()
                 dao.upsertMessageAndRefreshConversation(
@@ -56,15 +62,22 @@ class AttachmentOutboxWorker(
                         messageType = remote.messageType,
                         metadataJson = remote.metadata.toString(),
                         storagePath = storagePath,
-                        attachmentState = "SENT"
+                        attachmentState = "SENT",
+                        uploadProgress = 100
                     )
                 )
+                activeMessageId = null
             }
             if (dao.pendingAttachments(accountId, limit = 1).isNotEmpty()) Result.retry()
             else Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            activeMessageId?.let { messageId ->
+                runCatching {
+                    dao.updateAttachmentState(accountId, messageId, "ATTACHMENT_PENDING", "PENDING")
+                }
+            }
             Result.retry()
         }
     }
