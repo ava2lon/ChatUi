@@ -31,10 +31,9 @@
 - Conversation membership gates message reads and writes.
 - Local account/session data must be protected; message encryption-at-rest and end-to-end encryption are separate security workstreams.
 
-
 ## Group administration
 - Group members are read through an authenticated, RLS-aware RPC.
-- Only group admins can rename groups or add/remove other members.
-- A member can leave their own group; the final administrator cannot leave or be removed.
-- Membership writes run in private SECURITY DEFINER functions with an empty search path. Public RPC wrappers are SECURITY INVOKER.
-- Group membership is capped at 500 participants. Role promotion/demotion is not yet exposed in the UI.
+- Only group admins can rename groups, add/remove other members, and promote/demote members.
+- A member can leave their own group; the final administrator cannot leave, be removed, or be demoted.
+- Membership mutations serialize on the group conversation row to enforce the 500-participant limit and final-admin invariant under concurrent requests.
+- Mutations run in private SECURITY DEFINER functions with an empty search path. Public RPC wrappers are SECURITY INVOKER.
