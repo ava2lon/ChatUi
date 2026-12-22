@@ -47,7 +47,7 @@ internal fun AttachmentContent(
     val playbackUri = localFile?.let { Uri.fromFile(it).toString() } ?: signedUrl
 
     LaunchedEffect(message.storagePath, localFile) {
-        if (localFile == null && !message.storagePath.isNullOrBlank()) {
+        if (!message.storagePath.isNullOrBlank()) {
             loading = true
             try {
                 signedUrl = AttachmentRepository(client).createDownloadUrl(message.storagePath!!)
@@ -141,5 +141,31 @@ internal fun AttachmentContent(
                 }) { Text("Retry download link") }
             }
         }
+    }
+
+    if (message.messageType != "document" && signedUrl != null) {
+        TextButton(onClick = {
+            try {
+                val safeName = (message.fileName ?: "attachment")
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    .take(120)
+                    .ifBlank { "attachment" }
+                val request = DownloadManager.Request(Uri.parse(signedUrl))
+                    .setTitle(message.fileName ?: "TapChat attachment")
+                    .setDescription("Downloading from TapChat")
+                    .setMimeType(message.mimeType)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(true)
+                    .setAllowedOverRoaming(false)
+                    .setDestinationInExternalPublicDir(
+                        Environment.DIRECTORY_DOWNLOADS,
+                        "TapChat_${message.id.take(8)}_$safeName"
+                    )
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                manager.enqueue(request)
+            } catch (error: Exception) {
+                onError(error.message ?: "Unable to download this attachment.")
+            }
+        }) { Text("Download") }
     }
 }
