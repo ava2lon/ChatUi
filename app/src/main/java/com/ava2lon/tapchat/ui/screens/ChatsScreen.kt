@@ -37,6 +37,8 @@ import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.components.ErrorState
 import com.ava2lon.tapchat.ui.theme.TapChatType
+import com.ava2lon.tapchat.ui.components.animations.PressFeedback
+import com.ava2lon.tapchat.ui.components.animations.ScreenFadeTransition
 import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -82,7 +84,8 @@ fun ChatsScreen(
     val unpinned = conversations.filter { it.id !in pinnedIds }
     val unread = unpinned.filter { it.unreadCount > 0 }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    ScreenFadeTransition {
+        Column(modifier = modifier.fillMaxSize()) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().height(72.dp)
@@ -152,17 +155,21 @@ fun ChatsScreen(
                             }
                             pinned.forEach { conversation ->
                                 item {
-                                    ChatRow(
-                                        conversation = conversation,
-                                        pinned = true,
-                                        pinnedIds = pinnedIds,
-                                        mutedIds = mutedIds,
-                                        onTogglePin = { togglePin(it.id) },
+                                    PressFeedback(
                                         onClick = { onConversationClicked(conversation.id) },
-                                        onArchive = { archive(conversation.id) },
-                                        onMute = { toggleMute(conversation.id) },
-                                        onDelete = { delete(conversation.id) }
-                                    )
+                                        modifier = Modifier
+                                    ) {
+                                        ChatRow(
+                                            conversation = conversation,
+                                            pinned = true,
+                                            pinnedIds = pinnedIds,
+                                            mutedIds = mutedIds,
+                                            onTogglePin = { togglePin(it.id) },
+                                            onArchive = { archive(conversation.id) },
+                                            onMute = { toggleMute(conversation.id) },
+                                            onDelete = { delete(conversation.id) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -227,6 +234,7 @@ fun ChatsScreen(
         ) {
             Icon(imageVector = Icons.Default.Edit, contentDescription = "New message", tint = Color.White)
         }
+    }
     }
 }
 

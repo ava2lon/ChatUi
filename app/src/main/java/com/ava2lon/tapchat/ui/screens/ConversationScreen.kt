@@ -27,9 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandIn
-import androidx.compose.animation.shrinkOut
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -51,6 +48,11 @@ import com.ava2lon.tapchat.ui.components.MessageComposer
 import com.ava2lon.tapchat.ui.components.MessageListItem
 import com.ava2lon.tapchat.ui.components.ScrollToLatestButton
 import com.ava2lon.tapchat.ui.components.VoiceRecorder
+import com.ava2lon.tapchat.ui.components.animations.BottomSheetTransition
+import com.ava2lon.tapchat.ui.components.animations.MessageAppearanceAnimation
+import com.ava2lon.tapchat.ui.components.animations.ScreenFadeTransition
+import com.ava2lon.tapchat.ui.components.animations.TypingIndicator
+import com.ava2lon.tapchat.ui.components.animations.WaveformAnimation
 import com.ava2lon.tapchat.ui.navigation.AttachmentPickerApi
 import com.ava2lon.tapchat.ui.navigation.VoiceRecordingApi
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
@@ -68,10 +70,12 @@ import java.util.Locale
  * previews, edited/deleted indicators, date separators, reactions and a
  * sticky composer that behaves correctly when the keyboard opens/closes.
  *
- * Attachment picking and voice recording are wired to real Android Intents
- * via the AttachmentPickerApi and VoiceRecordingApi supplied by MainActivity.
- * Voice/video calls open the system dialer. Search opens the message search
- * screen. Emoji picker opens as an overlay.
+ * Animations:
+ *   - Staggered message appearance (fade + slide up)
+ *   - Animated typing indicator
+ *   - Animated voice recording waveform
+ *   - Bottom sheet slide-up for attachment picker
+ *   - Screen fade transition on load
  */
 @Composable
 fun ConversationScreen(
@@ -97,6 +101,7 @@ fun ConversationScreen(
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var attachmentResultUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var showEmojiPicker by remember { mutableStateOf(false) }
+    var isTyping by remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val messages = when (state) {
@@ -155,213 +160,220 @@ fun ConversationScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.TopAppBarDefaults.smallTopAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = 0.dp
-        ) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-            }
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
+    ScreenFadeTransition {
+        Column(modifier = modifier.fillMaxSize()) {
+            TopAppBar(
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.TopAppBarDefaults.smallTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = 0.dp
             ) {
-                Avatar(
-                    imageUrl = null,
-                    displayName = "Contact",
-                    size = 32.dp,
-                    online = true,
-                    onClick = { /* view profile */ }
-                )
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = "Conversation",
-                        style = TapChatType.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                androidx.compose.material3.IconButton(onClick = onBack) {
+                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                }
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Avatar(
+                        imageUrl = null,
+                        displayName = "Contact",
+                        size = 32.dp,
+                        online = true,
+                        onClick = { /* view profile */ }
                     )
-                    Text(
-                        text = "online",
-                        style = TapChatType.bodySmall,
-                        color = Online()
-                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Conversation",
+                            style = TapChatType.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "online",
+                            style = TapChatType.bodySmall,
+                            color = Online()
+                        )
+                    }
+                }
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable(onClick = {
+                            // Open message search for this conversation
+                        }).size(32.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable(onClick = {
+                            // Start video call - open dialer
+                            val intent = Intent(Intent.ACTION_DIAL).apply {
+                                data = Uri.parse("tel:")
+                            }
+                            if (intent.resolveActivity(context.packageManager) != null) {
+                                context.startActivity(intent)
+                            }
+                        }).size(32.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable(onClick = {
+                            // Start voice call - open dialer
+                            val intent = Intent(Intent.ACTION_DIAL).apply {
+                                data = Uri.parse("tel:")
+                            }
+                            if (intent.resolveActivity(context.packageManager) != null) {
+                                context.startActivity(intent)
+                            }
+                        }).size(32.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clickable(onClick = { onGroupInfo?.invoke("Group", 0) }).size(32.dp))
                 }
             }
-            androidx.compose.foundation.layout.Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = {
-                        // Open message search for this conversation
-                    }).size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = {
-                        // Start video call - open dialer
-                        val intent = Intent(Intent.ACTION_DIAL).apply {
-                            data = Uri.parse("tel:")
-                        }
-                        if (intent.resolveActivity(context.packageManager) != null) {
-                            context.startActivity(intent)
-                        }
-                    }).size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = {
-                        // Start voice call - open dialer
-                        val intent = Intent(Intent.ACTION_DIAL).apply {
-                            data = Uri.parse("tel:")
-                        }
-                        if (intent.resolveActivity(context.packageManager) != null) {
-                            context.startActivity(intent)
-                        }
-                    }).size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { onGroupInfo?.invoke("Group", 0) }).size(32.dp))
-            }
-        }
 
-        when {
-            isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
-            error != null -> {
-                ErrorState(message = error, onRetry = { viewModel.markRead() })
-            }
-            messages.isEmpty() -> EmptyState(
-                title = "Start the conversation",
-                description = "Send the first message.",
-                modifier = Modifier.fillMaxSize()
-            )
-            else -> {
-                val grouped = groupMessages(messages)
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxSize(),
-                    state = lazyListState,
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    items(
-                        items = grouped,
-                        key = { it.key }
-                    ) { item ->
-                        when (item) {
-                            is MessageGroup.Date -> DateSeparator(date = item.date)
-                            is MessageGroup.Message -> {
-                                val isFirstInGroup = item.positionInGroup == 0
-                                val isGroup = false
-                                MessageListItem(
-                                    message = item.message,
-                                    accountId = accountId,
-                                    isGroup = isGroup,
-                                    showSenderName = isFirstInGroup && isGroup,
-                                    status = viewModel.statusFor(item.message.syncState),
-                                    onLongClick = { showActionSheet = true },
-                                    modifier = Modifier
-                                        .padding(vertical = if (isFirstInGroup) 0.dp else 2.dp)
-                                )
+            // Typing indicator
+            TypingIndicator(visible = isTyping)
+
+            when {
+                isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
+                error != null -> {
+                    ErrorState(message = error, onRetry = { viewModel.markRead() })
+                }
+                messages.isEmpty() -> EmptyState(
+                    title = "Start the conversation",
+                    description = "Send the first message.",
+                    modifier = Modifier.fillMaxSize()
+                )
+                else -> {
+                    val grouped = groupMessages(messages)
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxSize(),
+                        state = lazyListState,
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        itemsIndexed(
+                            items = grouped,
+                            key = { _, item -> item.key }
+                        ) { index, item ->
+                            when (item) {
+                                is MessageGroup.Date -> DateSeparator(date = item.date)
+                                is MessageGroup.Message -> {
+                                    val isFirstInGroup = item.positionInGroup == 0
+                                    val isGroup = false
+                                    // Staggered appearance animation per message index
+                                    MessageAppearanceAnimation(
+                                        visible = true,
+                                        delayMillis = (index * 40).coerceAtMost(400)
+                                    ) {
+                                        MessageListItem(
+                                            message = item.message,
+                                            accountId = accountId,
+                                            isGroup = isGroup,
+                                            showSenderName = isFirstInGroup && isGroup,
+                                            status = viewModel.statusFor(item.message.syncState),
+                                            onLongClick = { showActionSheet = true },
+                                            modifier = Modifier
+                                                .padding(vertical = if (isFirstInGroup) 0.dp else 2.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                ScrollToLatestButton(
-                    visible = scrollToLatestVisible,
-                    onClick = { lazyListState.scrollToItem(0) }
+                    ScrollToLatestButton(
+                        visible = scrollToLatestVisible,
+                        onClick = { lazyListState.scrollToItem(0) }
+                    )
+                }
+            }
+
+            // Staged attachment preview row
+            stagedAttachment?.let { attachment ->
+                AttachmentPreview(
+                    attachment = attachment,
+                    onRemove = { stagedAttachment = null }
                 )
             }
-        }
 
-        // Staged attachment preview row
-        stagedAttachment?.let { attachment ->
-            AttachmentPreview(
-                attachment = attachment,
-                onRemove = { stagedAttachment = null }
-            )
-        }
-
-        if (isVoiceRecording) {
-            VoiceRecorder(
-                isRecording = voiceRecordingApi.isRecording,
-                durationSeconds = voiceRecordingApi.durationSeconds,
-                onCancel = {
-                    voiceRecordingApi.cancelRecording()
-                    isVoiceRecording = false
-                },
-                onSend = {
-                    voiceRecordingApi.stopRecording()?.let { file ->
-                        stagedAttachment = AttachmentContent(
-                            type = AttachmentContent.Type.Audio,
-                            fileName = file.name,
-                            mimeType = "audio/mp4",
-                            sizeBytes = file.length()
-                        )
+            if (isVoiceRecording) {
+                VoiceRecorder(
+                    isRecording = voiceRecordingApi.isRecording,
+                    durationSeconds = voiceRecordingApi.durationSeconds,
+                    onCancel = {
+                        voiceRecordingApi.cancelRecording()
+                        isVoiceRecording = false
+                    },
+                    onSend = {
+                        voiceRecordingApi.stopRecording()?.let { file ->
+                            stagedAttachment = AttachmentContent(
+                                type = AttachmentContent.Type.Audio,
+                                fileName = file.name,
+                                mimeType = "audio/mp4",
+                                sizeBytes = file.length()
+                            )
+                        }
+                        isVoiceRecording = false
                     }
-                    isVoiceRecording = false
-                }
-            )
-        } else {
-            MessageComposer(
-                draft = draft,
-                onDraftChange = {
-                    draft = it
-                    viewModel.setDraft(it)
-                },
-                onSend = {
-                    draft = ""
-                    viewModel.setDraft("")
-                    viewModel.sendMessage()
-                },
-                onAttach = { showAttachmentSheet = true },
-                onEmojiToggle = { showEmojiPicker = true },
-                enabled = true
-            )
-        }
+                )
+            } else {
+                MessageComposer(
+                    draft = draft,
+                    onDraftChange = {
+                        draft = it
+                        viewModel.setDraft(it)
+                    },
+                    onSend = {
+                        draft = ""
+                        viewModel.setDraft("")
+                        viewModel.sendMessage()
+                    },
+                    onAttach = { showAttachmentSheet = true },
+                    onEmojiToggle = { showEmojiPicker = true },
+                    enabled = true
+                )
+            }
 
-        // Emoji picker overlay
-        if (showEmojiPicker) {
-            EmojiPicker(
-                onEmojiSelected = { emoji ->
-                    draft += emoji
-                    showEmojiPicker = false
-                }
-            )
-        }
+            // Emoji picker overlay
+            if (showEmojiPicker) {
+                EmojiPicker(
+                    onEmojiSelected = { emoji ->
+                        draft += emoji
+                        showEmojiPicker = false
+                    }
+                )
+            }
 
-        // Attachment bottom sheet overlay
-        AnimatedVisibility(
-            visible = showAttachmentSheet,
-            enter = expandIn(),
-            exit = shrinkOut()
-        ) {
-            AttachmentBottomSheet(
-                onGallery = { attachmentPickerApi.pickImage(); showAttachmentSheet = false },
-                onCamera = { attachmentPickerApi.pickCamera(); showAttachmentSheet = false },
-                onDocument = { attachmentPickerApi.pickDocument(); showAttachmentSheet = false },
-                onAudio = { attachmentPickerApi.pickAudio(); showAttachmentSheet = false },
-                onLocation = { attachmentPickerApi.pickLocation(); showAttachmentSheet = false },
-                onContact = { attachmentPickerApi.pickContact(); showAttachmentSheet = false }
-            )
-        }
+            // Attachment bottom sheet overlay with slide-up transition
+            BottomSheetTransition(
+                visible = showAttachmentSheet
+            ) {
+                AttachmentBottomSheet(
+                    onGallery = { attachmentPickerApi.pickImage(); showAttachmentSheet = false },
+                    onCamera = { attachmentPickerApi.pickCamera(); showAttachmentSheet = false },
+                    onDocument = { attachmentPickerApi.pickDocument(); showAttachmentSheet = false },
+                    onAudio = { attachmentPickerApi.pickAudio(); showAttachmentSheet = false },
+                    onLocation = { attachmentPickerApi.pickLocation(); showAttachmentSheet = false },
+                    onContact = { attachmentPickerApi.pickContact(); showAttachmentSheet = false }
+                )
+            }
 
-        // Message long-press action sheet
-        AnimatedVisibility(
-            visible = showActionSheet,
-            enter = expandIn(),
-            exit = shrinkOut()
-        ) {
-            MessageActionSheet(
-                onReply = { showActionSheet = false },
-                onCopy = { showActionSheet = false },
-                onForward = { showActionSheet = false },
-                onEdit = { showActionSheet = false },
-                onDelete = {
-                    showActionSheet = false
-                },
-                onSelect = { showActionSheet = false }
-            )
+            // Message long-press action sheet with slide-up transition
+            BottomSheetTransition(
+                visible = showActionSheet
+            ) {
+                MessageActionSheet(
+                    onReply = { showActionSheet = false },
+                    onCopy = { showActionSheet = false },
+                    onForward = { showActionSheet = false },
+                    onEdit = { showActionSheet = false },
+                    onDelete = {
+                        showActionSheet = false
+                    },
+                    onSelect = { showActionSheet = false }
+                )
+            }
         }
     }
 }

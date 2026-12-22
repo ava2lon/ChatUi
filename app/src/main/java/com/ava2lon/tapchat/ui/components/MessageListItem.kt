@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ava2lon.tapchat.data.local.MessageEntity
+import com.ava2lon.tapchat.ui.components.animations.PressFeedback
+import com.ava2lon.tapchat.ui.components.animations.ReactionAnimation
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
@@ -39,6 +40,10 @@ import java.util.Locale
  * A single conversation message row with full WhatsApp/Telegram-style states:
  * delivery/read indicators, edited and deleted markers, reply previews,
  * forwarded indicators, reaction chips and long-press action surface.
+ *
+ * Animations:
+ *   - Press feedback (scale down on tap)
+ *   - Reaction chips with scale-pop animation
  */
 @Composable
 fun MessageListItem(
@@ -63,8 +68,6 @@ fun MessageListItem(
     Box(
         modifier = modifier
             .then(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-            .clickable(onClick = { /* tap to select / reply */ })
-            .clip(TapChatShape.Message)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth()
@@ -93,71 +96,81 @@ fun MessageListItem(
                         .background(bubbleColor)
                         .clip(TapChatShape.Message)
                 ) {
-                    // Reply preview
-                    if (repliedTo.isNotBlank()) {
-                        ReplyPreview(text = repliedTo)
-                        Spacer(Modifier.height(4.dp))
-                    }
-
-                    // Deleted message
-                    if (isDeleted) {
-                        DeletedMessageIndicator()
-                    } else {
-                        Text(
-                            text = message.body,
-                            style = TapChatType.bodyMedium,
-                            color = textColor,
-                            modifier = Modifier
-                                .padding(vertical = 10.dp, horizontal = 14.dp)
-                                .wrapContentWidth(),
-                            maxLines = 7,
-                            overflow = TextOverflow.Clip
-                        )
-                    }
-
-                    // Edited indicator
-                    if (isEdited) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "edited",
-                            style = TapChatType.labelSmall.copy(fontSize = 10.sp),
-                            color = if (isOutgoing) Color.White.copy(alpha = 0.7f) else TapChatPalette.Typing(),
-                            modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
-                        )
-                    }
-
-                    // Forwarded indicator
-                    if (message.metadataJson.contains("forwarded", ignoreCase = true)) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Forwarded",
-                            style = TapChatType.labelSmall.copy(fontSize = 10.sp),
-                            color = if (isOutgoing) Color.White.copy(alpha = 0.7f) else TapChatPalette.Typing(),
-                            modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
-                        )
-                    }
-
-                    // Time + status row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
-                            .wrapContentWidth(),
-                        horizontalArrangement = Arrangement.End
+                    // Press feedback on the whole message
+                    PressFeedback(
+                        onClick = { /* tap to select / reply */ },
+                        modifier = Modifier.fillMaxWidth().clip(TapChatShape.Message)
                     ) {
-                        Text(
-                            text = formatTime(message.createdAt),
-                            style = TapChatType.labelSmall,
-                            color = statusColor,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                        MessageStatusIcon(status = status, isOutgoing = isOutgoing, tint = statusColor)
-                    }
-                }
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // Reply preview
+                            if (repliedTo.isNotBlank()) {
+                                ReplyPreview(text = repliedTo)
+                                Spacer(Modifier.height(4.dp))
+                            }
 
-                // Reactions chip row (incoming/outgoing)
-                if (reactions.isNotEmpty()) {
-                    ReactionsChipRow(reactions = reactions)
+                            // Deleted message
+                            if (isDeleted) {
+                                DeletedMessageIndicator()
+                            } else {
+                                Text(
+                                    text = message.body,
+                                    style = TapChatType.bodyMedium,
+                                    color = textColor,
+                                    modifier = Modifier
+                                        .padding(vertical = 10.dp, horizontal = 14.dp)
+                                        .wrapContentWidth(),
+                                    maxLines = 7,
+                                    overflow = TextOverflow.Clip
+                                )
+                            }
+
+                            // Edited indicator
+                            if (isEdited) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "edited",
+                                    style = TapChatType.labelSmall.copy(fontSize = 10.sp),
+                                    color = if (isOutgoing) Color.White.copy(alpha = 0.7f) else TapChatPalette.Typing(),
+                                    modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
+                                )
+                            }
+
+                            // Forwarded indicator
+                            if (message.metadataJson.contains("forwarded", ignoreCase = true)) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Forwarded",
+                                    style = TapChatType.labelSmall.copy(fontSize = 10.sp),
+                                    color = if (isOutgoing) Color.White.copy(alpha = 0.7f) else TapChatPalette.Typing(),
+                                    modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
+                                )
+                            }
+
+                            // Time + status row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
+                                    .wrapContentWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                Text(
+                                    text = formatTime(message.createdAt),
+                                    style = TapChatType.labelSmall,
+                                    color = statusColor,
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                                MessageStatusIcon(status = status, isOutgoing = isOutgoing)
+                            }
+                        }
+                    }
+
+                    // Reactions chip row with pop animation
+                    if (reactions.isNotEmpty()) {
+                        ReactionsChipRow(reactions = reactions)
+                    }
                 }
             }
         }
@@ -212,7 +225,7 @@ private fun DeletedMessageIndicator() {
 }
 
 /**
- * Reaction pill row rendered beneath a message bubble.
+ * Reaction pill row rendered beneath a message bubble with pop animation.
  */
 @Composable
 fun ReactionsChipRow(reactions: List<MessageReaction>) {
@@ -222,12 +235,17 @@ fun ReactionsChipRow(reactions: List<MessageReaction>) {
             .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.Start
     ) {
-        reactions.forEach { reaction ->
-            ReactionChip(
-                emoji = reaction.emoji,
-                count = reaction.count,
-                me = reaction.me
-            )
+        reactions.forEachIndexed { index, reaction ->
+            ReactionAnimation(
+                visible = true,
+                modifier = Modifier
+            ) {
+                ReactionChip(
+                    emoji = reaction.emoji,
+                    count = reaction.count,
+                    me = reaction.me
+                )
+            }
             Spacer(Modifier.width(6.dp))
         }
     }

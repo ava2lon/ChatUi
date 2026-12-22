@@ -1,7 +1,5 @@
 package com.ava2lon.tapchat.ui.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,14 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.ava2lon.tapchat.ui.components.animations.WaveformAnimation
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 
 /**
- * Voice recording UI with waveform placeholder, duration, cancel/send actions.
- * Caller wires start/stop to the actual audio recorder.
+ * Voice recording UI with animated waveform, duration, cancel/send actions.
+ * Caller wires start/stop to the actual audio recorder via VoiceRecordingApi.
  */
 @Composable
 fun VoiceRecorder(
@@ -48,24 +47,11 @@ fun VoiceRecorder(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Waveform placeholder
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            (1..5).forEach { i ->
-                val barHeight = if (isRecording) (8 + (i * 3) % 10).dp else 4.dp
-                Row(
-                    modifier = Modifier.height(barHeight).padding(vertical = 2.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier.size(4.dp),
-                        background = Brand
-                    )
-                }
-            }
-        }
+        // Animated waveform
+        WaveformAnimation(
+            visible = isRecording,
+            modifier = Modifier.weight(1f)
+        )
         Spacer(Modifier.width(10.dp))
         Text(
             text = formatted,
