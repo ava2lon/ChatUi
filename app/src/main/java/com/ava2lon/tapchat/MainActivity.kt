@@ -1,7 +1,11 @@
 package com.ava2lon.tapchat
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,20 +48,27 @@ import com.ava2lon.tapchat.data.local.TapChatDatabaseProvider
 import com.ava2lon.tapchat.data.remote.AuthRepository
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
 import com.ava2lon.tapchat.data.remote.ProfileDto
+import com.ava2lon.tapchat.data.remote.PushTokenRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.status.SessionStatus
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var notificationConversationId by androidx.compose.runtime.mutableStateOf<String?>(null)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SupabaseClientProvider.get().handleDeeplinks(intent)
+        notificationConversationId = intent.getStringExtra(com.ava2lon.tapchat.notifications.TapChatFirebaseMessagingService.EXTRA_CONVERSATION_ID)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    TapChatApp()
+                    TapChatApp(
+                        notificationConversationId = notificationConversationId,
+                        onNotificationHandled = { notificationConversationId = null }
+                    )
                 }
             }
         }
@@ -66,12 +77,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        notificationConversationId = intent.getStringExtra(com.ava2lon.tapchat.notifications.TapChatFirebaseMessagingService.EXTRA_CONVERSATION_ID)
         SupabaseClientProvider.get().handleDeeplinks(intent)
     }
 }
 
 @Composable
-private fun TapChatApp() {
+private fun TapChatApp(
+    notificationConversationId: String?,
+    onNotificationHandled: () -> Unit
+) {
     val client = remember { SupabaseClientProvider.get() }
     val authRepository = remember(client) { AuthRepository(client) }
     val context = LocalContext.current
@@ -92,6 +107,13 @@ private fun TapChatApp() {
     var searchResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     var selectedConversationId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(notificationConversationId) {
+        if (!notificationConversationId.isNullOrBlank()) {
+            selectedConversationId = notificationConversationId
+            onNotificationHandled()
+        }
+    }
     var isGroupMode by remember { mutableStateOf(false) }
     var groupTitle by remember { mutableStateOf("") }
     var selectedGroupMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -111,6 +133,25 @@ private fun TapChatApp() {
         if (isSignedIn) {
             try {
                 accountId = directoryRepository.currentAccountId()
+                com.ava2lon.tapchat.notifications.TapChatFirebaseMessagingService.ensureMessageChannel(context)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    (context as? ComponentActivity)?.requestPermissions(
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                        7101
+                    )
+                }
+                FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        scope.launch {
+                            try {
+                                PushTokenRepository(client, context).register(accountId, token)
+                            } catch (error: Exception) {
+                                message = error.message ?: "Push notification registration failed."
+                            }
+                        }
+                    }
                 // Process queued messages and schedule authenticated background inbox catch-up.
                 MessageWorkScheduler.enqueueOutbox(context)
                 MessageWorkScheduler.enqueueAttachmentOutbox(context)
@@ -184,7 +225,12 @@ private fun TapChatApp() {
                     Text(if (isChangingPassword) "Cancel" else "Change password")
                 }
                 TextButton(
-                    onClick = { runAuth({ authRepository.signOut() }, "Signed out.") },
+                    onClick = {
+                        runAuth({
+                            runCatching { PushTokenRepository(client, context).unregister(accountId) }
+                            authRepository.signOut()
+                        }, "Signed out.")
+                    },
                     enabled = !isLoading
                 ) {
                     Text(if (isLoading) "Please wait…" else "Sign out")
