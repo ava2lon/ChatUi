@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.ChatDao
 import com.ava2lon.tapchat.data.local.LocalMessageRepository
 import com.ava2lon.tapchat.data.local.MessageWorkScheduler
+import com.ava2lon.tapchat.data.remote.MessageRealtimeListener
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import kotlinx.coroutines.launch
@@ -43,17 +43,30 @@ fun ConversationScreen(
 ) {
     val context = LocalContext.current
     val client = remember { SupabaseClientProvider.get() }
+    val syncRepository = remember(client, dao) { MessageSyncRepository(client, dao) }
     val messages by dao.observeMessages(accountId, conversationId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
+    var isLoadingOlder by remember { mutableStateOf(false) }
+    var hasMoreHistory by remember { mutableStateOf(true) }
     var syncError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(accountId, conversationId) {
         try {
-            MessageSyncRepository(client, dao).syncHistory(accountId, conversationId)
+            // Subscribe first, then reconcile history so inserts during the fetch are not missed.
+            launch {
+                try {
+                    MessageRealtimeListener(client).observeConversation(conversationId) { action ->
+                        syncRepository.acceptRealtimeInsert(accountId, action.record)
+                    }
+                } catch (error: Exception) {
+                    syncError = error.message ?: "Realtime disconnected. Message history will be reconciled on refresh."
+                }
+            }
+            val count = syncRepository.syncHistory(accountId, conversationId)
+            hasMoreHistory = count >= 50
             MessageWorkScheduler.enqueueOutbox(context)
-            syncError = null
         } catch (error: Exception) {
             syncError = error.message ?: "Unable to refresh message history. Local messages remain available."
         }
@@ -68,6 +81,33 @@ fun ConversationScreen(
         syncError?.let {
             Text(it, color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall)
+        }
+        if (hasMoreHistory && messages.isNotEmpty()) {
+            TextButton(
+                enabled = !isLoadingOlder,
+                onClick = {
+                    val cursor = messages.firstOrNull()?.createdAt
+                    if (cursor != null) {
+                        scope.launch {
+                            isLoadingOlder = true
+                            try {
+                                val count = syncRepository.syncHistory(
+                                    accountId = accountId,
+                                    conversationId = conversationId,
+                                    before = cursor
+                                )
+                                hasMoreHistory = count >= 50
+                            } catch (error: Exception) {
+                                syncError = error.message ?: "Unable to load older messages."
+                            } finally {
+                                isLoadingOlder = false
+                            }
+                        }
+                    }
+                }
+            ) {
+                Text(if (isLoadingOlder) "Loading…" else "Load older messages")
+            }
         }
         if (messages.isEmpty()) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
