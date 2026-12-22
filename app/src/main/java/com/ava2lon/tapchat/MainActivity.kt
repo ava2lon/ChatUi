@@ -96,12 +96,15 @@ private fun TapChatApp() {
         if (isSignedIn) {
             try {
                 accountId = directoryRepository.currentAccountId()
-                // Process queued messages even when the inbox refresh is temporarily unavailable.
+                // Process queued messages and schedule authenticated background inbox catch-up.
                 MessageWorkScheduler.enqueueOutbox(context)
+                MessageWorkScheduler.enqueueInboxSync(context, accountId)
                 directoryRepository.refreshConversations(accountId)
             } catch (error: Exception) {
                 message = error.message ?: "Unable to load your conversations."
             }
+        } else {
+            MessageWorkScheduler.cancelInboxSync(context)
         }
     }
 
