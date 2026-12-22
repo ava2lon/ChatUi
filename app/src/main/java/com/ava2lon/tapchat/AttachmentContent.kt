@@ -27,6 +27,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.ava2lon.tapchat.data.local.MessageEntity
 import com.ava2lon.tapchat.data.remote.AttachmentRepository
 import io.github.jan.supabase.SupabaseClient
@@ -46,9 +47,19 @@ internal fun AttachmentContent(
     var loading by remember(message.storagePath) { mutableStateOf(false) }
     var urlAttempt by remember(message.storagePath) { mutableStateOf(0) }
     val playbackUri = localFile?.let { Uri.fromFile(it).toString() } ?: signedUrl
+    val imageRequest = remember(playbackUri, message.storagePath) {
+        playbackUri?.let { uri ->
+            ImageRequest.Builder(context)
+                .data(uri)
+                .memoryCacheKey(message.storagePath ?: uri)
+                .diskCacheKey(message.storagePath ?: uri)
+                .crossfade(true)
+                .build()
+        }
+    }
 
     LaunchedEffect(message.storagePath, message.attachmentState, localFile, urlAttempt) {
-        if (message.attachmentState == "SENT" && !message.storagePath.isNullOrBlank()) {
+        if (message.attachmentState == "SENT" && localFile == null && !message.storagePath.isNullOrBlank()) {
             loading = true
             try {
                 signedUrl = AttachmentRepository(client).createDownloadUrl(message.storagePath!!)
@@ -64,7 +75,7 @@ internal fun AttachmentContent(
         "image" -> {
             if (playbackUri != null) {
                 AsyncImage(
-                    model = playbackUri,
+                    model = imageRequest,
                     contentDescription = message.fileName ?: "Shared image",
                     modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
                     contentScale = ContentScale.Fit
