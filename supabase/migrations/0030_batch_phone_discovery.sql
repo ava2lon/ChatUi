@@ -20,7 +20,7 @@ set search_path = ''
 as $$
     with supplied as (
         select distinct regexp_replace(coalesce(value, ''), '[^0-9]', '', 'g') as digits
-        from unnest(coalesce(p_phones, array[]::text[])) as value
+        from unnest(coalesce(p_phones, array[]::text[])) as input(value)
         limit 500
     ),
     valid_numbers as (
