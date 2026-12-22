@@ -72,7 +72,7 @@ fun StaggeredMessageItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val delay = (index * 60).coerceAtMost(500)
+    val delay = (index * 60L).coerceAtMost(500L)
     MessageAppearanceAnimation(
         visible = visible,
         delayMillis = delay,

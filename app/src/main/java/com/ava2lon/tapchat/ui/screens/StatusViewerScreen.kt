@@ -153,7 +153,7 @@ fun StatusViewerScreen(
             ) {
                 androidx.compose.foundation.layout.Box(
                     modifier = Modifier
-                        .width(progress)
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
                         .height(4.dp)
                         .background(MaterialTheme.colorScheme.onSurface)
                         .clip(com.ava2lon.tapchat.ui.theme.TapChatShape.Full)
