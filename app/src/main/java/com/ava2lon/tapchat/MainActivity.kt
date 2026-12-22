@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ava2lon.tapchat.data.local.MessageWorkScheduler
 import com.ava2lon.tapchat.data.local.TapChatDatabaseProvider
 import com.ava2lon.tapchat.data.remote.AuthRepository
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
@@ -96,6 +97,8 @@ private fun TapChatApp() {
             try {
                 accountId = directoryRepository.currentAccountId()
                 directoryRepository.refreshConversations(accountId)
+                // Process messages queued before the app was closed or the network returned.
+                MessageWorkScheduler.enqueueOutbox(context)
             } catch (error: Exception) {
                 message = error.message ?: "Unable to load your conversations."
             }
@@ -245,7 +248,11 @@ private fun TapChatApp() {
                                     conversation.title ?: if (conversation.kind == "direct") "Direct chat" else "Group chat",
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Text(conversation.kind, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    conversation.lastMessagePreview ?: conversation.kind,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
