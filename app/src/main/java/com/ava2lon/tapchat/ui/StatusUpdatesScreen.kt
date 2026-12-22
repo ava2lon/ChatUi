@@ -92,6 +92,7 @@ fun StatusUpdatesScreen(
     var interactionStatus by remember { mutableStateOf<StatusDto?>(null) }
     var replyDraft by remember { mutableStateOf("") }
     var statusReplies by remember { mutableStateOf<List<com.ava2lon.tapchat.data.remote.StatusReplyDto>>(emptyList()) }
+    var statusReplyAuthors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var statusReactions by remember { mutableStateOf<List<com.ava2lon.tapchat.data.remote.StatusReactionDto>>(emptyList()) }
     var loadingInteraction by remember { mutableStateOf(false) }
 
@@ -442,7 +443,7 @@ fun StatusUpdatesScreen(
                     else LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
                         items(statusReplies, key = { it.id }) { reply ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                Text(if (reply.senderId == accountId) "You" else "TapChat user", style = MaterialTheme.typography.labelSmall)
+                                Text(if (reply.senderId == accountId) "You" else statusReplyAuthors[reply.senderId] ?: "TapChat user", style = MaterialTheme.typography.labelSmall)
                                 Text(reply.content)
                                 Text(formatStatusTime(reply.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -459,6 +460,7 @@ fun StatusUpdatesScreen(
                             repository.sendStatusReply(selectedStatus.id, replyDraft)
                             replyDraft = ""
                             statusReplies = repository.listStatusReplies(selectedStatus.id)
+                                        statusReplyAuthors = repository.listStatusReplyAuthors(statusReplies)
                             onMessage("Status reply sent.")
                         } catch (error: Exception) {
                             onMessage(error.message ?: "Could not send status reply.")
