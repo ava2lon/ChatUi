@@ -72,3 +72,12 @@ data class StatusViewerReceiptDto(
     val username: String?,
     val viewedAt: String
 )
+
+@Serializable
+data class CreateStatusReplyDto(@SerialName("status_id") val statusId: String, @SerialName("sender_id") val senderId: String, val content: String)
+
+@Serializable
+data class StatusReplyDto(val id: String, @SerialName("status_id") val statusId: String, @SerialName("sender_id") val senderId: String, val content: String, @SerialName("created_at") val createdAt: String)
+
+@Serializable
+data class StatusReactionDto(@SerialName("status_id") val statusId: String, @SerialName("user_id") val userId: String, val emoji: String, @SerialName("created_at") val createdAt: String? = null)
