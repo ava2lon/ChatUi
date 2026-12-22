@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.data.local
 
 import com.ava2lon.tapchat.data.attachmentExtensionForMime
+import com.ava2lon.tapchat.data.isSupportedAttachmentMimeType
 
 import android.content.Context
 import java.io.File
@@ -15,18 +16,6 @@ import java.util.UUID
 class LocalAttachmentRepository(private val dao: ChatDao) {
     companion object {
         const val MAX_ATTACHMENT_BYTES = 50L * 1024L * 1024L
-        private val allowedMimeTypes = setOf(
-            "image/jpeg", "image/png", "image/webp", "image/gif",
-            "video/mp4", "video/quicktime", "video/webm",
-            "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm",
-            "application/pdf", "text/plain", "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.ms-excel",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/vnd.ms-powerpoint",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "application/zip"
-        )
     }
 
 
@@ -43,7 +32,7 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
     ): MessageEntity {
         require(accountId.isNotBlank() && senderId == accountId) { "A matching signed-in sender is required." }
         require(conversationId.isNotBlank())
-        require(mimeType in allowedMimeTypes) { "This file type is not supported." }
+        require(isSupportedAttachmentMimeType(mimeType)) { "This file type is not supported." }
         require(declaredSize == null || declaredSize in 1..MAX_ATTACHMENT_BYTES) {
             "Attachments must be between 1 byte and 50 MB."
         }
