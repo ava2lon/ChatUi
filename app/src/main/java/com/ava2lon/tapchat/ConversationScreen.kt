@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.ChatDao
 import com.ava2lon.tapchat.data.local.LocalMessageRepository
 import com.ava2lon.tapchat.data.local.MessageWorkScheduler
+import com.ava2lon.tapchat.data.remote.DirectoryRepository
 import com.ava2lon.tapchat.data.remote.MessageRealtimeListener
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
@@ -47,6 +48,7 @@ fun ConversationScreen(
     val context = LocalContext.current
     val client = remember { SupabaseClientProvider.get() }
     val syncRepository = remember(client, dao) { MessageSyncRepository(client, dao) }
+    val directoryRepository = remember(client, dao) { DirectoryRepository(client, dao) }
     val messages by dao.observeMessages(accountId, conversationId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
@@ -64,6 +66,12 @@ fun ConversationScreen(
                     onSubscribed = { realtimeReady.complete(Unit) }
                 ) { action ->
                     syncRepository.acceptRealtimeInsert(accountId, conversationId, action.record)
+                    // The conversation is foregrounded, so incoming events are immediately read.
+                    runCatching {
+                        directoryRepository.markConversationRead(accountId, conversationId)
+                    }.onFailure { error ->
+                        syncError = error.message ?: "Unable to update the read receipt."
+                    }
                 }
             } catch (error: Exception) {
                 if (!realtimeReady.isCompleted) realtimeReady.completeExceptionally(error)
@@ -76,6 +84,7 @@ fun ConversationScreen(
             withTimeout(15_000) { realtimeReady.await() }
             val count = syncRepository.syncHistory(accountId, conversationId)
             hasMoreHistory = count >= 50
+            directoryRepository.markConversationRead(accountId, conversationId)
             MessageWorkScheduler.enqueueOutbox(context)
         } catch (error: Exception) {
             syncError = error.message ?: "Unable to refresh message history. Local messages remain available."
@@ -89,6 +98,7 @@ fun ConversationScreen(
             if (status.name == "CONNECTED") {
                 try {
                     syncRepository.syncHistory(accountId, conversationId)
+                    directoryRepository.markConversationRead(accountId, conversationId)
                     syncError = null
                     MessageWorkScheduler.enqueueOutbox(context)
                 } catch (error: Exception) {
