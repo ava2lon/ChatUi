@@ -72,6 +72,7 @@ fun StatusUpdatesScreen(
     val repository = remember(client) { StatusRepository(client) }
     val scope = rememberCoroutineScope()
     var statuses by remember { mutableStateOf<List<StatusDto>>(emptyList()) }
+    var statusAuthors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var mediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -103,6 +104,7 @@ fun StatusUpdatesScreen(
             try {
                 val loaded = repository.listActiveStatuses()
                 statuses = loaded
+                statusAuthors = repository.listStatusAuthors(loaded)
                 mutedProfiles = repository.listMutedStatusUsers()
                 mediaUrls = loaded.mapNotNull { status ->
                     status.mediaPath?.let { path ->
@@ -245,7 +247,7 @@ fun StatusUpdatesScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    if (isMine) "You" else "User ${status.userId.take(8)}",
+                                    if (isMine) "You" else statusAuthors[status.userId] ?: "TapChat user",
                                     style = MaterialTheme.typography.labelLarge
                                 )
                                 Text(
