@@ -35,6 +35,40 @@ class StatusRepository(private val client: SupabaseClient) {
         return client.postgrest.rpc("search_profiles", params).decodeList<ProfileDto>()
     }
 
+    suspend fun muteStatusUser(mutedUserId: String) {
+        val userId = requireSignedIn()
+        require(mutedUserId.isNotBlank() && mutedUserId != userId) {
+            "You cannot mute your own status updates."
+        }
+        client.postgrest.from("status_mutes").upsert(
+            StatusMuteDto(userId = userId, mutedUserId = mutedUserId)
+        ) {
+            onConflict = "user_id,muted_user_id"
+            ignoreDuplicates = true
+        }
+    }
+
+    suspend fun unmuteStatusUser(mutedUserId: String) {
+        requireSignedIn()
+        require(mutedUserId.isNotBlank())
+        client.postgrest.from("status_mutes").delete {
+            filter { eq("muted_user_id", mutedUserId) }
+        }
+    }
+
+    suspend fun listMutedStatusUsers(): List<ProfileDto> {
+        requireSignedIn()
+        val mutedIds = client.postgrest.from("status_mutes")
+            .select()
+            .decodeList<StatusMuteRecordDto>()
+            .map { it.mutedUserId }
+            .distinct()
+        if (mutedIds.isEmpty()) return emptyList()
+        return client.postgrest.from("profiles")
+            .select { filter { isIn("id", mutedIds) } }
+            .decodeList<ProfileDto>()
+    }
+
     suspend fun publishTextStatus(
         text: String,
         backgroundColor: String = "#075E54",
