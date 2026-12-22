@@ -26,5 +26,7 @@ data class MessageDto(
     val body: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("edited_at") val editedAt: String? = null,
-    @SerialName("deleted_at") val deletedAt: String? = null
+    @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("message_type") val messageType: String = "text",
+    @SerialName("reply_to_id") val replyToId: String? = null
 )
