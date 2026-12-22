@@ -29,10 +29,13 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
     fun signIn(email: String, password: String) {
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
-            val result = runCatching { authRepository.signIn(email, password) }
+            val result = runCatching {
+                authRepository.signIn(email, password)
+                authRepository.currentSessionId()
+            }
             _uiState.value = when {
                 result.isFailure -> AuthUiState.Error(result.exceptionOrNull()?.message ?: "Sign in failed")
-                else -> AuthUiState.SignedIn(authRepository.currentSessionIdOrNull())
+                else -> AuthUiState.SignedIn(result.getOrThrow())
             }
         }
     }
@@ -40,10 +43,13 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
     fun signUp(email: String, password: String) {
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
-            val result = runCatching { authRepository.signUp(email, password) }
+            val result = runCatching {
+                authRepository.signUp(email, password)
+                authRepository.currentSessionId()
+            }
             _uiState.value = when {
                 result.isFailure -> AuthUiState.Error(result.exceptionOrNull()?.message ?: "Sign up failed")
-                else -> AuthUiState.SignedIn(authRepository.currentSessionIdOrNull())
+                else -> AuthUiState.SignedIn(result.getOrThrow())
             }
         }
     }
