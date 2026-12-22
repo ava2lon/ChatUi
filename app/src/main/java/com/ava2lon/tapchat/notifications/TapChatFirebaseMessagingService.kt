@@ -9,6 +9,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ava2lon.tapchat.MainActivity
+import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.ava2lon.tapchat.R
 import com.ava2lon.tapchat.data.remote.PushTokenRepository
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -17,10 +22,13 @@ import com.google.firebase.messaging.RemoteMessage
 class TapChatFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        PushTokenRepository(
-            com.ava2lon.tapchat.data.remote.SupabaseClientProvider.get(),
-            applicationContext
-        ).cacheToken(token)
+        val client = com.ava2lon.tapchat.data.remote.SupabaseClientProvider.get()
+        val repository = PushTokenRepository(client, applicationContext)
+        repository.cacheToken(token)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val accountId = client.auth.currentSessionOrNull()?.user?.id ?: return@launch
+            runCatching { repository.register(accountId, token) }
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
