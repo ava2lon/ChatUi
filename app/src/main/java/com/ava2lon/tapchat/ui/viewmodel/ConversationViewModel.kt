@@ -61,7 +61,7 @@ class ConversationViewModel(
         }
     }
 
-    fun setDraft(draft: String) {
+    fun updateDraft(draft: String) {
         this.draft = draft
     }
 
