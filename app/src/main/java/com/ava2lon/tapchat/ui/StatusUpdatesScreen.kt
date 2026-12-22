@@ -681,18 +681,27 @@ private fun StatusViewerDialog(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         statuses.forEachIndexed { itemIndex, _ ->
-                            LinearProgressIndicator(
-                                progress = {
-                                    when {
-                                        itemIndex < index -> 1f
-                                        itemIndex == index -> progress
-                                        else -> 0f
-                                    }
-                                },
-                                modifier = Modifier.weight(1f).height(3.dp),
-                                color = Color.White,
-                                trackColor = Color.White.copy(alpha = 0.28f)
-                            )
+                            Box(
+                                modifier = Modifier.weight(1f).height(16.dp)
+                                    .clickable {
+                                        index = itemIndex
+                                        isPaused = false
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LinearProgressIndicator(
+                                    progress = {
+                                        when {
+                                            itemIndex < index -> 1f
+                                            itemIndex == index -> progress
+                                            else -> 0f
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(3.dp),
+                                    color = Color.White,
+                                    trackColor = Color.White.copy(alpha = 0.28f)
+                                )
+                            }
                         }
                     }
                     Row(
