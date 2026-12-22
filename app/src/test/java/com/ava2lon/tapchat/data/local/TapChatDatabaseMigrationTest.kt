@@ -9,8 +9,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class TapChatDatabaseMigrationTest {
 
     @Test
@@ -45,7 +47,7 @@ class TapChatDatabaseMigrationTest {
                     unreadCount, lastReadAt, lastSyncedAt, lastSyncedMessageId
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
-                arrayOf("conversation-1", "account-1", "Existing chat", "DIRECT", 100L,
+                arrayOf<Any?>("conversation-1", "account-1", "Existing chat", "DIRECT", 100L,
                     "Existing message", 2, null, 90L, "message-1")
             )
             db.execSQL(
@@ -57,7 +59,7 @@ class TapChatDatabaseMigrationTest {
                     mimeType, sizeBytes, attachmentState
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
-                arrayOf("message-1", "conversation-1", "user-1", "account-1",
+                arrayOf<Any?>("message-1", "conversation-1", "user-1", "account-1",
                     "Keep this message", 101L, null, null, "SENT", "client-1",
                     "text", "{}", null, null, null, null, null, "NONE")
             )
