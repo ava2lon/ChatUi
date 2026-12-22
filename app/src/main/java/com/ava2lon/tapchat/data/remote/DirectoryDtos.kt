@@ -35,6 +35,17 @@ data class MarkConversationReadParams(
 )
 
 @Serializable
+data class ListConversationReadCursorsParams(
+    @SerialName("p_conversation_id") val conversationId: String
+)
+
+@Serializable
+data class ConversationReadCursorDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("last_read_at") val lastReadAt: String? = null
+)
+
+@Serializable
 data class ConversationSummaryDto(
     val id: String,
     val kind: String,
