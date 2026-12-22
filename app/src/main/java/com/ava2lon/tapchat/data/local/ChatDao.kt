@@ -11,7 +11,7 @@ interface ChatDao {
     @Query("SELECT * FROM conversations WHERE accountId = :accountId ORDER BY updatedAt DESC")
     fun observeConversations(accountId: String): Flow<List<ConversationEntity>>
 
-    @Query("SELECT * FROM messages WHERE accountId = :accountId AND conversationId = :conversationId ORDER BY createdAt ASC")
+    @Query("SELECT * FROM messages WHERE accountId = :accountId AND conversationId = :conversationId ORDER BY createdAt ASC, id ASC")
     fun observeMessages(accountId: String, conversationId: String): Flow<List<MessageEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
