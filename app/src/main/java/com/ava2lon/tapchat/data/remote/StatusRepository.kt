@@ -240,6 +240,17 @@ class StatusRepository(private val client: SupabaseClient) {
         client.postgrest.from("status_reactions").upsert(StatusReactionDto(statusId = statusId, userId = userId, emoji = emoji)) { onConflict = "status_id,user_id" }
     }
 
+    suspend fun removeStatusReaction(statusId: String) {
+        val userId = requireSignedIn()
+        require(statusId.isNotBlank())
+        client.postgrest.from("status_reactions").delete {
+            filter {
+                eq("status_id", statusId)
+                eq("user_id", userId)
+            }
+        }
+    }
+
     suspend fun listStatusReactions(statusId: String): List<StatusReactionDto> {
         requireSignedIn()
         return client.postgrest.from("status_reactions").select { filter { eq("status_id", statusId) } }.decodeList<StatusReactionDto>()
