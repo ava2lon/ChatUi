@@ -34,6 +34,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 dependencies {
@@ -68,4 +69,6 @@ dependencies {
     implementation("io.ktor:ktor-client-android:3.0.3")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.sqlite:sqlite-framework:2.6.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
 }
