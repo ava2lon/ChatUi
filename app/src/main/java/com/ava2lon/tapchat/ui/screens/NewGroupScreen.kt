@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -168,9 +169,7 @@ fun NewGroupScreen(
                         .fillMaxWidth()
                         .height(56.dp)
                         .clickable(onClick = {
-                            pickContactLauncher.launch(
-                                Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)
-                            )
+                            pickContactLauncher.launch(null)
                         }),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -195,8 +194,7 @@ fun NewGroupScreen(
                 }
             }
             if (participantsList.isNotEmpty()) {
-                item {
-                    androidx.compose.foundation.lazy.items(
+                    items(
                         items = participantsList,
                         key = { it.id }
                     ) { profile ->
@@ -228,7 +226,6 @@ fun NewGroupScreen(
                             )
                         }
                     }
-                }
             } else {
                 item {
                     EmptyState(
@@ -240,15 +237,13 @@ fun NewGroupScreen(
             }
         }
 
-        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
 
         Button(
             onClick = {
-                val result = viewModel.createGroupConversation(
-                    title = groupTitle,
-                    participantIds = participants.toList()
-                )
-                if (result != null) onGroupCreated(result)
+                viewModel.createGroupConversation(title = groupTitle, participantIds = participants.toList()) { result ->
+                    result?.let(onGroupCreated)
+                }
             },
             enabled = groupTitle.isNotBlank() && participants.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)

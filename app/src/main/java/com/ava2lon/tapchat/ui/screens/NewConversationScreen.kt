@@ -6,6 +6,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -73,10 +75,7 @@ fun NewConversationScreen(
     var searchType by remember { mutableStateOf(DiscoveryType.Name) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val results = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.searchResults
-        else -> emptyList()
-    }
+    val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
@@ -144,14 +143,14 @@ fun NewConversationScreen(
             error != null -> ErrorState(message = error, onRetry = {})
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No users found",
-                description = "Try a different ${searchType.label.toLowerCase()}.",
+                description = "Try a different ${searchType.label.lowercase()}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    androidx.compose.foundation.lazy.items(items = results, key = { it.id }) { profile ->
+                    items(items = results, key = { it.id }) { profile ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

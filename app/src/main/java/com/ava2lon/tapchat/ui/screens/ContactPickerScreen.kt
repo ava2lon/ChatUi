@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -75,10 +76,7 @@ fun ContactPickerScreen(
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val results = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.searchResults
-        else -> emptyList()
-    }
+    val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
@@ -154,7 +152,7 @@ fun ContactPickerScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
                 ) {
-                    androidx.compose.foundation.lazy.items(
+                    items(
                         items = results,
                         key = { it.id }
                     ) { profile ->
@@ -223,37 +221,3 @@ fun ContactPickerScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DiscoveryChip(
-    label: String,
-    value: DiscoveryType,
-    current: DiscoveryType,
-    onClick: (DiscoveryType) -> Unit
-) {
-    val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
-        selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = Brand.copy(alpha = 0.15f)
-        )
-    ) {
-        Text(text = label, color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-private enum class DiscoveryType {
-    Name,
-    Phone,
-    Username;
-
-    val label: String
-        get() = when (this) {
-            Name -> "Name"
-            Phone -> "Phone"
-            Username -> "Username"
-        }
-}

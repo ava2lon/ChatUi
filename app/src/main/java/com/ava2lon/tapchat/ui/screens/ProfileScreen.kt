@@ -97,7 +97,7 @@ fun ProfileScreen(
         if (showSaveConfirmation) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
             ) {
                 androidx.compose.material3.Surface(
                     color = MaterialTheme.colorScheme.primaryContainer

@@ -29,12 +29,9 @@ import androidx.compose.ui.Modifier
  */
 @Composable
 fun ScreenFadeTransition(
-    content: @Composable () -> Unit,
-    animationSpec: AnimationSpec<Float> = tween(
-        durationMillis = 250,
-        easing = FastOutSlowInEasing
-    ),
-    modifier: Modifier = Modifier
+    animationSpec: AnimationSpec<Float> = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
 ) {
     val alpha by animateFloatAsState(
         targetValue = 1f,

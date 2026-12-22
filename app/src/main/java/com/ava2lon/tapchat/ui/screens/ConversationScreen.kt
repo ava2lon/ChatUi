@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.MessageEntity
 import com.ava2lon.tapchat.ui.components.AttachmentBottomSheet
 import com.ava2lon.tapchat.ui.components.AttachmentContent
+import com.ava2lon.tapchat.ui.components.AttachmentPreview
 import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.components.DateSeparator
 import com.ava2lon.tapchat.ui.components.EmptyState
@@ -79,6 +81,7 @@ import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.ConversationViewModel
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Online
 import java.io.InputStream
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -111,6 +114,7 @@ fun ConversationScreen(
 ) {
     val context = LocalContext.current
     val lazyListState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var isVoiceRecording by remember { mutableStateOf(false) }
     var scrollToLatestVisible by remember { mutableStateOf(false) }
@@ -123,12 +127,10 @@ fun ConversationScreen(
     var isTyping by remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val messages = when (state) {
-        is ConversationViewModel.ConversationUiState.Success -> state.messages
-        else -> emptyList()
-    }
-    val error = (state as? ConversationViewModel.ConversationUiState.Error)?.error
-    val isLoading = state is ConversationViewModel.ConversationUiState.Loading
+    val currentState = state
+    val messages = (currentState as? ConversationViewModel.ConversationUiState.Success)?.messages.orEmpty()
+    val error = (currentState as? ConversationViewModel.ConversationUiState.Error)?.error
+    val isLoading = currentState is ConversationViewModel.ConversationUiState.Loading
 
     LaunchedEffect(lazyListState) {
         snapshotFlow { lazyListState.firstVisibleItemIndex }
@@ -147,7 +149,7 @@ fun ConversationScreen(
             var sizeBytes: Long? = null
             try {
                 contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
-                    sizeBytes = fd.size
+                    sizeBytes = fd.statSize.takeIf { it >= 0L }
                 }
             } catch (e: Exception) {
                 // size unknown
@@ -210,7 +212,7 @@ fun ConversationScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> {
-                    val grouped = groupMessages(messages)
+                    val grouped = MessageGroup.groupMessages(messages)
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxSize(),
                         state = lazyListState,
@@ -248,7 +250,7 @@ fun ConversationScreen(
 
                     ScrollToLatestButton(
                         visible = scrollToLatestVisible,
-                        onClick = { lazyListState.scrollToItem(0) }
+                        onClick = { coroutineScope.launch { lazyListState.animateScrollToItem(0) } }
                     )
                 }
             }
@@ -286,7 +288,7 @@ fun ConversationScreen(
                     draft = draft,
                     onDraftChange = {
                         draft = it
-                        viewModel.setDraft(it)
+                        viewModel.updateDraft(it)
                     },
                     onSend = {
                         draft = ""
