@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
             val cameraLauncher: ActivityResultLauncher<Uri> =
                 rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
                     if (success) {
-                        attachmentPickedValue = imageOutputFile.toURI().toString().toUri()
+                        attachmentPickedValue = Uri.fromFile(imageOutputFile)
                     }
                 }
 
@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickCamera = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        cameraLauncher.launch(imageOutputFile.toURI().toString().toUri())
+                        cameraLauncher.launch(Uri.fromFile(imageOutputFile))
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.CAMERA), 1004)
                     }
