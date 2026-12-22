@@ -41,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -713,7 +715,15 @@ private fun StatusViewerDialog(
                     }
                 }
                 Box(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).pointerInput(index, statuses.size) {
+                        detectTapGestures { offset ->
+                            when {
+                                offset.x < size.width / 3f && index > 0 -> index--
+                                offset.x > size.width * 2f / 3f && index < statuses.lastIndex -> index++
+                                else -> isPaused = !isPaused
+                            }
+                        }
+                    },
                     contentAlignment = Alignment.Center
                 ) {
                     when (status.mediaType) {
