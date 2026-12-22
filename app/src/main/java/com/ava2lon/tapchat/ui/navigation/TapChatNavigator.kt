@@ -99,7 +99,7 @@ fun TapChatNavigator(
                     containerColor = Brand
                 ) {
                     androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Edit,
+                        imageVector = androidx.compose.material.icons.Icons.Default.Create,
                         contentDescription = "New message",
                         tint = Color.White
                     )
