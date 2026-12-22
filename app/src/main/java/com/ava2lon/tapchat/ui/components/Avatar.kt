@@ -2,7 +2,6 @@ package com.ava2lon.tapchat.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.align
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -43,9 +42,9 @@ fun Avatar(
         contentAlignment = Alignment.Center
     ) {
         Surface(
+            modifier = Modifier.fillMaxSize(),
             color = bgColor,
-            shape = CircleShape,
-            modifier = Modifier.fillMaxSize()
+            shape = CircleShape
         ) {
             if (imageUrl.isNullOrBlank()) {
                 Text(
@@ -56,24 +55,17 @@ fun Avatar(
             }
         }
         if (online) {
-            PresenceBadge()
+            Box(
+                modifier = Modifier.size(10.dp),
+                contentAlignment = Alignment.BottomEnd
+            ) {
+                Surface(
+                    modifier = Modifier.size(8.dp),
+                    color = TapChatPalette.Online(),
+                    shape = CircleShape
+                )
+            }
         }
-    }
-}
-
-@Composable
-private fun PresenceBadge() {
-    Box(
-        modifier = Modifier
-            .size(10.dp)
-            .align(Alignment.BottomEnd),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            color = TapChatPalette.Online(),
-            shape = CircleShape,
-            modifier = Modifier.size(8.dp)
-        )
     }
 }
 

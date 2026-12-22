@@ -67,7 +67,8 @@ fun MessageBubble(
         Row(
             modifier = Modifier
                 .width(IncomingBubbleMaxWidth)
-                .align(if (isOutgoing) Alignment.CenterEnd else Alignment.CenterStart)
+            ,
+            horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start
         ) {
             Column(
                 modifier = Modifier

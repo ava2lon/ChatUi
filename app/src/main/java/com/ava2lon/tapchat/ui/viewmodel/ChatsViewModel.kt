@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.compose.runtime.collectAsState
 import com.ava2lon.tapchat.data.local.ChatDao
 import com.ava2lon.tapchat.data.local.ConversationEntity
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
