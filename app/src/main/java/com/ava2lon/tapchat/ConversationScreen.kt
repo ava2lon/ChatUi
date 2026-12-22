@@ -32,7 +32,10 @@ import com.ava2lon.tapchat.data.local.MessageWorkScheduler
 import com.ava2lon.tapchat.data.remote.MessageRealtimeListener
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 @Composable
 fun ConversationScreen(
@@ -53,22 +56,45 @@ fun ConversationScreen(
     var syncError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(accountId, conversationId) {
-        try {
-            // Subscribe first, then reconcile history so inserts during the fetch are not missed.
-            launch {
-                try {
-                    MessageRealtimeListener(client).observeConversation(conversationId) { action ->
-                        syncRepository.acceptRealtimeInsert(accountId, action.record)
-                    }
-                } catch (error: Exception) {
-                    syncError = error.message ?: "Realtime disconnected. Message history will be reconciled on refresh."
+        val realtimeReady = CompletableDeferred<Unit>()
+        launch {
+            try {
+                MessageRealtimeListener(client).observeConversation(
+                    conversationId = conversationId,
+                    onSubscribed = { realtimeReady.complete(Unit) }
+                ) { action ->
+                    syncRepository.acceptRealtimeInsert(accountId, conversationId, action.record)
                 }
+            } catch (error: Exception) {
+                if (!realtimeReady.isCompleted) realtimeReady.completeExceptionally(error)
+                syncError = error.message ?: "Realtime disconnected. Message history will be reconciled when it reconnects."
             }
+        }
+
+        try {
+            // Wait until the server confirms the subscription before taking the history snapshot.
+            withTimeout(15_000) { realtimeReady.await() }
             val count = syncRepository.syncHistory(accountId, conversationId)
             hasMoreHistory = count >= 50
             MessageWorkScheduler.enqueueOutbox(context)
         } catch (error: Exception) {
             syncError = error.message ?: "Unable to refresh message history. Local messages remain available."
+        }
+    }
+
+    // Supabase Realtime reconnects its socket automatically. Every CONNECTED
+    // transition triggers a database reconciliation to recover missed events.
+    LaunchedEffect(accountId, conversationId) {
+        client.realtime.status.collect { status ->
+            if (status.name == "CONNECTED") {
+                try {
+                    syncRepository.syncHistory(accountId, conversationId)
+                    syncError = null
+                    MessageWorkScheduler.enqueueOutbox(context)
+                } catch (error: Exception) {
+                    syncError = error.message ?: "Reconnect reconciliation failed."
+                }
+            }
         }
     }
 
@@ -86,7 +112,7 @@ fun ConversationScreen(
             TextButton(
                 enabled = !isLoadingOlder,
                 onClick = {
-                    val cursor = messages.firstOrNull()?.createdAt
+                    val cursor = messages.firstOrNull()
                     if (cursor != null) {
                         scope.launch {
                             isLoadingOlder = true
@@ -94,7 +120,8 @@ fun ConversationScreen(
                                 val count = syncRepository.syncHistory(
                                     accountId = accountId,
                                     conversationId = conversationId,
-                                    before = cursor
+                                    before = cursor.createdAt,
+                                    beforeId = cursor.id
                                 )
                                 hasMoreHistory = count >= 50
                             } catch (error: Exception) {
