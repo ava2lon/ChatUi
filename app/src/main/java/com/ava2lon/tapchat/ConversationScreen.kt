@@ -432,12 +432,20 @@ fun ConversationScreen(
                                 )
                             }
                             if (item.attachmentState == "UPLOADING") {
+                                val progress = item.uploadProgress.coerceIn(0, 100)
                                 LinearProgressIndicator(
-                                    progress = { (item.uploadProgress.coerceIn(0, 100)) / 100f },
+                                    progress = { progress / 100f },
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                Text(
+                                    if (progress >= 100) "Finishing attachment…" else "Uploading $progress%",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
-                            if (item.attachmentState == "UPLOADING" && item.syncState != "CANCEL_REQUESTED") {
+                            if (item.attachmentState == "UPLOADING" &&
+                                item.uploadProgress < 100 &&
+                                item.syncState != "CANCEL_REQUESTED"
+                            ) {
                                 TextButton(onClick = {
                                     scope.launch {
                                         dao.requestAttachmentCancel(accountId, item.id)
