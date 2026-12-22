@@ -87,6 +87,8 @@ fun StatusUpdatesScreen(
     var recipientResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
     var selectedRecipients by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
     var searchingRecipients by remember { mutableStateOf(false) }
+    var mutedProfiles by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
+    var mutedDialogOpen by remember { mutableStateOf(false) }
 
     fun refresh() {
         scope.launch {
@@ -94,6 +96,7 @@ fun StatusUpdatesScreen(
             try {
                 val loaded = repository.listActiveStatuses()
                 statuses = loaded
+                mutedProfiles = repository.listMutedStatusUsers()
                 mediaUrls = loaded.mapNotNull { status ->
                     status.mediaPath?.let { path ->
                         runCatching { status.id to repository.createMediaUrl(path) }.getOrNull()
@@ -211,7 +214,10 @@ fun StatusUpdatesScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Recent updates", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { refresh() }, enabled = !loading) { Text("Refresh") }
+            Row {
+                TextButton(onClick = { mutedDialogOpen = true }) { Text("Muted (${mutedProfiles.size})") }
+                TextButton(onClick = { refresh() }, enabled = !loading) { Text("Refresh") }
+            }
         }
         if (loading && statuses.isEmpty()) {
             Text("Loading status updates…")
@@ -315,6 +321,18 @@ fun StatusUpdatesScreen(
                                             }
                                         }
                                     }) { Text(if (expandedStatusId == status.id) "Viewed" else "Mark viewed") }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            try {
+                                                repository.muteStatusUser(status.userId)
+                                                mutedProfiles = repository.listMutedStatusUsers()
+                                                refresh()
+                                                onMessage("Status updates muted.")
+                                            } catch (error: Exception) {
+                                                onMessage(error.message ?: "Could not mute status updates.")
+                                            }
+                                        }
+                                    }) { Text("Mute") }
                                 }
                             }
                         }
@@ -322,6 +340,49 @@ fun StatusUpdatesScreen(
                 }
             }
         }
+    }
+    if (mutedDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { mutedDialogOpen = false },
+            title = { Text("Muted status updates") },
+            text = {
+                if (mutedProfiles.isEmpty()) {
+                    Text("You have not muted anyone.")
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(mutedProfiles, key = { it.id }) { profile ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(profile.displayName)
+                                    profile.username?.let {
+                                        Text("@$it", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            repository.unmuteStatusUser(profile.id)
+                                            mutedProfiles = mutedProfiles.filterNot { it.id == profile.id }
+                                            refresh()
+                                            onMessage("Status updates unmuted.")
+                                        } catch (error: Exception) {
+                                            onMessage(error.message ?: "Could not unmute status updates.")
+                                        }
+                                    }
+                                }) { Text("Unmute") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mutedDialogOpen = false }) { Text("Close") }
+            }
+        )
     }
     if (audienceDialogOpen) {
         AlertDialog(
