@@ -109,8 +109,14 @@ interface ChatDao {
     @Query("UPDATE messages SET syncState = :state, attachmentState = :attachmentState, uploadProgress = :progress WHERE accountId = :accountId AND id = :messageId")
     suspend fun updateAttachmentState(accountId: String, messageId: String, state: String, attachmentState: String, progress: Int = 0)
 
-    @Query("UPDATE messages SET syncState = 'ATTACHMENT_PENDING', attachmentState = 'UPLOADING', uploadProgress = :progress WHERE accountId = :accountId AND id = :messageId")
+    @Query("UPDATE messages SET syncState = CASE WHEN syncState = 'CANCEL_REQUESTED' THEN syncState ELSE 'ATTACHMENT_PENDING' END, attachmentState = 'UPLOADING', uploadProgress = :progress WHERE accountId = :accountId AND id = :messageId")
     suspend fun updateAttachmentProgress(accountId: String, messageId: String, progress: Int)
+
+    @Query("UPDATE messages SET syncState = 'CANCEL_REQUESTED' WHERE accountId = :accountId AND id = :messageId AND attachmentState = 'UPLOADING'")
+    suspend fun requestAttachmentCancel(accountId: String, messageId: String)
+
+    @Query("SELECT syncState FROM messages WHERE accountId = :accountId AND id = :messageId LIMIT 1")
+    suspend fun getMessageSyncState(accountId: String, messageId: String): String?
 
     @Query("UPDATE messages SET syncState = :state WHERE accountId = :accountId AND id = :messageId")
     suspend fun updateSyncState(accountId: String, messageId: String, state: String)
