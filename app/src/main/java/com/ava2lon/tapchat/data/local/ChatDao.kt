@@ -12,6 +12,9 @@ interface ChatDao {
     @Query("SELECT * FROM conversations WHERE accountId = :accountId ORDER BY updatedAt DESC")
     fun observeConversations(accountId: String): Flow<List<ConversationEntity>>
 
+    @Query("SELECT * FROM conversations WHERE accountId = :accountId ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun getConversations(accountId: String, limit: Int = 100): List<ConversationEntity>
+
     @Query("SELECT * FROM messages WHERE accountId = :accountId AND conversationId = :conversationId ORDER BY createdAt ASC, id ASC")
     fun observeMessages(accountId: String, conversationId: String): Flow<List<MessageEntity>>
 
@@ -26,10 +29,32 @@ interface ChatDao {
         val existing = getConversation(conversation.accountId, conversation.id)
         upsertConversation(
             conversation.copy(
-                lastMessagePreview = conversation.lastMessagePreview ?: existing?.lastMessagePreview
+                updatedAt = maxOf(conversation.updatedAt, existing?.updatedAt ?: 0L),
+                lastMessagePreview = conversation.lastMessagePreview ?: existing?.lastMessagePreview,
+                lastSyncedAt = conversation.lastSyncedAt ?: existing?.lastSyncedAt,
+                lastSyncedMessageId = conversation.lastSyncedMessageId ?: existing?.lastSyncedMessageId
             )
         )
     }
+
+    @Query("""
+        UPDATE conversations
+        SET lastSyncedAt = :createdAt,
+            lastSyncedMessageId = :messageId
+        WHERE accountId = :accountId
+          AND id = :conversationId
+          AND (
+              lastSyncedAt IS NULL
+              OR :createdAt > lastSyncedAt
+              OR (:createdAt = lastSyncedAt AND :messageId > COALESCE(lastSyncedMessageId, ''))
+          )
+    """)
+    suspend fun advanceConversationSyncCursor(
+        accountId: String,
+        conversationId: String,
+        createdAt: Long,
+        messageId: String
+    )
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMessage(message: MessageEntity)
