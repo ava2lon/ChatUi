@@ -1,4 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 
 import androidx.compose.foundation.layout.Box
 
