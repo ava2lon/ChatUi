@@ -8,12 +8,13 @@ import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.flow.collect
 
 /**
- * Realtime is the low-latency event path. The caller must run history
- * reconciliation after subscription and whenever connectivity returns.
+ * Realtime is the low-latency event path. History RPC reconciliation is still
+ * required after the initial subscription and whenever the socket reconnects.
  */
 class MessageRealtimeListener(private val client: SupabaseClient) {
     suspend fun observeConversation(
         conversationId: String,
+        onSubscribed: suspend () -> Unit = {},
         onInsert: suspend (PostgresAction.Insert) -> Unit
     ) {
         require(conversationId.isNotBlank())
@@ -25,6 +26,7 @@ class MessageRealtimeListener(private val client: SupabaseClient) {
 
         try {
             channel.subscribe(blockUntilSubscribed = true)
+            onSubscribed()
             inserts.collect { action -> onInsert(action) }
         } finally {
             client.realtime.removeChannel(channel)
