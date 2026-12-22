@@ -227,7 +227,7 @@ private fun TapChatApp(
                 TextButton(
                     onClick = {
                         runAuth({
-                            runCatching { PushTokenRepository(client, context).unregister(accountId) }
+                            PushTokenRepository(client, context).unregister(accountId)
                             authRepository.signOut()
                         }, "Signed out.")
                     },
