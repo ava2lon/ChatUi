@@ -9,6 +9,10 @@ import java.io.File
 import java.io.FileInputStream
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import java.util.UUID
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -108,7 +112,8 @@ class AttachmentRepository(private val client: SupabaseClient) {
         mimeType: String,
         file: File,
         messageType: String,
-        caption: String = ""
+        caption: String = "",
+        onProgress: suspend (Int) -> Unit = {}
     ): MessageDto {
         val accountId = client.auth.currentSessionOrNull()?.user?.id
             ?: throw IllegalStateException("Your TapChat session has expired.")
@@ -136,7 +141,19 @@ class AttachmentRepository(private val client: SupabaseClient) {
                 size = file.length(),
                 path = storagePath
             )
-            upload.startOrResumeUploading()
+            coroutineScope {
+                val progressJob = launch {
+                    upload.stateFlow.collect { state ->
+                        onProgress((state.progress * 100f).toInt().coerceIn(0, 100))
+                    }
+                }
+                try {
+                    upload.startOrResumeUploading()
+                    onProgress(100)
+                } finally {
+                    progressJob.cancelAndJoin()
+                }
+            }
         } catch (_: Exception) {
             // The RPC below verifies whether an earlier attempt already stored this exact object.
         }
