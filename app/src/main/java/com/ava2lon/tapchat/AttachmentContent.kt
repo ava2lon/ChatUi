@@ -44,10 +44,11 @@ internal fun AttachmentContent(
     }
     var signedUrl by remember(message.storagePath) { mutableStateOf<String?>(null) }
     var loading by remember(message.storagePath) { mutableStateOf(false) }
+    var urlAttempt by remember(message.storagePath) { mutableStateOf(0) }
     val playbackUri = localFile?.let { Uri.fromFile(it).toString() } ?: signedUrl
 
-    LaunchedEffect(message.storagePath, localFile) {
-        if (!message.storagePath.isNullOrBlank()) {
+    LaunchedEffect(message.storagePath, message.attachmentState, localFile, urlAttempt) {
+        if (message.attachmentState == "SENT" && !message.storagePath.isNullOrBlank()) {
             loading = true
             try {
                 signedUrl = AttachmentRepository(client).createDownloadUrl(message.storagePath!!)
@@ -136,9 +137,7 @@ internal fun AttachmentContent(
                     Text("Download file")
                 }
             } else if (message.attachmentState == "SENT") {
-                TextButton(onClick = {
-                    onError("The download link is unavailable. Reopen the conversation to retry.")
-                }) { Text("Retry download link") }
+                TextButton(onClick = { urlAttempt++ }) { Text("Retry download link") }
             }
         }
     }
