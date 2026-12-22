@@ -1,5 +1,7 @@
 package com.ava2lon.tapchat.ui.navigation
 
+import androidx.compose.material.icons.filled.*
+
 /**
  * Main destination tabs. Order matches the bottom navigation bar.
  */
