@@ -26,7 +26,7 @@ class LocalMessageRepository(private val dao: ChatDao) {
             createdAt = now,
             syncState = "PENDING"
         )
-        dao.insertMessage(message)
+        dao.insertMessageAndRefreshConversation(message)
         return message
     }
 }
