@@ -1,10 +1,10 @@
 package com.ava2lon.tapchat.data.remote
 
 import android.content.Context
-import com.ava2lon.tapchat.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import java.time.Instant
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
@@ -49,7 +49,8 @@ class PushTokenRepository(
                 userId = accountId,
                 deviceId = deviceId(),
                 fcmToken = token,
-                platform = "android"
+                platform = "android",
+                updatedAt = Instant.now().toString()
             )
         ) {
             onConflict = "user_id,device_id"
@@ -83,5 +84,6 @@ private data class DevicePushTokenUpsert(
     @kotlinx.serialization.SerialName("user_id") val userId: String,
     @kotlinx.serialization.SerialName("device_id") val deviceId: String,
     @kotlinx.serialization.SerialName("fcm_token") val fcmToken: String,
-    val platform: String
+    val platform: String,
+    @kotlinx.serialization.SerialName("updated_at") val updatedAt: String
 )
