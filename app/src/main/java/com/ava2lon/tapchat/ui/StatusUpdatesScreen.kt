@@ -644,19 +644,22 @@ private fun StatusViewerDialog(
 ) {
     var index by remember(initialIndex) { mutableStateOf(initialIndex.coerceIn(0, (statuses.size - 1).coerceAtLeast(0))) }
     var progress by remember(index) { mutableStateOf(0f) }
+    var isPaused by remember(index) { mutableStateOf(false) }
     val status = statuses.getOrNull(index)
 
-    LaunchedEffect(index, status?.id) {
+    LaunchedEffect(index, status?.id, isPaused) {
         if (status != null) {
             onViewed(status)
             val durationMs = if (status.mediaType == "video") 30_000L else 10_000L
-            val started = System.currentTimeMillis()
-            while (progress < 1f) {
+            val started = System.currentTimeMillis() - (progress * durationMs).toLong()
+            while (!isPaused && progress < 1f) {
                 progress = ((System.currentTimeMillis() - started).toFloat() / durationMs).coerceIn(0f, 1f)
                 if (progress >= 1f) break
                 kotlinx.coroutines.delay(50)
             }
-            if (index < statuses.lastIndex) index++ else onDismiss()
+            if (!isPaused && progress >= 1f) {
+                if (index < statuses.lastIndex) index++ else onDismiss()
+            }
         }
     }
 
@@ -727,7 +730,7 @@ private fun StatusViewerDialog(
                             if (url == null) {
                                 CircularProgressIndicator(color = Color.White)
                             } else {
-                                StatusMediaPreview(status.mediaType, url)
+                                StatusMediaPreview(status.mediaType, url, isPlaying = !isPaused)
                             }
                         }
                     }
@@ -744,6 +747,9 @@ private fun StatusViewerDialog(
                             enabled = index > 0,
                             onClick = { index-- }
                         ) { Text("Previous", color = Color.White) }
+                        TextButton(onClick = { isPaused = !isPaused }) {
+                            Text(if (isPaused) "Resume" else "Pause", color = Color.White)
+                        }
                         Text(
                             "${index + 1} / ${statuses.size}",
                             color = Color.White,
@@ -761,7 +767,7 @@ private fun StatusViewerDialog(
 }
 
 @Composable
-private fun StatusMediaPreview(mediaType: String, mediaUrl: String) {
+private fun StatusMediaPreview(mediaType: String, mediaUrl: String, isPlaying: Boolean = true) {
     if (mediaType == "image") {
         AsyncImage(
             model = mediaUrl,
@@ -774,8 +780,12 @@ private fun StatusMediaPreview(mediaType: String, mediaUrl: String) {
         val player = remember(mediaUrl) {
             ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(mediaUrl))
+                playWhenReady = isPlaying
                 prepare()
             }
+        }
+        LaunchedEffect(player, isPlaying) {
+            player.playWhenReady = isPlaying
         }
         DisposableEffect(player) {
             onDispose { player.release() }
