@@ -36,7 +36,7 @@ fun TapChatBottomNavigation(
 ) {
     Surface(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .height(80.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         color = MaterialTheme.colorScheme.surface
