@@ -765,7 +765,12 @@ private fun StatusViewerDialog(
                             if (url == null) {
                                 CircularProgressIndicator(color = Color.White)
                             } else {
-                                StatusMediaPreview(status.mediaType, url, isPlaying = !isPaused)
+                                StatusMediaPreview(
+                                    status.mediaType,
+                                    url,
+                                    isPlaying = !isPaused,
+                                    isFullscreen = true
+                                )
                             }
                         }
                     }
@@ -814,12 +819,18 @@ private fun StatusViewerDialog(
 }
 
 @Composable
-private fun StatusMediaPreview(mediaType: String, mediaUrl: String, isPlaying: Boolean = true) {
+private fun StatusMediaPreview(
+    mediaType: String,
+    mediaUrl: String,
+    isPlaying: Boolean = true,
+    isFullscreen: Boolean = false
+) {
+    val mediaModifier = if (isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth()
     if (mediaType == "image") {
         AsyncImage(
             model = mediaUrl,
             contentDescription = "Status image",
-            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            modifier = if (isFullscreen) mediaModifier else mediaModifier.heightIn(max = 360.dp),
             contentScale = ContentScale.Fit
         )
     } else {
@@ -840,12 +851,12 @@ private fun StatusMediaPreview(mediaType: String, mediaUrl: String, isPlaying: B
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
-                    useController = true
+                    useController = !isFullscreen
                     setPlayer(player)
                 }
             },
             update = { it.player = player },
-            modifier = Modifier.fillMaxWidth().height(220.dp)
+            modifier = if (isFullscreen) mediaModifier else mediaModifier.height(220.dp)
         )
     }
 }
