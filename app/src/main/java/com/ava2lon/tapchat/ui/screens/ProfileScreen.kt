@@ -1,7 +1,6 @@
 package com.ava2lon.tapchat.ui.screens
 
-import android.content.Intent
-import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
-import androidx.compose.runtime.LaunchedEffect
+import android.net.Uri
 
 /**
  * Profile screen. Edit profile picture, display name, username and about.
@@ -47,132 +46,127 @@ fun ProfileScreen(
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var showSaveConfirmation by remember { mutableStateOf(false) }
 
-    // Photo picker launcher
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val pickPhotoLauncher = remember {
-        context.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) {
-                photoUri = uri
-            }
+    // Photo picker launcher - works inside Compose via ActivityResult API
+    val pickPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            photoUri = uri
         }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TapChatAppBar(
-            title = "Profile",
-            leadingIcon = Icons.Default.ArrowBack,
-            onLeadingClick = onBack,
-            trailingAction = {
-                IconButton(onClick = {
-                    onSave()
-                    showSaveConfirmation = true
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = "Save",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            },
-            modifier = Modifier
-        )
+        com.ava2lon.tapchat.ui.components.animations.ScreenFadeTransition {
+            androidx.compose.foundation.layout.Column(modifier = modifier.fillMaxSize()) {
+                TapChatAppBar(
+                    title = "Profile",
+                    leadingIcon = Icons.Default.ArrowBack,
+                    onLeadingClick = onBack,
+                    trailingAction = {
+                        IconButton(onClick = {
+                            onSave()
+                            showSaveConfirmation = true
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Save",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                )
 
-        // Show save confirmation
-        if (showSaveConfirmation) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
-            ) {
-                androidx.compose.material3.Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    androidx.compose.material3.Text(
-                        text = "Profile saved",
-                        style = TapChatType.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
-        }
-
-        // Profile photo header
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Avatar(
-                    imageUrl = photoUri?.toString(),
-                    displayName = displayName,
-                    size = 88.dp,
-                    online = true,
-                    onClick = {
-                        onPickPhoto?.invoke()
-                        pickPhotoLauncher.launch("image/*")
+                // Show save confirmation
+                if (showSaveConfirmation) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "Profile saved",
+                                style = TapChatType.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
                     }
-                )
-                Spacer(Modifier.height(12.dp))
-                Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = "Change profile photo",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = {
-                        onPickPhoto?.invoke()
-                        pickPhotoLauncher.launch("image/*")
-                    }).size(20.dp)
-                )
-            }
-        }
+                }
 
-        androidx.compose.foundation.lazy.LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
-        ) {
-            item {
-                ProfileFieldRow(
-                    icon = Icons.Default.Person,
-                    label = "Display name",
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    placeholder = "TapChat User"
-                )
-            }
-            item {
-                Divider(modifier = Modifier.padding(horizontal = 16.dp))
-            }
-            item {
-                ProfileFieldRow(
-                    icon = Icons.Default.AssignmentInd,
-                    label = "Username",
-                    value = username,
-                    onValueChange = { username = it },
-                    placeholder = "@username"
-                )
-            }
-            item {
-                Divider(modifier = Modifier.padding(horizontal = 16.dp))
-            }
-            item {
-                ProfileFieldRow(
-                    icon = Icons.Default.Info,
-                    label = "About",
-                    value = about,
-                    onValueChange = { about = it },
-                    placeholder = "Hey there! I am using TapChat."
-                )
-            }
-        }
+                // Profile photo header
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Avatar(
+                            imageUrl = photoUri?.toString(),
+                            displayName = displayName,
+                            size = 88.dp,
+                            online = true,
+                            onClick = {
+                                onPickPhoto?.invoke()
+                                pickPhotoLauncher.launch("image/*")
+                            }
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Icon(
+                            imageVector = Icons.Default.CameraAlt,
+                            contentDescription = "Change profile photo",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable(onClick = {
+                                onPickPhoto?.invoke()
+                                pickPhotoLauncher.launch("image/*")
+                            }).size(20.dp)
+                        )
+                    }
+                }
 
-        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
+                ) {
+                    item {
+                        ProfileFieldRow(
+                            icon = Icons.Default.Person,
+                            label = "Display name",
+                            value = displayName,
+                            onValueChange = { displayName = it },
+                            placeholder = "TapChat User"
+                        )
+                    }
+                    item {
+                        Divider(modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                    item {
+                        ProfileFieldRow(
+                            icon = Icons.Default.AssignmentInd,
+                            label = "Username",
+                            value = username,
+                            onValueChange = { username = it },
+                            placeholder = "@username"
+                        )
+                    }
+                    item {
+                        Divider(modifier = Modifier.padding(horizontal = 16.dp))
+                    }
+                    item {
+                        ProfileFieldRow(
+                            icon = Icons.Default.Info,
+                            label = "About",
+                            value = about,
+                            onValueChange = { about = it },
+                            placeholder = "Hey there! I am using TapChat."
+                        )
+                    }
+                }
 
-        // Save confirmation toast-like
-        LaunchedEffect(showSaveConfirmation) {
-            if (showSaveConfirmation) {
-                // Auto-dismiss after 2 seconds
-                // Note: in production use a Snackbar
+                androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
             }
         }
     }
