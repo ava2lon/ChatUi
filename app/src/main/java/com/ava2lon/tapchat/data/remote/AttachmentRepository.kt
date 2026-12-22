@@ -9,6 +9,7 @@ import java.io.File
 import java.io.FileInputStream
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
@@ -157,6 +158,8 @@ class AttachmentRepository(private val client: SupabaseClient) {
                     progressJob.cancelAndJoin()
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // The RPC below verifies whether an earlier attempt already stored this exact object.
         }
