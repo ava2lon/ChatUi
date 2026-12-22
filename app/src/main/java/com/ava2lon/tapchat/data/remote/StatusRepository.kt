@@ -106,9 +106,37 @@ class StatusRepository(private val client: SupabaseClient) {
 
     suspend fun recordView(statusId: String) {
         val viewerId = requireSignedIn()
-        client.postgrest.from("status_views").insert(
+        client.postgrest.from("status_views").upsert(
             StatusViewDto(statusId = statusId, viewerId = viewerId)
-        )
+        ) {
+            onConflict = "status_id,viewer_id"
+            ignoreDuplicates = true
+        }
+    }
+
+    suspend fun listStatusViewers(statusId: String): List<StatusViewerReceiptDto> {
+        requireSignedIn()
+        require(statusId.isNotBlank())
+        val views = client.postgrest.from("status_views")
+            .select { filter { eq("status_id", statusId) } }
+            .decodeList<StatusViewRecordDto>()
+            .sortedByDescending { it.viewedAt }
+        if (views.isEmpty()) return emptyList()
+
+        val profiles = client.postgrest.from("profiles")
+            .select { filter { isIn("id", views.map { it.viewerId }.distinct()) } }
+            .decodeList<ProfileDto>()
+            .associateBy { it.id }
+
+        return views.map { view ->
+            val profile = profiles[view.viewerId]
+            StatusViewerReceiptDto(
+                viewerId = view.viewerId,
+                displayName = profile?.displayName ?: "TapChat user",
+                username = profile?.username,
+                viewedAt = view.viewedAt
+            )
+        }
     }
 
     suspend fun deleteStatus(statusId: String) {
