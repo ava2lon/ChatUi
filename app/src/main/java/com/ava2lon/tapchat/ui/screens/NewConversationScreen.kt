@@ -32,6 +32,7 @@ import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
+import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.ui.components.ErrorState
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
 
@@ -50,10 +51,7 @@ fun NewConversationScreen(
     var query by remember { mutableStateOf("") }
 
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
-    val results = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.searchResults
-        else -> emptyList()
-    }
+    val results: List<ProfileDto> = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
