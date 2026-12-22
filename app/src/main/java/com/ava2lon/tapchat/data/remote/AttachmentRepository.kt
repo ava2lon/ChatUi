@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.data.remote
 
 import com.ava2lon.tapchat.data.attachmentExtensionForMime
+import com.ava2lon.tapchat.data.isSupportedAttachmentMimeType
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -33,19 +34,6 @@ class AttachmentRepository(private val client: SupabaseClient) {
         const val BUCKET = "chat-attachments"
         const val MAX_ATTACHMENT_BYTES = 50L * 1024L * 1024L
         const val SIGNED_URL_LIFETIME_MINUTES = 15
-        private val allowedMimeTypes = setOf(
-            "image/jpeg", "image/png", "image/webp", "image/gif",
-            "video/mp4", "video/quicktime", "video/webm",
-            "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm",
-            "application/pdf", "text/plain",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.ms-excel",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/vnd.ms-powerpoint",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "application/zip"
-        )
     }
 
     suspend fun uploadAndSend(
@@ -60,7 +48,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
             ?: throw IllegalStateException("Your TapChat session has expired.")
         require(conversationId.isNotBlank()) { "Conversation ID is required." }
         require(fileName.isNotBlank() && fileName.length <= 255) { "Invalid attachment filename." }
-        require(mimeType in allowedMimeTypes) { "This file type is not supported." }
+        require(isSupportedAttachmentMimeType(mimeType)) { "This file type is not supported." }
         require(messageType in setOf("image", "video", "audio", "document")) { "Invalid attachment type." }
         require(bytes.isNotEmpty() && bytes.size.toLong() <= MAX_ATTACHMENT_BYTES) {
             "Attachments must be between 1 byte and 50 MB."
