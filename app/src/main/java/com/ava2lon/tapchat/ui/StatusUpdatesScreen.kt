@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,17 +10,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,11 +33,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import coil.compose.AsyncImage
 import com.ava2lon.tapchat.data.remote.StatusDto
 import com.ava2lon.tapchat.data.remote.StatusRepository
 import io.github.jan.supabase.SupabaseClient
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -42,9 +57,11 @@ fun StatusUpdatesScreen(
     modifier: Modifier = Modifier,
     onMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val repository = remember(client) { StatusRepository(client) }
     val scope = rememberCoroutineScope()
     var statuses by remember { mutableStateOf<List<StatusDto>>(emptyList()) }
+    var mediaUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var publishing by remember { mutableStateOf(false) }
@@ -54,7 +71,13 @@ fun StatusUpdatesScreen(
         scope.launch {
             loading = true
             try {
-                statuses = repository.listActiveStatuses()
+                val loaded = repository.listActiveStatuses()
+                statuses = loaded
+                mediaUrls = loaded.mapNotNull { status ->
+                    status.mediaPath?.let { path ->
+                        runCatching { status.id to repository.createMediaUrl(path) }.getOrNull()
+                    }
+                }.toMap()
             } catch (error: Exception) {
                 onMessage(error.message ?: "Could not load status updates.")
             } finally {
@@ -62,6 +85,36 @@ fun StatusUpdatesScreen(
             }
         }
     }
+
+    fun uploadSelectedMedia(uri: Uri?) {
+        if (uri == null) return
+        scope.launch {
+            publishing = true
+            try {
+                val mimeType = context.contentResolver.getType(uri)
+                    ?: throw IllegalArgumentException("The selected file has no recognised media type.")
+                require(mimeType in SUPPORTED_STATUS_MIME_TYPES) {
+                    "Choose a JPEG, PNG, WebP, GIF, MP4, MOV or WebM file."
+                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use {
+                    readStatusMedia(it, StatusRepository.MAX_MEDIA_BYTES)
+                } ?: throw IllegalStateException("Unable to read the selected media.")
+                repository.publishMediaStatus(bytes, mimeType, draft)
+                draft = ""
+                onMessage("Media status published.")
+                refresh()
+            } catch (error: Exception) {
+                onMessage(error.message ?: "Could not publish media status.")
+            } finally {
+                publishing = false
+            }
+        }
+    }
+
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = { uri -> uploadSelectedMedia(uri) }
+    )
 
     LaunchedEffect(accountId) {
         if (accountId.isNotBlank()) refresh()
@@ -81,7 +134,7 @@ fun StatusUpdatesScreen(
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
                 enabled = draft.isNotBlank() && !publishing,
@@ -99,8 +152,21 @@ fun StatusUpdatesScreen(
                             publishing = false
                         }
                     }
-                }
-            ) { Text(if (publishing) "Publishing…" else "Share") }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Text status") }
+            TextButton(
+                enabled = !publishing,
+                onClick = { mediaPicker.launch(arrayOf("image/*")) }
+            ) { Text("Image") }
+            TextButton(
+                enabled = !publishing,
+                onClick = { mediaPicker.launch(arrayOf("video/*")) }
+            ) { Text("Video") }
+        }
+        if (publishing) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text("Publishing media…", style = MaterialTheme.typography.labelSmall)
         }
         Spacer(Modifier.height(12.dp))
         Row(
@@ -115,7 +181,7 @@ fun StatusUpdatesScreen(
         } else if (statuses.isEmpty()) {
             Text("No active status updates yet.")
         } else {
-            LazyColumn {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 items(statuses, key = { it.id }) { status ->
                     val isMine = status.userId == accountId
                     Card(
@@ -138,31 +204,44 @@ fun StatusUpdatesScreen(
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text(
-                                status.contentText ?: "Media status",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        parseStatusColor(status.backgroundColor),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(14.dp),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            if (status.mediaType != "text") {
+                            if (status.mediaType == "text") {
                                 Text(
-                                    "Media status support is being added.",
-                                    style = MaterialTheme.typography.bodySmall
+                                    status.contentText.orEmpty(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            parseStatusColor(status.backgroundColor),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(14.dp),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.bodyLarge
                                 )
+                            } else {
+                                val mediaUrl = mediaUrls[status.id]
+                                if (mediaUrl == null) {
+                                    Text("Loading private media…")
+                                } else {
+                                    StatusMediaPreview(
+                                        mediaType = status.mediaType,
+                                        mediaUrl = mediaUrl
+                                    )
+                                }
+                                if (!status.contentText.isNullOrBlank()) {
+                                    Text(status.contentText, modifier = Modifier.padding(top = 8.dp))
+                                }
                             }
-                            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                horizontalArrangement = Arrangement.End,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 if (isMine) {
                                     TextButton(onClick = {
                                         scope.launch {
                                             try {
                                                 repository.deleteStatus(status.id)
                                                 statuses = statuses.filterNot { it.id == status.id }
+                                                mediaUrls = mediaUrls - status.id
                                                 onMessage("Status deleted.")
                                             } catch (error: Exception) {
                                                 onMessage(error.message ?: "Could not delete status.")
@@ -176,8 +255,7 @@ fun StatusUpdatesScreen(
                                                 repository.recordView(status.id)
                                                 expandedStatusId = status.id
                                                 onMessage("Status marked as viewed.")
-                                            } catch (error: Exception) {
-                                                // A duplicate view is expected when a status was already viewed.
+                                            } catch (_: Exception) {
                                                 expandedStatusId = status.id
                                             }
                                         }
@@ -191,6 +269,59 @@ fun StatusUpdatesScreen(
         }
     }
 }
+
+@Composable
+private fun StatusMediaPreview(mediaType: String, mediaUrl: String) {
+    if (mediaType == "image") {
+        AsyncImage(
+            model = mediaUrl,
+            contentDescription = "Status image",
+            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+            contentScale = ContentScale.Fit
+        )
+    } else {
+        val context = LocalContext.current
+        val player = remember(mediaUrl) {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(mediaUrl))
+                prepare()
+            }
+        }
+        DisposableEffect(player) {
+            onDispose { player.release() }
+        }
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = true
+                    setPlayer(player)
+                }
+            },
+            update = { it.player = player },
+            modifier = Modifier.fillMaxWidth().height(220.dp)
+        )
+    }
+}
+
+private fun readStatusMedia(input: java.io.InputStream, maxBytes: Long): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0L
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        total += count
+        require(total <= maxBytes) { "Status media cannot exceed 50 MB." }
+        output.write(buffer, 0, count)
+    }
+    require(total > 0) { "The selected media file is empty." }
+    return output.toByteArray()
+}
+
+private val SUPPORTED_STATUS_MIME_TYPES = setOf(
+    "image/jpeg", "image/png", "image/webp", "image/gif",
+    "video/mp4", "video/quicktime", "video/webm"
+)
 
 private fun parseStatusColor(value: String): Color {
     return runCatching {
