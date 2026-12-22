@@ -38,3 +38,17 @@ data class CreateMediaStatusDto(
     @SerialName("media_type") val mediaType: String,
     @SerialName("media_path") val mediaPath: String
 )
+
+@Serializable
+data class StatusViewRecordDto(
+    @SerialName("status_id") val statusId: String,
+    @SerialName("viewer_id") val viewerId: String,
+    @SerialName("viewed_at") val viewedAt: String
+)
+
+data class StatusViewerReceiptDto(
+    val viewerId: String,
+    val displayName: String,
+    val username: String?,
+    val viewedAt: String
+)
