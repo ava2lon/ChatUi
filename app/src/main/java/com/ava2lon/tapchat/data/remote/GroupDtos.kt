@@ -32,3 +32,10 @@ data class RemoveGroupMemberParams(
     @SerialName("p_conversation_id") val conversationId: String,
     @SerialName("p_user_id") val userId: String
 )
+
+@Serializable
+data class SetGroupMemberRoleParams(
+    @SerialName("p_conversation_id") val conversationId: String,
+    @SerialName("p_user_id") val userId: String,
+    @SerialName("p_role") val role: String
+)
