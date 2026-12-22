@@ -11,6 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -254,10 +255,12 @@ class TapChatDatabaseMigrationTest {
             roomDatabase = database
 
             val migratedDb = database.openHelper.writableDatabase
-            database.chatDao().getConversation("", "room-legacy-conversation").let { conversation ->
-                assertTrue("Room must read the migrated conversation.", conversation != null)
-                assertEquals("Room legacy chat", conversation?.title)
-                assertEquals("Room preview", conversation?.lastMessagePreview)
+            runBlocking {
+                database.chatDao().getConversation("", "room-legacy-conversation").let { conversation ->
+                    assertTrue("Room must read the migrated conversation.", conversation != null)
+                    assertEquals("Room legacy chat", conversation?.title)
+                    assertEquals("Room preview", conversation?.lastMessagePreview)
+                }
             }
             migratedDb.query(
                 "SELECT body, uploadProgress FROM messages WHERE id = 'room-legacy-message'"
