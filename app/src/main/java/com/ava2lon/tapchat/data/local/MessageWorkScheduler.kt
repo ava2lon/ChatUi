@@ -12,7 +12,8 @@ import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 
 object MessageWorkScheduler {
-    private const val OUTBOX_WORK = "tapchat-message-outbox"\n    private const val ATTACHMENT_OUTBOX_WORK = "tapchat-attachment-outbox"
+    private const val OUTBOX_WORK = "tapchat-message-outbox"
+    private const val ATTACHMENT_OUTBOX_WORK = "tapchat-attachment-outbox"
     private const val INBOX_PERIODIC_WORK = "tapchat-inbox-sync-periodic"
     private const val INBOX_IMMEDIATE_WORK = "tapchat-inbox-sync-immediate"
 
@@ -33,7 +34,21 @@ object MessageWorkScheduler {
         )
     }
 
-    fun enqueueAttachmentOutbox(context: Context) {\n        val request = OneTimeWorkRequestBuilder<AttachmentOutboxWorker>()\n            .setConstraints(networkConstraints())\n            .setBackoffCriteria(\n                androidx.work.BackoffPolicy.EXPONENTIAL,\n                androidx.work.WorkRequest.MIN_BACKOFF_MILLIS,\n                TimeUnit.MILLISECONDS\n            )\n            .build()\n        WorkManager.getInstance(context).enqueueUniqueWork(\n            ATTACHMENT_OUTBOX_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request\n        )\n    }\n\n    fun enqueueInboxSync(context: Context, accountId: String) {
+    fun enqueueAttachmentOutbox(context: Context) {
+        val request = OneTimeWorkRequestBuilder<AttachmentOutboxWorker>()
+            .setConstraints(networkConstraints())
+            .setBackoffCriteria(
+                androidx.work.BackoffPolicy.EXPONENTIAL,
+                androidx.work.WorkRequest.MIN_BACKOFF_MILLIS,
+                TimeUnit.MILLISECONDS
+            )
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            ATTACHMENT_OUTBOX_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request
+        )
+    }
+
+    fun enqueueInboxSync(context: Context, accountId: String) {
         require(accountId.isNotBlank())
         val input = workDataOf(InboxSyncWorker.INPUT_ACCOUNT_ID to accountId)
         val periodic = PeriodicWorkRequestBuilder<InboxSyncWorker>(15, TimeUnit.MINUTES)
