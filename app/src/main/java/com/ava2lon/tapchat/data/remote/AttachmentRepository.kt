@@ -80,8 +80,9 @@ class AttachmentRepository(private val client: SupabaseClient) {
         require(storagePath.isNotBlank()) { "Attachment path is required." }
         val accountId = client.auth.currentSessionOrNull()?.user?.id
             ?: throw IllegalStateException("Your TapChat session has expired.")
-        require(storagePath.split('/').getOrNull(1) != accountId || storagePath.split('/').size >= 3) {
-            "Invalid attachment path."
+        val segments = storagePath.split('/')
+        require(segments.size == 3 && segments[0].isNotBlank() && segments[1] == accountId && segments[2].isNotBlank()) {
+            "Attachment path is not scoped to the signed-in account."
         }
         return client.storage.from(BUCKET).createSignedUrl(
             path = storagePath,
