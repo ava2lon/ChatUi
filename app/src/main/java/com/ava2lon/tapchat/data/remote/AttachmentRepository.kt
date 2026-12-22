@@ -107,9 +107,17 @@ class AttachmentRepository(private val client: SupabaseClient) {
         require(mimeType in allowedMimeTypes)
         require(messageType in setOf("image", "video", "audio", "document"))
 
-        client.storage.from(BUCKET).upload(storagePath, file) {
-            upsert = true
-            contentType = ContentType.parse(mimeType)
+        // A retry may encounter an object uploaded before the previous attempt timed out.
+        // Keep upsert disabled (the storage policy grants INSERT, not UPDATE), then let
+        // the RPC validate the existing object's owner, size and MIME metadata.
+        try {
+            client.storage.from(BUCKET).upload(storagePath, file) {
+                upsert = false
+                contentType = ContentType.parse(mimeType)
+            }
+        } catch (_: Exception) {
+            // The RPC below is authoritative: it succeeds only if this exact object exists
+            // with the expected account, conversation, size and MIME metadata.
         }
         val params = Json.encodeToJsonElement(
             SendAttachmentMessageParams.serializer(),
