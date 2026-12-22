@@ -11,6 +11,7 @@ data class StatusDto(
     @SerialName("media_type") val mediaType: String,
     @SerialName("media_path") val mediaPath: String? = null,
     @SerialName("background_color") val backgroundColor: String = "#075E54",
+    val audience: String = "everyone",
     @SerialName("created_at") val createdAt: String,
     @SerialName("expires_at") val expiresAt: String
 )
@@ -21,7 +22,8 @@ data class CreateStatusDto(
     @SerialName("user_id") val userId: String,
     @SerialName("content_text") val contentText: String,
     @SerialName("media_type") val mediaType: String = "text",
-    @SerialName("background_color") val backgroundColor: String = "#075E54"
+    @SerialName("background_color") val backgroundColor: String = "#075E54",
+    val audience: String = "everyone"
 )
 
 @Serializable
@@ -36,7 +38,14 @@ data class CreateMediaStatusDto(
     @SerialName("user_id") val userId: String,
     @SerialName("content_text") val contentText: String,
     @SerialName("media_type") val mediaType: String,
-    @SerialName("media_path") val mediaPath: String
+    @SerialName("media_path") val mediaPath: String,
+    val audience: String = "everyone"
+)
+
+@Serializable
+data class StatusAudienceUserDto(
+    @SerialName("status_id") val statusId: String,
+    @SerialName("user_id") val userId: String
 )
 
 @Serializable
