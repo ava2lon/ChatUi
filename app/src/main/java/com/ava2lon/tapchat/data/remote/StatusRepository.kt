@@ -89,10 +89,15 @@ class StatusRepository(private val client: SupabaseClient) {
     }
 
     suspend fun createMediaUrl(storagePath: String): String {
-        require(storagePath.startsWith(requireSignedIn() + "/")) {
-            "Invalid status media path."
-        }
-        require(storagePath.count { it == '/' } == 1) { "Invalid status media path." }
+        requireSignedIn()
+        val segments = storagePath.split('/')
+        require(
+            segments.size == 2 &&
+                runCatching { UUID.fromString(segments[0]) }.isSuccess &&
+                runCatching { UUID.fromString(segments[1].substringBeforeLast('.')) }.isSuccess &&
+                segments[1].contains('.') &&
+                segments[1].substringAfterLast('.') in setOf("jpg", "png", "webp", "gif", "mp4", "mov", "webm")
+        ) { "Invalid status media path." }
         return client.storage.from(BUCKET).createSignedUrl(
             path = storagePath,
             expiresIn = SIGNED_URL_MINUTES.minutes
