@@ -50,6 +50,7 @@ import java.util.Locale
  * bubbles, surface incoming bubbles, delivery/read status and a sticky input.
  * Backed by ConversationViewModel (local-first Room + Supabase sync).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ConversationScreen(
     accountId: String,
@@ -104,7 +105,7 @@ fun ConversationScreen(
             else -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.lazy.PaddingValues(vertical = 8.dp)
+                    contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     items(items = messages, key = { it.id }) { message ->
                         val isOutgoing = message.senderId == accountId
