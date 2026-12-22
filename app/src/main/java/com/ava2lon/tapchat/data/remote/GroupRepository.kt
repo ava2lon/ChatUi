@@ -31,4 +31,11 @@ class GroupRepository(private val client: SupabaseClient) {
         val params = Json.encodeToJsonElement(RemoveGroupMemberParams.serializer(), RemoveGroupMemberParams(conversationId, userId)).jsonObject
         client.postgrest.rpc("remove_group_member", params)
     }
+
+    suspend fun setMemberRole(conversationId: String, userId: String, role: String) {
+        require(userId.isNotBlank()) { "Choose a group member." }
+        require(role == "admin" || role == "member") { "Role must be admin or member." }
+        val params = Json.encodeToJsonElement(SetGroupMemberRoleParams.serializer(), SetGroupMemberRoleParams(conversationId, userId, role)).jsonObject
+        client.postgrest.rpc("set_group_member_role", params)
+    }
 }
