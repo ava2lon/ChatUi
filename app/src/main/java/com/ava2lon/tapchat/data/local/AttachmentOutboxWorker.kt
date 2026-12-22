@@ -49,6 +49,9 @@ class AttachmentOutboxWorker(
                         if (dao.getMessageSyncState(accountId, local.id) == "CANCEL_REQUESTED") {
                             throw CancellationException("Attachment upload cancelled by user.")
                         }
+                    },
+                    shouldCancel = {
+                        dao.getMessageSyncState(accountId, local.id) == "CANCEL_REQUESTED"
                     }
                 )
                 val createdAt = Instant.parse(remote.createdAt).toEpochMilli()
