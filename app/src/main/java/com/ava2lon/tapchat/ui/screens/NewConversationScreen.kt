@@ -76,7 +76,8 @@ fun NewConversationScreen(
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
-    val isLoading = state is ChatsViewModel.ChatsUiState.Loading
+    val isLoading = state is ChatsViewModel.ChatsUiState.Loading ||
+        (state as? ChatsViewModel.ChatsUiState.Success)?.isSearching == true
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -87,17 +88,32 @@ fun NewConversationScreen(
             modifier = Modifier
         )
 
+        fun runSearch(value: String, type: DiscoveryType) {
+            when (type) {
+                DiscoveryType.Name -> viewModel.searchProfiles(value)
+                DiscoveryType.Phone -> viewModel.searchByPhone(value)
+                DiscoveryType.Username -> viewModel.searchByUsername(value)
+            }
+        }
+
+        fun selectSearchType(type: DiscoveryType) {
+            if (searchType == type) return
+            searchType = type
+            viewModel.clearDirectorySearch()
+            if (query.isNotBlank()) runSearch(query, type)
+        }
+
         // Discovery type tabs
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            DiscoveryChip("Name", DiscoveryType.Name, searchType) { searchType = it }
+            DiscoveryChip("Name", DiscoveryType.Name, searchType, ::selectSearchType)
             Spacer(Modifier.width(8.dp))
-            DiscoveryChip("Phone", DiscoveryType.Phone, searchType) { searchType = it }
+            DiscoveryChip("Phone", DiscoveryType.Phone, searchType, ::selectSearchType)
             Spacer(Modifier.width(8.dp))
-            DiscoveryChip("Username", DiscoveryType.Username, searchType) { searchType = it }
+            DiscoveryChip("Username", DiscoveryType.Username, searchType, ::selectSearchType)
         }
 
         Surface(
@@ -116,18 +132,12 @@ fun NewConversationScreen(
             }
             OutlinedTextField(
                 value = query,
-                onValueChange = {
-                    query = it
-                    when (searchType) {
-                        DiscoveryType.Name -> {
-                            if (it.isNotBlank()) viewModel.searchProfiles(it)
-                        }
-                        DiscoveryType.Phone -> {
-                            if (it.isNotBlank()) viewModel.searchByPhone(it)
-                        }
-                        DiscoveryType.Username -> {
-                            if (it.isNotBlank()) viewModel.searchByUsername(it)
-                        }
+                onValueChange = { value ->
+                    query = value
+                    if (value.isBlank()) {
+                        viewModel.clearDirectorySearch()
+                    } else {
+                        runSearch(value, searchType)
                     }
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -140,7 +150,10 @@ fun NewConversationScreen(
 
         when {
             isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
-            error != null -> ErrorState(message = error, onRetry = {})
+            error != null -> ErrorState(
+                message = error,
+                onRetry = { if (query.isNotBlank()) runSearch(query, searchType) }
+            )
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No users found",
                 description = "Try a different ${searchType.label.lowercase()}.",
