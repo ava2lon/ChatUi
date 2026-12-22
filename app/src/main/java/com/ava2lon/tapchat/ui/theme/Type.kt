@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.ui.theme
 
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -12,9 +11,6 @@ import androidx.compose.ui.unit.em
  * text is sized for comfortable, dense conversation reading.
  */
 object TapChatType {
-    private const val HeadingFamily = "sans-serif-medium"
-    private const val BodyFamily = "sans-serif"
-
     val displayLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
