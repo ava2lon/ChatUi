@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ConversationEntity::class, MessageEntity::class], version = 2, exportSchema = true)
+@Database(entities = [ConversationEntity::class, MessageEntity::class], version = 3, exportSchema = true)
 abstract class TapChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
@@ -24,6 +24,13 @@ abstract class TapChatDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_conversations_accountId_updatedAt ON conversations(accountId, updatedAt)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_messages_accountId_conversationId_createdAt ON messages(accountId, conversationId, createdAt)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_messages_accountId_syncState_createdAt ON messages(accountId, syncState, createdAt)")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE conversations ADD COLUMN unreadCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE conversations ADD COLUMN lastReadAt INTEGER")
             }
         }
     }
