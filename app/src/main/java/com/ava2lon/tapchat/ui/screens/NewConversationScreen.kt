@@ -1,5 +1,11 @@
 package com.ava2lon.tapchat.ui.screens
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -31,6 +37,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
@@ -73,6 +82,29 @@ fun NewConversationScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var searchType by remember { mutableStateOf(DiscoveryType.Name) }
+    var showContactConsent by remember { mutableStateOf(false) }
+    var contactDiscoveryActive by remember { mutableStateOf(false) }
+    var contactMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    fun discoverContacts() {
+        val numbers = readContactPhoneNumbers(context)
+        if (numbers.isEmpty()) {
+            contactMessage = "No usable phone numbers were found in your contacts."
+        } else {
+            contactMessage = "Checking ${numbers.size} phone numbers…"
+            contactDiscoveryActive = true
+            query = ""
+            viewModel.findContactsByPhones(numbers)
+        }
+    }
+
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) discoverContacts()
+        else contactMessage = "Contacts permission was denied. You can still search by name, phone number, or username."
+    }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
@@ -81,6 +113,31 @@ fun NewConversationScreen(
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
     Column(modifier = modifier.fillMaxSize()) {
+        if (showContactConsent) {
+            AlertDialog(
+                onDismissRequest = { showContactConsent = false },
+                title = { Text("Find TapChat contacts") },
+                text = {
+                    Text(
+                        "If you continue, TapChat will read up to 500 phone numbers from your address book and send their normalized digits to TapChat to find matching accounts. Contact names and other contact details are not uploaded. This is optional and you can cancel."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showContactConsent = false
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                            discoverContacts()
+                        } else {
+                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                        }
+                    }) { Text("Continue") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showContactConsent = false }) { Text("Cancel") }
+                }
+            )
+        }
+
         TapChatAppBar(
             title = "New conversation",
             leadingIcon = Icons.Default.ArrowBack,
@@ -99,8 +156,28 @@ fun NewConversationScreen(
         fun selectSearchType(type: DiscoveryType) {
             if (searchType == type) return
             searchType = type
+            contactDiscoveryActive = false
+            contactMessage = null
             viewModel.clearDirectorySearch()
             if (query.isNotBlank()) runSearch(query, type)
+        }
+
+        Button(
+            onClick = {
+                contactMessage = null
+                showContactConsent = true
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        ) {
+            Text("Find people in my contacts")
+        }
+        contactMessage?.let { message ->
+            Text(
+                text = message,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                style = TapChatType.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         // Discovery type tabs
@@ -134,6 +211,8 @@ fun NewConversationScreen(
                 value = query,
                 onValueChange = { value ->
                     query = value
+                    contactDiscoveryActive = false
+                    contactMessage = null
                     if (value.isBlank()) {
                         viewModel.clearDirectorySearch()
                     } else {
@@ -154,9 +233,9 @@ fun NewConversationScreen(
                 message = error,
                 onRetry = { if (query.isNotBlank()) runSearch(query, searchType) }
             )
-            results.isEmpty() && query.isNotBlank() -> EmptyState(
-                title = "No users found",
-                description = "Try a different ${searchType.label.lowercase()}.",
+            results.isEmpty() && (query.isNotBlank() || contactDiscoveryActive) && !isLoading -> EmptyState(
+                title = if (contactDiscoveryActive) "No TapChat contacts found" else "No users found",
+                description = if (contactDiscoveryActive) "None of the matched phone numbers belong to a TapChat account." else "Try a different ${searchType.label.lowercase()}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
@@ -238,4 +317,30 @@ enum class DiscoveryType {
             Phone -> "Phone"
             Username -> "Username"
         }
+}
+
+
+/**
+ * Read only phone-number values after the user has consented and Android has
+ * granted READ_CONTACTS. Names and other contact fields are never queried.
+ */
+private fun readContactPhoneNumbers(context: Context): List<String> {
+    val numbers = linkedSetOf<String>()
+    val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
+    context.contentResolver.query(
+        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+        projection,
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        val numberColumn = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        if (numberColumn >= 0) {
+            while (cursor.moveToNext() && numbers.size < 500) {
+                val digits = cursor.getString(numberColumn).orEmpty().filter(Char::isDigit)
+                if (digits.length in 7..15) numbers.add(digits)
+            }
+        }
+    }
+    return numbers.toList()
 }
