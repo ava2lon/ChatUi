@@ -20,6 +20,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate Supabase build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_URL:-}" || { echo "SUPABASE_URL secret is missing." >&2; exit 1; }
+          test -n "${SUPABASE_PUBLISHABLE_KEY:-}" || { echo "SUPABASE_PUBLISHABLE_KEY secret is missing." >&2; exit 1; }
+          [[ "$SUPABASE_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]] || { echo "SUPABASE_URL must be a valid HTTPS project URL." >&2; exit 1; }
+          [[ "$SUPABASE_PUBLISHABLE_KEY" == sb_publishable_* || "$SUPABASE_PUBLISHABLE_KEY" == eyJ* ]] || { echo "SUPABASE_PUBLISHABLE_KEY must be a Supabase publishable or legacy anon key." >&2; exit 1; }
+          echo "Supabase build configuration is present and has the expected format."
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
