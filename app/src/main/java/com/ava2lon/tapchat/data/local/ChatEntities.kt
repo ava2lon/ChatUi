@@ -15,7 +15,9 @@ data class ConversationEntity(
     val title: String?,
     val kind: String,
     val updatedAt: Long,
-    val lastMessagePreview: String? = null
+    val lastMessagePreview: String? = null,
+    val unreadCount: Int = 0,
+    val lastReadAt: Long? = null
 )
 
 @Entity(
