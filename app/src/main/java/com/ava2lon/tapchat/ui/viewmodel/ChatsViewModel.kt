@@ -49,12 +49,7 @@ class ChatsViewModel(
         }
     }
 
-    fun setSearchQuery(query: String) {
-        searchQuery = query
-        searchProfiles(query)
-    }
-
-    private var directorySearchSnapshot: List<ProfileDto> = emptyList()
+private var directorySearchSnapshot: List<ProfileDto> = emptyList()
 
     fun searchProfiles(query: String) {
         viewModelScope.launch {
