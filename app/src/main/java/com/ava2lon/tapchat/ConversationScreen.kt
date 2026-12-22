@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat
 
+import android.content.Intent
+import android.net.Uri
+
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.ChatDao
 import com.ava2lon.tapchat.data.local.LocalMessageRepository
 import com.ava2lon.tapchat.data.local.MessageWorkScheduler
+import com.ava2lon.tapchat.data.remote.AttachmentRepository
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
 import com.ava2lon.tapchat.data.remote.GroupMemberDto
 import com.ava2lon.tapchat.data.remote.GroupRepository
@@ -414,6 +418,18 @@ fun ConversationScreen(
                                 color = if (item.attachmentState == "FAILED") MaterialTheme.colorScheme.error
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (item.storagePath != null && item.attachmentState == "SENT") {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            val url = AttachmentRepository(client).createDownloadUrl(item.storagePath)
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        } catch (error: Exception) {
+                                            syncError = error.message ?: "Unable to open this attachment."
+                                        }
+                                    }
+                                }) { Text("Open attachment") }
+                            }
                         }
                         if (item.senderId == accountId) {
                             if (item.syncState != "SENT") {
