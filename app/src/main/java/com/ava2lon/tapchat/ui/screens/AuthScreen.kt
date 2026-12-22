@@ -107,7 +107,7 @@ fun AuthScreen(
                     onValueChange = { email = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Email address") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.EmailAddress),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
@@ -173,5 +173,3 @@ private fun InfoChip(message: String) {
         Text(text = message, style = TapChatType.labelSmall, color = Brand)
     }
 }
-
-private fun Spacer(modifier: Modifier) = androidx.compose.foundation.layout.Spacer(modifier)
