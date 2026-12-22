@@ -81,6 +81,8 @@ private fun TapChatApp() {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var isChangingPassword by remember { mutableStateOf(false) }
     var isRegistering by remember { mutableStateOf(false) }
     var isSignedIn by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
@@ -172,11 +174,44 @@ private fun TapChatApp() {
                 Text("TapChat", fontSize = 30.sp, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary)
                 TextButton(
+                    onClick = {
+                        isChangingPassword = !isChangingPassword
+                        newPassword = ""
+                        message = null
+                    },
+                    enabled = !isLoading
+                ) {
+                    Text(if (isChangingPassword) "Cancel" else "Change password")
+                }
+                TextButton(
                     onClick = { runAuth({ authRepository.signOut() }, "Signed out.") },
                     enabled = !isLoading
                 ) {
                     Text(if (isLoading) "Please wait…" else "Sign out")
                 }
+            }
+
+            if (isChangingPassword) {
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("New password (at least 8 characters)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                Button(
+                    onClick = {
+                        runAuth(
+                            { authRepository.updatePassword(newPassword) },
+                            "Password updated."
+                        )
+                        isChangingPassword = false
+                        newPassword = ""
+                    },
+                    enabled = !isLoading && newPassword.length >= 8
+                ) { Text("Save new password") }
             }
 
             Spacer(Modifier.height(12.dp))
