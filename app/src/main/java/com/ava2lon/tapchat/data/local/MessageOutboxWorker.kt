@@ -14,7 +14,7 @@ class MessageOutboxWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val client = SupabaseClientProvider.get()
-        val accountId = client.auth.currentSessionOrNull()?.user?.id ?: return Result.retry()
+        val accountId = client.auth.currentSessionOrNull()?.user?.id ?: return Result.success()
         return try {
             val dao = TapChatDatabaseProvider.get(applicationContext).chatDao()
             MessageSyncRepository(client, dao).syncPending(accountId)
