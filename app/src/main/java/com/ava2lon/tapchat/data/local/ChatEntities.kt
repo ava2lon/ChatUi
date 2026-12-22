@@ -26,7 +26,8 @@ data class ConversationEntity(
     tableName = "messages",
     indices = [
         Index(value = ["accountId", "conversationId", "createdAt"]),
-        Index(value = ["accountId", "syncState", "createdAt"])
+        Index(value = ["accountId", "syncState", "createdAt"]),
+        Index(value = ["accountId", "attachmentState", "createdAt"])
     ]
 )
 data class MessageEntity(
@@ -39,5 +40,13 @@ data class MessageEntity(
     val editedAt: Long? = null,
     val deletedAt: Long? = null,
     val syncState: String = "PENDING",
-    val clientMessageId: String = id
+    val clientMessageId: String = id,
+    @ColumnInfo(defaultValue = "'text'") val messageType: String = "text",
+    @ColumnInfo(defaultValue = "'{}'") val metadataJson: String = "{}",
+    val localAttachmentPath: String? = null,
+    val storagePath: String? = null,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Long? = null,
+    @ColumnInfo(defaultValue = "'NONE'") val attachmentState: String = "NONE"
 )
