@@ -1,5 +1,7 @@
 package com.ava2lon.tapchat.data.remote
 
+import com.ava2lon.tapchat.data.attachmentExtensionForMime
+
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
@@ -93,20 +95,6 @@ class AttachmentRepository(private val client: SupabaseClient) {
      * Repeating this call after a timeout overwrites the same private object and
      * invokes the same idempotency key, rather than creating duplicate messages.
      */
-    private fun extensionForMime(mimeType: String): String = when (mimeType) {
-        "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"
-        "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/webm" -> "webm"
-        "audio/mpeg" -> "mp3"; "audio/mp4" -> "m4a"; "audio/aac" -> "aac"; "audio/ogg" -> "ogg"
-        "audio/wav" -> "wav"; "audio/webm" -> "webm"
-        "application/pdf" -> "pdf"; "text/plain" -> "txt"; "application/msword" -> "doc"
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
-        "application/vnd.ms-excel" -> "xls"
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
-        "application/vnd.ms-powerpoint" -> "ppt"
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
-        "application/zip" -> "zip"
-        else -> throw IllegalArgumentException("Unsupported MIME type.")
-    }
 
     suspend fun uploadFileAndSend(
         conversationId: String,
@@ -124,7 +112,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
             ?: throw IllegalStateException("Your TapChat session has expired.")
         require(UUID.fromString(conversationId).toString() == conversationId.lowercase())
         require(UUID.fromString(clientMessageId).toString() == clientMessageId.lowercase())
-        require(storagePath == "$conversationId/$accountId/$clientMessageId.${extensionForMime(mimeType)}") {
+        require(storagePath == "$conversationId/$accountId/$clientMessageId.${attachmentExtensionForMime(mimeType)}") {
             "Attachment storage path does not match its account and message IDs."
         }
         require(file.isFile && file.length() in 1..MAX_ATTACHMENT_BYTES) {
