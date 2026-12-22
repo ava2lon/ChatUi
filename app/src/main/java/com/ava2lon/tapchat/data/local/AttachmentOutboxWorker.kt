@@ -3,6 +3,7 @@ package com.ava2lon.tapchat.data.local
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.ava2lon.tapchat.data.isValidAttachmentStoragePath
 import com.ava2lon.tapchat.data.remote.AttachmentRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -28,7 +29,11 @@ class AttachmentOutboxWorker(
                 val storagePath = local.storagePath
                 val file = localPath?.let(::File)
                 if (file == null || !file.isFile || storagePath.isNullOrBlank() ||
-                    local.fileName.isNullOrBlank() || local.mimeType.isNullOrBlank()) {
+                    local.fileName.isNullOrBlank() || local.mimeType.isNullOrBlank() ||
+                    !isValidAttachmentStoragePath(
+                        local.conversationId, accountId, local.clientMessageId,
+                        local.mimeType, storagePath
+                    )) {
                     dao.updateAttachmentState(accountId, local.id, "FAILED", "FAILED")
                     continue
                 }

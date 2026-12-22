@@ -2,6 +2,7 @@ package com.ava2lon.tapchat.data.remote
 
 import com.ava2lon.tapchat.data.attachmentExtensionForMime
 import com.ava2lon.tapchat.data.isSupportedAttachmentMimeType
+import com.ava2lon.tapchat.data.isValidAttachmentStoragePath
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -98,16 +99,14 @@ class AttachmentRepository(private val client: SupabaseClient) {
     ): MessageDto {
         val accountId = client.auth.currentSessionOrNull()?.user?.id
             ?: throw IllegalStateException("Your TapChat session has expired.")
-        require(UUID.fromString(conversationId).toString() == conversationId.lowercase())
-        require(UUID.fromString(clientMessageId).toString() == clientMessageId.lowercase())
-        require(storagePath == "$conversationId/$accountId/$clientMessageId.${attachmentExtensionForMime(mimeType)}") {
-            "Attachment storage path does not match its account and message IDs."
+        require(isValidAttachmentStoragePath(conversationId, accountId, clientMessageId, mimeType, storagePath)) {
+            "Attachment storage path does not match its account, message IDs, or MIME type."
         }
         require(file.isFile && file.length() in 1..MAX_ATTACHMENT_BYTES) {
             "Staged attachment is missing or exceeds the 50 MB limit."
         }
         require(fileName.isNotBlank() && fileName.length <= 255)
-        require(mimeType in allowedMimeTypes)
+        require(isSupportedAttachmentMimeType(mimeType))
         require(messageType in setOf("image", "video", "audio", "document"))
 
         // Resumable uploads stream from disk, avoiding a 50 MB ByteArray allocation.

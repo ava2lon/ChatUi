@@ -2,6 +2,7 @@ package com.ava2lon.tapchat.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import java.util.UUID
 import org.junit.Test
 
 class AttachmentValidationTest {
@@ -37,6 +38,35 @@ class AttachmentValidationTest {
             assertEquals("Incorrect extension for $mimeType", extension, attachmentExtensionForMime(mimeType))
             assertEquals(true, isSupportedAttachmentMimeType(mimeType))
         }
+    }
+
+    @Test
+    fun validatesAccountConversationMessageScopedStoragePaths() {
+        val conversationId = "11111111-1111-4111-8111-111111111111"
+        val accountId = "22222222-2222-4222-8222-222222222222"
+        val messageId = "33333333-3333-4333-8333-333333333333"
+        val validPath = "$conversationId/$accountId/$messageId.jpg"
+
+        assertEquals(true, isValidAttachmentStoragePath(
+            conversationId, accountId, messageId, "image/jpeg", validPath
+        ))
+        assertEquals(false, isValidAttachmentStoragePath(
+            conversationId, accountId, messageId, "image/png", validPath
+        ))
+        assertEquals(false, isValidAttachmentStoragePath(
+            conversationId, "44444444-4444-4444-8444-444444444444",
+            messageId, "image/jpeg", validPath
+        ))
+        assertEquals(false, isValidAttachmentStoragePath(
+            conversationId, accountId, messageId, "application/x-executable", validPath
+        ))
+        assertEquals(false, isValidAttachmentStoragePath(
+            conversationId, accountId, messageId, "image/jpeg",
+            "$conversationId/$accountId/../$messageId.jpg"
+        ))
+        assertEquals(false, isValidAttachmentStoragePath(
+            conversationId.uppercase(), accountId, messageId, "image/jpeg", validPath
+        ))
     }
 
     @Test

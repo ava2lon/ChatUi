@@ -32,3 +32,20 @@ internal fun attachmentExtensionForMime(mimeType: String): String =
 
 internal fun isSupportedAttachmentMimeType(mimeType: String): Boolean =
     mimeType in attachmentExtensionsByMime
+
+/** Validates the exact account/conversation/message-scoped object key used by the outbox. */
+internal fun isValidAttachmentStoragePath(
+    conversationId: String,
+    accountId: String,
+    clientMessageId: String,
+    mimeType: String,
+    storagePath: String
+): Boolean {
+    val canonicalUuid = { value: String ->
+        runCatching { java.util.UUID.fromString(value).toString() == value }.getOrDefault(false)
+    }
+    if (!canonicalUuid(conversationId) || !canonicalUuid(accountId) ||
+        !canonicalUuid(clientMessageId) || !isSupportedAttachmentMimeType(mimeType)
+    ) return false
+    return storagePath == "$conversationId/$accountId/$clientMessageId.${attachmentExtensionForMime(mimeType)}"
+}
