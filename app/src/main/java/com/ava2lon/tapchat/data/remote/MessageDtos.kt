@@ -14,6 +14,7 @@ data class SendMessageParams(
 data class ListMessagesParams(
     @SerialName("p_conversation_id") val conversationId: String,
     @SerialName("p_before") val before: String? = null,
+    @SerialName("p_before_id") val beforeId: String? = null,
     @SerialName("p_limit") val limit: Int = 50
 )
 
