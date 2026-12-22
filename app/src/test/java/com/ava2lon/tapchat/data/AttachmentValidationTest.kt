@@ -41,9 +41,9 @@ class AttachmentValidationTest {
 
     @Test
     fun validatesAccountConversationMessageScopedStoragePaths() {
-        val conversationId = "11111111-1111-4111-8111-111111111111"
-        val accountId = "22222222-2222-4222-8222-222222222222"
-        val messageId = "33333333-3333-4333-8333-333333333333"
+        val conversationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val accountId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        val messageId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
         val validPath = "$conversationId/$accountId/$messageId.jpg"
 
         assertEquals(true, isValidAttachmentStoragePath(
@@ -53,7 +53,7 @@ class AttachmentValidationTest {
             conversationId, accountId, messageId, "image/png", validPath
         ))
         assertEquals(false, isValidAttachmentStoragePath(
-            conversationId, "44444444-4444-4444-8444-444444444444",
+            conversationId, "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
             messageId, "image/jpeg", validPath
         ))
         assertEquals(false, isValidAttachmentStoragePath(
