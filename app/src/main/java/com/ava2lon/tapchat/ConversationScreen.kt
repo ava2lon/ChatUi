@@ -430,6 +430,19 @@ fun ConversationScreen(
                                     }
                                 }) { Text("Open attachment") }
                             }
+                            if (item.attachmentState == "FAILED") {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            dao.updateAttachmentState(accountId, item.id, "ATTACHMENT_PENDING", "PENDING")
+                                            MessageWorkScheduler.enqueueAttachmentOutbox(context)
+                                            syncError = null
+                                        } catch (error: Exception) {
+                                            syncError = error.message ?: "Unable to retry this attachment."
+                                        }
+                                    }
+                                }) { Text("Retry upload") }
+                            }
                         }
                         if (item.senderId == accountId) {
                             if (item.syncState != "SENT") {
