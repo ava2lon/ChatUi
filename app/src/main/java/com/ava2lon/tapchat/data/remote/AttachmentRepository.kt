@@ -5,6 +5,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
+import java.io.File
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.Serializable
@@ -73,6 +74,56 @@ class AttachmentRepository(private val client: SupabaseClient) {
             )
         ).jsonObject
 
+        return client.postgrest.rpc("send_attachment_message", params)
+            .decodeList<MessageDto>().single()
+    }
+
+    /**
+     * Uploads a staged private file using stable IDs from the Room outbox.
+     * Repeating this call after a timeout overwrites the same private object and
+     * invokes the same idempotency key, rather than creating duplicate messages.
+     */
+    suspend fun uploadFileAndSend(
+        conversationId: String,
+        clientMessageId: String,
+        storagePath: String,
+        fileName: String,
+        mimeType: String,
+        file: File,
+        messageType: String,
+        caption: String = ""
+    ): MessageDto {
+        val accountId = client.auth.currentSessionOrNull()?.user?.id
+            ?: throw IllegalStateException("Your TapChat session has expired.")
+        require(UUID.fromString(conversationId).toString() == conversationId.lowercase())
+        require(UUID.fromString(clientMessageId).toString() == clientMessageId.lowercase())
+        require(storagePath == "$conversationId/$accountId/$clientMessageId") {
+            "Attachment storage path does not match its account and message IDs."
+        }
+        require(file.isFile && file.length() in 1..MAX_ATTACHMENT_BYTES) {
+            "Staged attachment is missing or exceeds the 50 MB limit."
+        }
+        require(fileName.isNotBlank() && fileName.length <= 255)
+        require(mimeType in allowedMimeTypes)
+        require(messageType in setOf("image", "video", "audio", "document"))
+
+        client.storage.from(BUCKET).upload(storagePath, file) {
+            upsert = true
+            contentType = ContentType.parse(mimeType)
+        }
+        val params = Json.encodeToJsonElement(
+            SendAttachmentMessageParams.serializer(),
+            SendAttachmentMessageParams(
+                conversationId = conversationId,
+                clientMessageId = clientMessageId,
+                body = caption.trim(),
+                attachmentPath = storagePath,
+                fileName = fileName,
+                mimeType = mimeType,
+                sizeBytes = file.length(),
+                messageType = messageType
+            )
+        ).jsonObject
         return client.postgrest.rpc("send_attachment_message", params)
             .decodeList<MessageDto>().single()
     }
