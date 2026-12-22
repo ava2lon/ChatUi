@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CancellationException
 
 class MessageOutboxWorker(
     appContext: Context,
@@ -13,13 +14,16 @@ class MessageOutboxWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val client = SupabaseClientProvider.get()
-        val accountId = client.auth.currentSessionOrNull()?.user?.id ?: return Result.failure()
+        val accountId = client.auth.currentSessionOrNull()?.user?.id ?: return Result.retry()
         return try {
             val dao = TapChatDatabaseProvider.get(applicationContext).chatDao()
             MessageSyncRepository(client, dao).syncPending(accountId)
             Result.success()
-        } catch (error: Exception) {
-            if (runAttemptCount >= 8) Result.failure() else Result.retry()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Never mark a queued message as permanently failed due to a transient outage.
+            Result.retry()
         }
     }
 }
