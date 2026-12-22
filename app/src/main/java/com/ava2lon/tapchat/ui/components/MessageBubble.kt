@@ -157,7 +157,7 @@ private fun MessageStatusIcon(status: MessageStatus, isOutgoing: Boolean) {
     val (icon, tint) = when (status) {
         MessageStatus.Sent -> Pair(Icons.Default.Check, Color.White.copy(alpha = 0.8f))
         MessageStatus.Delivered -> Pair(Icons.Default.Check, Color.White)
-        MessageStatus.Read -> Pair(Icons.Default.DoubleCheck, Color.White)
+        MessageStatus.Read -> Pair(Icons.Default.DoneAll, Color.White)
         MessageStatus.Sending -> Pair(Icons.Default.HourglassEmpty, Color.White.copy(alpha = 0.6f))
         MessageStatus.Failed -> Pair(Icons.Default.ErrorOutline, Color(0xFFF48C84))
     }
