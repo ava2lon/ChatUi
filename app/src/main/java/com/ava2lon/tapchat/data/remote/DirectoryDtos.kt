@@ -67,3 +67,9 @@ data class ConversationSummaryDto(
     @SerialName("unread_count") val unreadCount: Int = 0,
     @SerialName("last_read_at") val lastReadAt: String? = null
 )
+
+@Serializable
+data class ProfilePhoneBatchSearchParams(
+    @SerialName("p_phones") val phones: List<String>,
+    @SerialName("p_limit") val limit: Int = 100
+)

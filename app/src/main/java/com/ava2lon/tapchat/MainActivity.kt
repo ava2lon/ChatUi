@@ -1,5 +1,25 @@
 package com.ava2lon.tapchat
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.core.net.toUri
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -65,7 +85,6 @@ class MainActivity : ComponentActivity() {
         notificationConversationId = intent.getStringExtra(TapChatFirebaseMessagingService.EXTRA_CONVERSATION_ID)
 
         ensureNotificationPermission()
-        requestRuntimePermissions()
 
         setContent {
             val context = LocalContext.current
@@ -74,6 +93,8 @@ class MainActivity : ComponentActivity() {
             val authViewModel = remember { AuthViewModel(authRepository) }
 
             // ---- Attachment pickers ----
+            var attachmentPickedValue by remember { mutableStateOf<Uri?>(null) }
+            var locationPicked by remember { mutableStateOf<Uri?>(null) }
             val imageOutputFile = remember { createTempFile("img", ".jpg") }
             val videoOutputFile = remember { createTempFile("vid", ".mp4") }
 
@@ -85,7 +106,7 @@ class MainActivity : ComponentActivity() {
             val cameraLauncher: ActivityResultLauncher<Uri> =
                 rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
                     if (success) {
-                        attachmentPickedValue = Uri.fromFile(imageOutputFile)
+                        attachmentPickedValue = imageOutputFile.toUri()
                     }
                 }
 
@@ -100,41 +121,19 @@ class MainActivity : ComponentActivity() {
                 }
 
             // Contact picker
-            val contactLauncher: ActivityResultLauncher<Intent> =
+            val contactLauncher: ActivityResultLauncher<Void?> =
                 rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
                     uri?.let { attachmentPickedValue = it }
                 }
 
             // Location picker via Google Maps / geo intent
-            var locationPicked by remember { mutableStateOf<Uri?>(null) }
-
-            fun onAttachmentPicked(uri: Uri) {
-                attachmentPickedValue = uri
-            }
-
-            var attachmentPickedValue by remember { mutableStateOf<Uri?>(null) }
-
-            LaunchedEffect(attachmentPickedValue) {
-                attachmentPickedValue?.let { pickedUri ->
-                    attachmentPickedValue = null
-                    attachmentPickerApi.onAttachmentPicked(pickedUri)
-                }
-            }
-
-            LaunchedEffect(locationPicked) {
-                locationPicked?.let { pickedUri ->
-                    locationPicked = null
-                    attachmentPickerApi.onAttachmentPicked(pickedUri)
-                }
-            }
-
             val attachmentPickerApi = AttachmentPickerApi(
                 pickImage = {
                     galleryLauncher.launch(arrayOf("image/*", "video/*"))
                 },
                 pickCamera = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        cameraLauncher.launch(Uri.fromFile(imageOutputFile))
+                        cameraLauncher.launch(imageOutputFile.toUri())
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.CAMERA), 1004)
                     }
@@ -149,7 +148,7 @@ class MainActivity : ComponentActivity() {
                     // Open Google Maps / geo intent to pick a location
                     val mapIntent = Intent(Intent.ACTION_VIEW).apply {
                         data = Uri.parse("geo:0,0?q=TapChat location")
-                        package = "com.google.android.apps.maps"
+                        setPackage("com.google.android.apps.maps")
                     }
                     if (mapIntent.resolveActivity(packageManager) != null) {
                         // We can't get a result back from maps directly; instead open a location chooser
@@ -174,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickContact = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                        contactLauncher.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI))
+                        contactLauncher.launch(null)
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 1005)
                     }
@@ -184,6 +183,22 @@ class MainActivity : ComponentActivity() {
                 }
             )
 
+            LaunchedEffect(attachmentPickedValue) {
+                attachmentPickedValue?.let { pickedUri ->
+                    attachmentPickedValue = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
+
+            LaunchedEffect(locationPicked) {
+                locationPicked?.let { pickedUri ->
+                    locationPicked = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
+
+
+
             // ---- Voice recording ----
             var isRecording by remember { mutableStateOf(false) }
             var recordingStartTime by remember { mutableStateOf(0L) }
@@ -191,7 +206,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             val voiceRecordingApi = VoiceRecordingApi(
-                startRecording = {
+                startRecording = startRecording@ {
                     if (ContextCompat.checkSelfPermission(
                             this,
                             Manifest.permission.RECORD_AUDIO
@@ -271,31 +286,6 @@ class MainActivity : ComponentActivity() {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
             }
-        }
-    }
-
-    private fun requestRuntimePermissions() {
-        val needed = mutableListOf<String>()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.CAMERA)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.RECORD_AUDIO)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.READ_MEDIA_IMAGES)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.READ_MEDIA_VIDEO)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.READ_MEDIA_AUDIO)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.READ_CONTACTS)
-        }
-        if (needed.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 1003)
         }
     }
 

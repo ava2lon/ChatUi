@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +40,7 @@ fun ChannelsScreen(
             trailingAction = {
                 IconButton(onClick = { /* create new channel */ }) {
                     Icon(
-                        imageVector = Icons.Default.AddCircleOutline,
+                        imageVector = Icons.Default.AddCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface
                     )

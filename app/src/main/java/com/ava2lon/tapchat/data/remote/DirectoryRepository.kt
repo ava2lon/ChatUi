@@ -56,6 +56,29 @@ class DirectoryRepository(
     }
 
     /**
+     * Match an explicitly user-approved contact list against TapChat accounts.
+     * Only normalized phone numbers are submitted; local contact names are never uploaded.
+     */
+    suspend fun searchProfilesByPhones(phones: List<String>): List<ProfileDto> {
+        val normalized = phones.asSequence()
+            .map { value -> value.filter(Char::isDigit) }
+            .filter { it.length in 7..15 }
+            .distinct()
+            .take(500)
+            .toList()
+        if (normalized.isEmpty()) return emptyList()
+
+        val params = Json.encodeToJsonElement(
+            ProfilePhoneBatchSearchParams.serializer(),
+            ProfilePhoneBatchSearchParams(phones = normalized)
+        ).jsonObject
+
+        return client.postgrest
+            .rpc("search_profiles_by_phones", params)
+            .decodeList<ProfileDto>()
+    }
+
+    /**
      * Search profiles by username (Telegram-style discovery).
      */
     suspend fun searchProfilesByUsername(username: String): List<ProfileDto> {
