@@ -20,11 +20,12 @@ import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 
 /**
- * Attachment source picker rendered as a bottom sheet. Each source exposes an
- * onClick that the caller wires to the system picker/camera intent.
+ * Attachment bottom sheet with real source pickers: Gallery, Camera, Document,
+ * Audio, Location, Contact. Each action is exposed as an onClick lambda that
+ * the parent Activity/Fragment wires to Android Intents.
  */
 @Composable
-fun AttachmentPicker(
+fun AttachmentBottomSheet(
     onGallery: () -> Unit,
     onCamera: () -> Unit,
     onDocument: () -> Unit,

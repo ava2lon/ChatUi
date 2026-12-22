@@ -28,6 +28,7 @@ import com.ava2lon.tapchat.ui.components.TapChatAppBar
  */
 @Composable
 fun CommunitiesScreen(
+    onCreateChannel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -35,7 +36,7 @@ fun CommunitiesScreen(
             title = "Communities",
             subtitle = "Groups and channels",
             trailingAction = {
-                IconButton(onClick = { /* create community */ }) {
+                IconButton(onClick = onCreateChannel) {
                     Icon(
                         imageVector = Icons.Default.AddCircleOutline,
                         contentDescription = null,
@@ -69,7 +70,7 @@ fun CommunitiesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .clickable(onClick = { /* create community */ }),
+                    .clickable(onClick = onCreateChannel),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Avatar(

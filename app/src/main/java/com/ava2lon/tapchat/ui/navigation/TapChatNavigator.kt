@@ -32,6 +32,8 @@ import com.ava2lon.tapchat.ui.screens.CallsScreen
 import com.ava2lon.tapchat.ui.screens.SettingsScreen
 import com.ava2lon.tapchat.ui.screens.NewConversationScreen
 import com.ava2lon.tapchat.ui.screens.GroupInfoScreen
+import com.ava2lon.tapchat.ui.screens.MessageSearchScreen
+import com.ava2lon.tapchat.ui.screens.ChannelsScreen
 import com.ava2lon.tapchat.ui.screens.SavedMessagesScreen
 import com.ava2lon.tapchat.ui.screens.ScheduledMessagesScreen
 import com.ava2lon.tapchat.ui.screens.StarredMessagesScreen
@@ -90,6 +92,9 @@ fun TapChatNavigator(
     var showSavedMessages by remember { mutableStateOf(false) }
     var showScheduledMessages by remember { mutableStateOf(false) }
     var showStarredMessages by remember { mutableStateOf(false) }
+    var showMessageSearch by remember { mutableStateOf(false) }
+    var searchConversationId by remember { mutableStateOf<String?>(null) }
+    var showChannels by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
 
@@ -197,6 +202,20 @@ fun TapChatNavigator(
             return@Scaffold
         }
 
+        if (showMessageSearch && searchConversationId != null) {
+            MessageSearchScreen(
+                conversationId = searchConversationId!!,
+                onBack = { showMessageSearch = false },
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showChannels) {
+            ChannelsScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
         if (showProfile) {
             ProfileScreen(
                 onBack = { showProfile = false },
@@ -224,7 +243,10 @@ fun TapChatNavigator(
                 modifier = Modifier.padding(paddingValues)
             )
             Tab.Updates -> UpdatesScreen(accountId = accountId, modifier = Modifier.padding(paddingValues))
-            Tab.Communities -> CommunitiesScreen(modifier = Modifier.padding(paddingValues))
+            Tab.Communities -> CommunitiesScreen(
+                onCreateChannel = { showChannels = true },
+                modifier = Modifier.padding(paddingValues)
+            )
             Tab.Calls -> CallsScreen(modifier = Modifier.padding(paddingValues))
             Tab.Settings -> SettingsScreen(
                 onSignOut = onSignOut,

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import com.ava2lon.tapchat.ui.components.AttachmentContent
 import androidx.compose.foundation.lazy.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -33,8 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.MessageEntity
+import com.ava2lon.tapchat.ui.components.AttachmentBottomSheet
+import com.ava2lon.tapchat.ui.components.AttachmentContent
 import com.ava2lon.tapchat.ui.components.Avatar
-import com.ava2lon.tapchat.ui.components.AttachmentPreview
 import com.ava2lon.tapchat.ui.components.DateSeparator
 import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.ErrorState
@@ -75,6 +80,7 @@ fun ConversationScreen(
     var showActionSheet by remember { mutableStateOf(false) }
     var voiceDuration by remember { mutableStateOf(0L) }
     var stagedAttachment by remember { mutableStateOf<AttachmentContent?>(null) }
+    var showAttachmentSheet by remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val messages = when (state) {
@@ -222,14 +228,40 @@ fun ConversationScreen(
                     viewModel.setDraft("")
                     viewModel.sendMessage()
                 },
-                onAttach = { /* open attachment picker */ },
+                onAttach = { showAttachmentSheet = true },
                 onEmojiToggle = { /* open emoji picker */ },
                 enabled = true
             )
         }
 
+        // Attachment bottom sheet overlay
+        AnimatedVisibility(
+            visible = showAttachmentSheet,
+            enter = expandIn(),
+            exit = shrinkOut()
+        ) {
+            AttachmentBottomSheet(
+                onGallery = {
+                    showAttachmentSheet = false
+                    // Open gallery intent (wired in Activity)
+                },
+                onCamera = {
+                    showAttachmentSheet = false
+                    // Open camera intent (wired in Activity)
+                },
+                onDocument = { showAttachmentSheet = false },
+                onAudio = { showAttachmentSheet = false },
+                onLocation = { showAttachmentSheet = false },
+                onContact = { showAttachmentSheet = false }
+            )
+        }
+
         // Message long-press action sheet
-        if (showActionSheet) {
+        AnimatedVisibility(
+            visible = showActionSheet,
+            enter = expandIn(),
+            exit = shrinkOut()
+        ) {
             MessageActionSheet(
                 onReply = { showActionSheet = false },
                 onCopy = { showActionSheet = false },
