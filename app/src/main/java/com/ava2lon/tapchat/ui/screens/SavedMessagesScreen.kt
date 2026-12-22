@@ -35,7 +35,7 @@ fun SavedMessagesScreen(
             title = "Saved Messages",
             subtitle = "Your personal cloud storage",
             trailingAction = {
-                androidx.compose.material3.IconButton(onClick = { /* add */ }) {
+                androidx.compose.material3.IconButton(onClick = { /* add saved message */ }) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,

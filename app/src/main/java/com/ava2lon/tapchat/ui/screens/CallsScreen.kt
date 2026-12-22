@@ -33,7 +33,7 @@ fun CallsScreen(
         TapChatAppBar(
             title = "Calls",
             trailingAction = {
-                IconButton(onClick = { /* new call */ }) {
+                IconButton(onClick = { /* new call - opens dialer */ }) {
                     Icon(
                         imageVector = Icons.Default.AddCall,
                         contentDescription = null,

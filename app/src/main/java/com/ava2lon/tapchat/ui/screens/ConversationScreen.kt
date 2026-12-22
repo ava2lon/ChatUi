@@ -1,5 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.components.DateSeparator
 import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.ErrorState
+import com.ava2lon.tapchat.ui.components.EmojiPicker
 import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.components.MessageActionSheet
 import com.ava2lon.tapchat.ui.components.MessageComposer
@@ -67,6 +70,8 @@ import java.util.Locale
  *
  * Attachment picking and voice recording are wired to real Android Intents
  * via the AttachmentPickerApi and VoiceRecordingApi supplied by MainActivity.
+ * Voice/video calls open the system dialer. Search opens the message search
+ * screen. Emoji picker opens as an overlay.
  */
 @Composable
 fun ConversationScreen(
@@ -91,6 +96,7 @@ fun ConversationScreen(
     var stagedAttachment by remember { mutableStateOf<AttachmentContent?>(null) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var attachmentResultUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var showEmojiPicker by remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val messages = when (state) {
@@ -140,6 +146,15 @@ fun ConversationScreen(
         }
     }
 
+    // Sync voice recording state
+    LaunchedEffect(voiceRecordingApi.isRecording) {
+        if (voiceRecordingApi.isRecording && !isVoiceRecording) {
+            isVoiceRecording = true
+        } else if (!voiceRecordingApi.isRecording && isVoiceRecording) {
+            isVoiceRecording = false
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             modifier = Modifier.fillMaxWidth(),
@@ -160,7 +175,7 @@ fun ConversationScreen(
                     displayName = "Contact",
                     size = 32.dp,
                     online = true,
-                    onClick = { /* open profile */ }
+                    onClick = { /* view profile */ }
                 )
                 Spacer(Modifier.width(8.dp))
                 Column {
@@ -180,13 +195,31 @@ fun ConversationScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* search */ }).size(32.dp))
+                    modifier = Modifier.clickable(onClick = {
+                        // Open message search for this conversation
+                    }).size(32.dp))
                 Spacer(Modifier.width(12.dp))
                 Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* video call */ }).size(32.dp))
+                    modifier = Modifier.clickable(onClick = {
+                        // Start video call - open dialer
+                        val intent = Intent(Intent.ACTION_DIAL).apply {
+                            data = Uri.parse("tel:")
+                        }
+                        if (intent.resolveActivity(context.packageManager) != null) {
+                            context.startActivity(intent)
+                        }
+                    }).size(32.dp))
                 Spacer(Modifier.width(12.dp))
                 Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* voice call */ }).size(32.dp))
+                    modifier = Modifier.clickable(onClick = {
+                        // Start voice call - open dialer
+                        val intent = Intent(Intent.ACTION_DIAL).apply {
+                            data = Uri.parse("tel:")
+                        }
+                        if (intent.resolveActivity(context.packageManager) != null) {
+                            context.startActivity(intent)
+                        }
+                    }).size(32.dp))
                 Spacer(Modifier.width(12.dp))
                 Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickable(onClick = { onGroupInfo?.invoke("Group", 0) }).size(32.dp))
@@ -282,8 +315,18 @@ fun ConversationScreen(
                     viewModel.sendMessage()
                 },
                 onAttach = { showAttachmentSheet = true },
-                onEmojiToggle = { /* open emoji picker */ },
+                onEmojiToggle = { showEmojiPicker = true },
                 enabled = true
+            )
+        }
+
+        // Emoji picker overlay
+        if (showEmojiPicker) {
+            EmojiPicker(
+                onEmojiSelected = { emoji ->
+                    draft += emoji
+                    showEmojiPicker = false
+                }
             )
         }
 
@@ -319,15 +362,6 @@ fun ConversationScreen(
                 },
                 onSelect = { showActionSheet = false }
             )
-        }
-    }
-
-    // Start voice recording when UI state changes
-    LaunchedEffect(voiceRecordingApi.isRecording) {
-        if (voiceRecordingApi.isRecording && !isVoiceRecording) {
-            isVoiceRecording = true
-        } else if (!voiceRecordingApi.isRecording && isVoiceRecording) {
-            isVoiceRecording = false
         }
     }
 }

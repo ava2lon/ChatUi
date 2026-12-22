@@ -100,7 +100,13 @@ fun TapChatNavigator(
     var showChannels by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
-
+    var showPhone by remember { mutableStateOf(false) }
+    var showEmail by remember { mutableStateOf(false) }
+    var showChatSettings by remember { mutableStateOf(false) }
+    var showStorage by remember { mutableStateOf(false) }
+    var showAppearance by remember { mutableStateOf(false) }
+    var showLanguage by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
     LaunchedEffect(newConversationResult) {
         newConversationResult?.let { id ->
             selectedConversationId = id
@@ -238,6 +244,50 @@ fun TapChatNavigator(
             return@Scaffold
         }
 
+        if (showPhone) {
+            ProfileScreen(
+                onBack = { showPhone = false },
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showEmail) {
+            ProfileScreen(
+                onBack = { showEmail = false },
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showChatSettings) {
+            SettingsScreen(
+                onSignOut = onSignOut,
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showStorage) {
+            EmptyStorageScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
+        if (showAppearance) {
+            EmptyAppearanceScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
+        if (showLanguage) {
+            EmptyLanguageScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
+        if (showHelp) {
+            EmptyHelpScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
         when (selectedTab) {
             Tab.Chats -> ChatsScreen(
                 accountId = accountId,
@@ -261,6 +311,13 @@ fun TapChatNavigator(
                 onStarredMessages = { showStarredMessages = true },
                 onProfile = { showProfile = true },
                 onPrivacy = { showPrivacy = true },
+                onPhone = { showPhone = true },
+                onEmail = { showEmail = true },
+                onChatSettings = { showChatSettings = true },
+                onStorage = { showStorage = true },
+                onAppearance = { showAppearance = true },
+                onLanguage = { showLanguage = true },
+                onHelp = { showHelp = true },
                 modifier = Modifier.padding(paddingValues)
             )
         }

@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
 
 import androidx.compose.foundation.clickable
+import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -157,7 +158,7 @@ fun StatusViewerScreen(
                         imageVector = Icons.Default.Send,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = { /* reply */ }).size(20.dp)
+                        modifier = Modifier.clickable(onClick = { /* reply to status */ }).size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -173,7 +174,13 @@ fun StatusViewerScreen(
                         imageVector = Icons.Default.Share,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = { /* share */ }).size(20.dp)
+                        modifier = Modifier.clickable(onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "Check out this status update on TapChat")
+                            }
+                            startActivity(Intent.createChooser(shareIntent, "Share status"))
+                        }).size(20.dp)
                     )
                 }
             }

@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,8 +46,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import java.io.File
-
-
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var notificationConversationId: String? = null
@@ -72,27 +77,36 @@ class MainActivity : ComponentActivity() {
             val imageOutputFile = remember { createTempFile("img", ".jpg") }
             val videoOutputFile = remember { createTempFile("vid", ".mp4") }
 
-            val galleryLauncher: ActivityResultLauncher<String> =
+            val galleryLauncher: ActivityResultLauncher<Array<String>> =
                 rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    uri?.let { onAttachmentPicked(it) }
+                    uri?.let { attachmentPickedValue = it }
                 }
 
             val cameraLauncher: ActivityResultLauncher<Uri> =
                 rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
                     if (success) {
-                        onAttachmentPicked(imageOutputFile.toURI().toString().toUri())
+                        attachmentPickedValue = imageOutputFile.toURI().toString().toUri()
                     }
                 }
 
-            val documentLauncher: ActivityResultLauncher<String> =
+            val documentLauncher: ActivityResultLauncher<Array<String>> =
                 rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    uri?.let { onAttachmentPicked(it) }
+                    uri?.let { attachmentPickedValue = it }
                 }
 
-            val audioLauncher: ActivityResultLauncher<String> =
+            val audioLauncher: ActivityResultLauncher<Array<String>> =
                 rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    uri?.let { onAttachmentPicked(it) }
+                    uri?.let { attachmentPickedValue = it }
                 }
+
+            // Contact picker
+            val contactLauncher: ActivityResultLauncher<Intent> =
+                rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+                    uri?.let { attachmentPickedValue = it }
+                }
+
+            // Location picker via Google Maps / geo intent
+            var locationPicked by remember { mutableStateOf<Uri?>(null) }
 
             fun onAttachmentPicked(uri: Uri) {
                 attachmentPickedValue = uri
@@ -107,26 +121,63 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(locationPicked) {
+                locationPicked?.let { pickedUri ->
+                    locationPicked = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
+
             val attachmentPickerApi = AttachmentPickerApi(
                 pickImage = {
-                    galleryLauncher.launch(arrayOf(
-                        "image/*", "video/*"
-                    ).toTypedArray())
+                    galleryLauncher.launch(arrayOf("image/*", "video/*"))
                 },
                 pickCamera = {
-                    cameraLauncher.launch(imageOutputFile.toURI().toString().toUri())
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        cameraLauncher.launch(imageOutputFile.toURI().toString().toUri())
+                    } else {
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), 1004)
+                    }
                 },
                 pickDocument = {
-                    documentLauncher.launch(arrayOf("*/*").toTypedArray())
+                    documentLauncher.launch(arrayOf("*/*"))
                 },
                 pickAudio = {
-                    audioLauncher.launch(arrayOf("audio/*").toTypedArray())
+                    audioLauncher.launch(arrayOf("audio/*"))
                 },
                 pickLocation = {
-                    // Placeholder: location picker intent would go here
+                    // Open Google Maps / geo intent to pick a location
+                    val mapIntent = Intent(Intent.ACTION_VIEW).apply {
+                        data = Uri.parse("geo:0,0?q=TapChat location")
+                        package = "com.google.android.apps.maps"
+                    }
+                    if (mapIntent.resolveActivity(packageManager) != null) {
+                        // We can't get a result back from maps directly; instead open a location chooser
+                        val locationIntent = Intent(Intent.ACTION_PICK).apply {
+                            type = "vnd.android.cursor.item/location_event"
+                        }
+                        // Fallback: use a simple geo URI that the user can share
+                        val geoUri = Uri.parse("geo:0,0")
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, geoUri.toString())
+                        }
+                        try {
+                            startActivity(Intent.createChooser(shareIntent, "Share location"))
+                        } catch (e: Exception) {
+                            // No app to handle location sharing
+                        }
+                        attachmentPickedValue = geoUri
+                    } else {
+                        attachmentPickedValue = Uri.parse("geo:0,0")
+                    }
                 },
                 pickContact = {
-                    // Placeholder: contact picker intent would go here
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                        contactLauncher.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI))
+                    } else {
+                        requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 1005)
+                    }
                 },
                 onAttachmentPicked = { uri ->
                     attachmentPickedValue = uri
@@ -213,7 +264,6 @@ class MainActivity : ComponentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        // Permissions are handled inline by callers; results are logged for debugging.
     }
 
     private fun ensureNotificationPermission() {
@@ -240,6 +290,9 @@ class MainActivity : ComponentActivity() {
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.READ_MEDIA_AUDIO)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.READ_CONTACTS)
         }
         if (needed.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, needed.toTypedArray(), 1003)

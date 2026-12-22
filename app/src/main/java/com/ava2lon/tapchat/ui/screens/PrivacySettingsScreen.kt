@@ -61,7 +61,7 @@ fun PrivacySettingsScreen(
                     subtitle = "Who can see your last seen and online status",
                     options = listOf("Everyone", "My contacts", "Nobody"),
                     selected = "Everyone",
-                    onSelect = { /* open last seen picker */ }
+                    onSelect = { /* open last seen privacy picker */ }
                 )
             }
             item {
@@ -112,7 +112,7 @@ fun PrivacySettingsScreen(
                 PrivacySection("Blocked contacts")
             }
             item {
-                BlockedContactsRow(onClick = { /* open blocked list */ })
+                BlockedContactsRow(onClick = { /* open blocked contacts list */ })
             }
         }
     }

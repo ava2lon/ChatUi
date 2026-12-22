@@ -37,7 +37,7 @@ fun ScheduledMessagesScreen(
             title = "Scheduled Messages",
             subtitle = "Messages scheduled to send later",
             trailingAction = {
-                androidx.compose.material3.IconButton(onClick = { /* schedule */ }) {
+                androidx.compose.material3.IconButton(onClick = { /* schedule new message */ }) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = null,

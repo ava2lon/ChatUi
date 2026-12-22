@@ -64,6 +64,8 @@ fun ChatsScreen(
 
     // UI-only pinned conversation ids (not yet persisted to backend).
     val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // UI-only muted conversation ids
+    val mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allConversations = when (state) {
@@ -154,10 +156,11 @@ fun ChatsScreen(
                                         conversation = conversation,
                                         pinned = true,
                                         pinnedIds = pinnedIds,
+                                        mutedIds = mutedIds,
                                         onTogglePin = { togglePin(it.id) },
                                         onClick = { onConversationClicked(conversation.id) },
                                         onArchive = { archive(conversation.id) },
-                                        onMute = { /* mute */ },
+                                        onMute = { toggleMute(conversation.id) },
                                         onDelete = { delete(conversation.id) }
                                     )
                                 }
@@ -181,10 +184,11 @@ fun ChatsScreen(
                                     conversation = conversation,
                                     pinned = conversation.id in pinnedIds,
                                     pinnedIds = pinnedIds,
+                                    mutedIds = mutedIds,
                                     onTogglePin = { togglePin(it.id) },
                                     onClick = { onConversationClicked(conversation.id) },
                                     onArchive = { archive(conversation.id) },
-                                    onMute = { /* mute */ },
+                                    onMute = { toggleMute(it.id) },
                                     onDelete = { delete(conversation.id) }
                                 )
                             }
@@ -203,10 +207,11 @@ fun ChatsScreen(
                                 conversation = conversation,
                                 pinned = conversation.id in pinnedIds,
                                 pinnedIds = pinnedIds,
-                                onTogglePin = { togglePin(it.id) },
+                                mutedIds = mutedIds,
+                                onTogglePin = { togglePin(conversation.id) },
                                 onClick = { onConversationClicked(conversation.id) },
                                 onArchive = { archive(conversation.id) },
-                                onMute = { /* mute */ },
+                                onMute = { toggleMute(conversation.id) },
                                 onDelete = { delete(conversation.id) }
                             )
                         }
@@ -230,6 +235,7 @@ fun ChatRow(
     conversation: ConversationEntity,
     pinned: Boolean,
     pinnedIds: Set<String>,
+    mutedIds: Set<String>,
     onTogglePin: (String) -> Unit,
     onClick: () -> Unit,
     onArchive: (String) -> Unit,
@@ -248,7 +254,7 @@ fun ChatRow(
         avatarUrl = avatarUrl,
         unreadCount = conversation.unreadCount,
         pinned = pinned,
-        muted = false,
+        muted = conversation.id in mutedIds,
         online = online,
         selected = false,
         onClick = onClick,
@@ -257,6 +263,8 @@ fun ChatRow(
 }
 
 private fun togglePin(id: String) { }
+
+private fun toggleMute(id: String) { }
 private fun archive(id: String) { }
 private fun delete(id: String) { }
 

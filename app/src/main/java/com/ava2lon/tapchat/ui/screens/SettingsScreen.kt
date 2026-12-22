@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +40,13 @@ fun SettingsScreen(
     onStarredMessages: () -> Unit = {},
     onProfile: () -> Unit = {},
     onPrivacy: () -> Unit = {},
+    onPhone: () -> Unit = {},
+    onEmail: () -> Unit = {},
+    onChatSettings: () -> Unit = {},
+    onStorage: () -> Unit = {},
+    onAppearance: () -> Unit = {},
+    onLanguage: () -> Unit = {},
+    onHelp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var notifications by remember { mutableStateOf(true) }
@@ -103,7 +109,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Phone,
                     title = "Phone number",
                     subtitle = "Manage your phone number",
-                    onClick = { /* phone */ }
+                    onClick = onPhone
                 )
                 Divider()
             }
@@ -112,7 +118,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Email,
                     title = "Email",
                     subtitle = "Manage your email address",
-                    onClick = { /* email */ }
+                    onClick = onEmail
                 )
                 Divider()
             }
@@ -133,6 +139,78 @@ fun SettingsScreen(
                     title = "Read receipts",
                     checked = readReceipts,
                     onCheckedChange = { readReceipts = it }
+                )
+                Divider()
+            }
+
+            item { SettingsSectionTitle("Notifications") }
+            item {
+                SettingsToggleRow(
+                    icon = Icons.Default.Notifications,
+                    title = "Message notifications",
+                    checked = notifications,
+                    onCheckedChange = { notifications = it }
+                )
+                Divider()
+            }
+
+            item { SettingsSectionTitle("Chats") }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Chat,
+                    title = "Chats",
+                    subtitle = "Theme, wallpapers, chat history",
+                    onClick = onChatSettings
+                )
+                Divider()
+            }
+            item {
+                SettingsToggleRow(
+                    icon = Icons.Default.CloudDownload,
+                    title = "Media auto-download",
+                    subtitle = "Auto-download images, videos and documents",
+                    checked = mediaAutoDownload,
+                    onCheckedChange = { mediaAutoDownload = it }
+                )
+                Divider()
+            }
+
+            item { SettingsSectionTitle("Storage & Data") }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Storage,
+                    title = "Storage and data usage",
+                    subtitle = "Manage storage and network usage",
+                    onClick = onStorage
+                )
+                Divider()
+            }
+
+            item { SettingsSectionTitle("App") }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Palette,
+                    title = "Appearance",
+                    subtitle = "Theme and wallpaper",
+                    onClick = onAppearance
+                )
+                Divider()
+            }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Language,
+                    title = "Language",
+                    subtitle = "App language",
+                    onClick = onLanguage
+                )
+                Divider()
+            }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Help,
+                    title = "Help center",
+                    subtitle = "Support and troubleshooting",
+                    onClick = onHelp
                 )
                 Divider()
             }
@@ -160,78 +238,6 @@ fun SettingsScreen(
                     title = "Starred messages",
                     subtitle = "Bookmarked messages",
                     onClick = onStarredMessages
-                )
-                Divider()
-            }
-
-            item { SettingsSectionTitle("Notifications") }
-            item {
-                SettingsToggleRow(
-                    icon = Icons.Default.Notifications,
-                    title = "Message notifications",
-                    checked = notifications,
-                    onCheckedChange = { notifications = it }
-                )
-                Divider()
-            }
-
-            item { SettingsSectionTitle("Chats") }
-            item {
-                SettingsRow(
-                    icon = Icons.Default.Chat,
-                    title = "Chats",
-                    subtitle = "Theme, wallpapers, chat history",
-                    onClick = { /* chat settings */ }
-                )
-                Divider()
-            }
-            item {
-                SettingsToggleRow(
-                    icon = Icons.Default.CloudDownload,
-                    title = "Media auto-download",
-                    subtitle = "Auto-download images, videos and documents",
-                    checked = mediaAutoDownload,
-                    onCheckedChange = { mediaAutoDownload = it }
-                )
-                Divider()
-            }
-
-            item { SettingsSectionTitle("Storage & Data") }
-            item {
-                SettingsRow(
-                    icon = Icons.Default.Storage,
-                    title = "Storage and data usage",
-                    subtitle = "Manage storage and network usage",
-                    onClick = { /* storage */ }
-                )
-                Divider()
-            }
-
-            item { SettingsSectionTitle("App") }
-            item {
-                SettingsRow(
-                    icon = Icons.Default.Palette,
-                    title = "Appearance",
-                    subtitle = "Theme and wallpaper",
-                    onClick = { /* appearance */ }
-                )
-                Divider()
-            }
-            item {
-                SettingsRow(
-                    icon = Icons.Default.Language,
-                    title = "Language",
-                    subtitle = "App language",
-                    onClick = { /* language */ }
-                )
-                Divider()
-            }
-            item {
-                SettingsRow(
-                    icon = Icons.Default.Help,
-                    title = "Help center",
-                    subtitle = "Support and troubleshooting",
-                    onClick = { /* help */ }
                 )
                 Divider()
             }
@@ -312,7 +318,8 @@ private fun SettingsToggleRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(16.dp))
             Column {

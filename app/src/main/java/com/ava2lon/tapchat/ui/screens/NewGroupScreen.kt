@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,6 +32,7 @@ import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
 import com.ava2lon.tapchat.data.remote.ProfileDto
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * New group creation screen. Select participants, enter a group title, and
@@ -44,6 +49,48 @@ fun NewGroupScreen(
     var groupTitle by remember { mutableStateOf("") }
     var participants by remember { mutableStateOf<Set<String>>(emptySet()) }
     var participantsList by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
+    var showContactPicker by remember { mutableStateOf(false) }
+    var contactResult by remember { mutableStateOf<Uri?>(null) }
+
+    val context = LocalContext.current
+    val pickContactLauncher = remember {
+        context.registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+            contactResult = uri
+        }
+    }
+
+    // Handle contact picked - resolve to profile and add to participants
+    LaunchedEffect(contactResult) {
+        contactResult?.let { uri ->
+            contactResult = null
+            // Look up contact details
+            val contentResolver = context.contentResolver
+            val contactId = uri.lastPathSegment
+            if (contactId != null) {
+                val cursor = contentResolver.query(
+                    uri,
+                    arrayOf(
+                        android.provider.ContactsContract.Contacts.DISPLAY_NAME
+                    ),
+                    null,
+                    null,
+                    null
+                )
+                cursor?.use {
+                    if (it.moveToFirst()) {
+                        val displayName = it.getString(0)
+                        // Add as a participant (using contact ID as a placeholder)
+                        val newParticipantId = "contact-$contactId"
+                        participants = participants + newParticipantId
+                        participantsList = participantsList + ProfileDto(
+                            id = newParticipantId,
+                            displayName = displayName
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TapChatAppBar(
@@ -104,7 +151,11 @@ fun NewGroupScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .clickable(onClick = { /* open contact picker */ }),
+                        .clickable(onClick = {
+                            pickContactLauncher.launch(
+                                Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)
+                            )
+                        }),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(

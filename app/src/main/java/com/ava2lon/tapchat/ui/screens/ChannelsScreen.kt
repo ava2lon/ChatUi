@@ -35,7 +35,7 @@ fun ChannelsScreen(
             title = "Channels",
             subtitle = "Broadcast channels",
             trailingAction = {
-                IconButton(onClick = { /* create channel */ }) {
+                IconButton(onClick = { /* create new channel */ }) {
                     Icon(
                         imageVector = Icons.Default.AddCircleOutline,
                         contentDescription = null,
@@ -61,7 +61,7 @@ fun ChannelsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .clickable(onClick = { /* create channel */ }),
+                    .clickable(onClick = { /* create new channel */ }),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Avatar(

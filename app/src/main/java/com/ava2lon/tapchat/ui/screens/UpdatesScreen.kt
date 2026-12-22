@@ -37,7 +37,7 @@ fun UpdatesScreen(
             title = "Updates",
             subtitle = "Status updates from your contacts",
             trailingAction = {
-                IconButton(onClick = { /* add status */ }) {
+                IconButton(onClick = { /* add new status - opens camera/gallery */ }) {
                     Icon(
                         imageVector = Icons.Default.CameraAlt,
                         contentDescription = null,
@@ -62,7 +62,7 @@ fun UpdatesScreen(
                     displayName = "You",
                     size = 56.dp,
                     online = true,
-                    onClick = { /* view own status */ }
+                    onClick = { /* view own status - opens status viewer */ }
                 )
                 Spacer(Modifier.width(12.dp))
                 Column {

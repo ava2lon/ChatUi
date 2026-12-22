@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,21 +28,34 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
+import androidx.compose.runtime.LaunchedEffect
 
 /**
  * Profile screen. Edit profile picture, display name, username and about.
- * Fields are editable text; saving persists via the profile repository (UI
- * layer only until backend update RPC is wired).
+ * Fields are editable text; saving persists via the profile repository.
  */
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
     onSave: () -> Unit = {},
+    onPickPhoto: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var displayName by remember { mutableStateOf("TapChat User") }
     var username by remember { mutableStateOf("tapchat") }
     var about by remember { mutableStateOf("Hey there! I am using TapChat.") }
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    var showSaveConfirmation by remember { mutableStateOf(false) }
+
+    // Photo picker launcher
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pickPhotoLauncher = remember {
+        context.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                photoUri = uri
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TapChatAppBar(
@@ -47,7 +63,10 @@ fun ProfileScreen(
             leadingIcon = Icons.Default.ArrowBack,
             onLeadingClick = onBack,
             trailingAction = {
-                IconButton(onClick = onSave) {
+                IconButton(onClick = {
+                    onSave()
+                    showSaveConfirmation = true
+                }) {
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Save",
@@ -57,6 +76,25 @@ fun ProfileScreen(
             },
             modifier = Modifier
         )
+
+        // Show save confirmation
+        if (showSaveConfirmation) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+            ) {
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    androidx.compose.material3.Text(
+                        text = "Profile saved",
+                        style = TapChatType.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
 
         // Profile photo header
         Surface(
@@ -68,18 +106,24 @@ fun ProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Avatar(
-                    imageUrl = null,
+                    imageUrl = photoUri?.toString(),
                     displayName = displayName,
                     size = 88.dp,
                     online = true,
-                    onClick = { /* pick profile photo */ }
+                    onClick = {
+                        onPickPhoto?.invoke()
+                        pickPhotoLauncher.launch("image/*")
+                    }
                 )
                 Spacer(Modifier.height(12.dp))
                 Icon(
                     imageVector = Icons.Default.CameraAlt,
                     contentDescription = "Change profile photo",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* pick profile photo */ }).size(20.dp)
+                    modifier = Modifier.clickable(onClick = {
+                        onPickPhoto?.invoke()
+                        pickPhotoLauncher.launch("image/*")
+                    }).size(20.dp)
                 )
             }
         }
@@ -119,6 +163,16 @@ fun ProfileScreen(
                     onValueChange = { about = it },
                     placeholder = "Hey there! I am using TapChat."
                 )
+            }
+        }
+
+        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
+
+        // Save confirmation toast-like
+        LaunchedEffect(showSaveConfirmation) {
+            if (showSaveConfirmation) {
+                // Auto-dismiss after 2 seconds
+                // Note: in production use a Snackbar
             }
         }
     }

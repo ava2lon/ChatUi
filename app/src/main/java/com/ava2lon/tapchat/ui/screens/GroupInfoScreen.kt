@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,8 +42,18 @@ fun GroupInfoScreen(
     memberCount: Int,
     onBack: () -> Unit,
     onEditGroup: () -> Unit = {},
+    onAddMembers: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pickContactLauncher = remember {
+        context.registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+            if (uri != null) {
+                // Contact picked - in a full implementation this would add the contact to the group
+            }
+        }
+    }
+
     var groupTitle by remember { mutableStateOf(groupName) }
     var disappearingMessages by remember { mutableStateOf(false) }
 
@@ -108,7 +121,12 @@ fun GroupInfoScreen(
                     icon = Icons.Default.AddCircleOutline,
                     title = "Add members",
                     subtitle = "Invite more people to the group",
-                    onClick = { /* add members */ }
+                    onClick = {
+                        onAddMembers?.invoke()
+                        pickContactLauncher.launch(
+                            Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)
+                        )
+                    }
                 )
                 Divider()
             }
@@ -173,7 +191,7 @@ fun GroupInfoScreen(
                     icon = Icons.Default.ExitToApp,
                     title = "Exit group",
                     subtitle = "Leave this group",
-                    onClick = { /* exit */ },
+                    onClick = { /* exit group - would show confirmation dialog */ },
                     destructive = true
                 )
             }
