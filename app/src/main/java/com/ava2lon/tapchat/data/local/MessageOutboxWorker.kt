@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 
 class MessageOutboxWorker(
     appContext: Context,
