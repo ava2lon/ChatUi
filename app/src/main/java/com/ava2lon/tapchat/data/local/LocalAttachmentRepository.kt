@@ -27,6 +27,21 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
         )
     }
 
+    private fun extensionForMime(mimeType: String): String = when (mimeType) {
+        "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"
+        "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/webm" -> "webm"
+        "audio/mpeg" -> "mp3"; "audio/mp4" -> "m4a"; "audio/aac" -> "aac"; "audio/ogg" -> "ogg"
+        "audio/wav" -> "wav"; "audio/webm" -> "webm"
+        "application/pdf" -> "pdf"; "text/plain" -> "txt"; "application/msword" -> "doc"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+        "application/vnd.ms-excel" -> "xls"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
+        "application/vnd.ms-powerpoint" -> "ppt"
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+        "application/zip" -> "zip"
+        else -> throw IllegalArgumentException("Unsupported MIME type.")
+    }
+
     suspend fun queueFromStream(
         context: Context,
         accountId: String,
@@ -51,7 +66,7 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
         val messageId = UUID.randomUUID().toString()
         val accountDir = File(context.filesDir, "tapchat/attachments/$accountId/$conversationId")
         require(accountDir.mkdirs() || accountDir.isDirectory) { "Unable to prepare private attachment storage." }
-        val stagedFile = File(accountDir, messageId)
+        val stagedFile = File(accountDir, "$messageId.${extensionForMime(mimeType)}")
         var total = 0L
         try {
             input.use { source ->
@@ -90,7 +105,7 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
                 syncState = "ATTACHMENT_PENDING",
                 messageType = messageType,
                 localAttachmentPath = stagedFile.absolutePath,
-                storagePath = "$conversationId/$accountId/$messageId",
+                storagePath = "$conversationId/$accountId/$messageId.${extensionForMime(mimeType)}",
                 fileName = safeName,
                 mimeType = mimeType,
                 sizeBytes = total,
