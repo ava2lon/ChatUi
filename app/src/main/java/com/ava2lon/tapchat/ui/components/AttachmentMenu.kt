@@ -58,7 +58,7 @@ fun AttachmentMenu(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentAction(
                 icon = Icons.Default.CameraAlt,
@@ -84,7 +84,7 @@ fun AttachmentMenu(
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentAction(
                 icon = Icons.Default.LocationOn,
@@ -110,7 +110,7 @@ private fun AttachmentAction(
 ) {
     Column(
         modifier = Modifier
-            .weight(1f)
+            .width(72.dp)
             .height(88.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),

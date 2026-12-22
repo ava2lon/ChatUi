@@ -39,7 +39,7 @@ fun MessageAppearanceAnimation(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(
             durationMillis = 300,
-            delayMillis = delayMillis,
+            delayMillis = delayMillis.toInt(),
             easing = FastOutSlowInEasing
         )
     )
@@ -55,7 +55,7 @@ fun MessageAppearanceAnimation(
     Box(
         modifier = modifier
             .alpha(fade)
-            .offset(y = slideY)
+            .offset(y = slideY.dp)
     ) {
         content()
     }

@@ -66,7 +66,7 @@ fun AttachmentBottomSheet(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentSource(
                 icon = Icons.Default.Photo,
@@ -92,7 +92,7 @@ fun AttachmentBottomSheet(
         Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentSource(
                 icon = Icons.Default.LocationOn,
@@ -118,7 +118,7 @@ private fun AttachmentSource(
 ) {
     Column(
         modifier = Modifier
-            .weight(1f)
+            .width(72.dp)
             .height(80.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),

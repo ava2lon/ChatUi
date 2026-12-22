@@ -58,7 +58,7 @@ fun EmojiPicker(
 
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(vertical = 8.dp),
-        contentPadding = androidx.compose.foundation.lazy.PaddingValues(horizontal = 12.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
     ) {
         items(items = emojis, key = { it }) { emoji ->
             Row(

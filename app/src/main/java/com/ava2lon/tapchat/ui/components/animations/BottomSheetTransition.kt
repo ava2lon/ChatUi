@@ -58,7 +58,7 @@ fun BottomSheetTransition(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .offset(y = y)
+                .offset(y = y.dp)
                 .alpha(alpha)
                 .scale(scale)
         ) {
