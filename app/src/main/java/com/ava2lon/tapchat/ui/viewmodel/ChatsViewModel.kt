@@ -139,7 +139,6 @@ class ChatsViewModel(
         directorySearchJob?.cancel()
         directorySearchJob = null
         directorySearchSnapshot = emptyList()
-        val conversations = (_uiState.value as? ChatsUiState.Success)?.conversations.orEmpty()
         _uiState.value = ChatsUiState.Success(
             conversations = conversationSnapshot,
             query = "",
