@@ -1,4 +1,7 @@
 package com.ava2lon.tapchat.ui.components
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,11 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
@@ -154,7 +157,7 @@ private fun MessageStatusIcon(status: MessageStatus, isOutgoing: Boolean) {
     val (icon, tint) = when (status) {
         MessageStatus.Sent -> Pair(Icons.Default.Check, Color.White.copy(alpha = 0.8f))
         MessageStatus.Delivered -> Pair(Icons.Default.Check, Color.White)
-        MessageStatus.Read -> Pair(Icons.Default.DoubleCheck, Color.White)
+        MessageStatus.Read -> Pair(Icons.Default.DoneAll, Color.White)
         MessageStatus.Sending -> Pair(Icons.Default.HourglassEmpty, Color.White.copy(alpha = 0.6f))
         MessageStatus.Failed -> Pair(Icons.Default.ErrorOutline, Color(0xFFF48C84))
     }

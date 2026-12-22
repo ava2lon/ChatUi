@@ -1,4 +1,11 @@
 package com.ava2lon.tapchat.ui.screens
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 
 import androidx.compose.foundation.layout.Box
 
@@ -10,18 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -44,6 +51,7 @@ import java.util.Locale
  * bubbles, surface incoming bubbles, delivery/read status and a sticky input.
  * Backed by ConversationViewModel (local-first Room + Supabase sync).
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ConversationScreen(
     accountId: String,
@@ -56,7 +64,7 @@ fun ConversationScreen(
     var draft by remember { mutableStateOf("") }
     var isVoiceRecording by remember { mutableStateOf(false) }
 
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = viewModel.uiState.collectAsStateWithLifecycle().value
     val messages = when (state) {
         is ConversationViewModel.ConversationUiState.Success -> state.messages
         else -> emptyList()
@@ -66,34 +74,24 @@ fun ConversationScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         androidx.compose.material3.TopAppBar(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.TopAppBarDefaults.smallTopAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = 0.dp
-        ) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-            }
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = "Conversation", style = TapChatType.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.size(8.dp).background(TapChatPalette.Online(), com.ava2lon.tapchat.ui.theme.TapChatShape.Full))
-                Text(text = "online", style = TapChatType.bodySmall, color = TapChatPalette.Online())
-            }
-            Row {
-                Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* call */ }))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* call */ }))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+            title = {
+                Column {
+                    Text(text = "Conversation", style = TapChatType.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text(text = "online", style = TapChatType.bodySmall, color = TapChatPalette.Online())
+                }
+            },
+            navigationIcon = {
+                androidx.compose.material3.IconButton(onClick = onBack) {
+                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
+                }
+            },
+            actions = {
+                Icon(imageVector = Icons.Default.Videocam, contentDescription = "Video call", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(imageVector = Icons.Default.Call, contentDescription = "Voice call", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
 
         when {
             isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
@@ -108,7 +106,7 @@ fun ConversationScreen(
             else -> {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.lazy.PaddingValues(vertical = 8.dp)
+                    contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
                     items(items = messages, key = { it.id }) { message ->
                         val isOutgoing = message.senderId == accountId
@@ -129,11 +127,11 @@ fun ConversationScreen(
             draft = draft,
             onDraftChange = {
                 draft = it
-                viewModel.setDraft(it)
+                viewModel.updateDraft(it)
             },
             onSend = {
                 draft = ""
-                viewModel.setDraft("")
+                viewModel.updateDraft("")
                 viewModel.sendMessage()
             },
             onAttach = { /* attachment picker */ },

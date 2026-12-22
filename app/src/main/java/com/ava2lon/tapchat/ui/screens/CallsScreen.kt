@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.ava2lon.tapchat.ui.components.EmptyState
@@ -25,7 +26,7 @@ fun CallsScreen(
             title = "Calls",
             trailingAction = {
                 androidx.compose.material3.IconButton(onClick = { /* new call */ }) {
-                    Icon(imageVector = Icons.Default.AddCall, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                 }
             },
             modifier = Modifier

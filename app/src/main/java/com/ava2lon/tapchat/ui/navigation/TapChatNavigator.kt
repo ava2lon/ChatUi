@@ -1,5 +1,9 @@
 package com.ava2lon.tapchat.ui.navigation
 
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.padding
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingActionButton
@@ -20,7 +24,6 @@ import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
-import com.ava2lon.tapchat.ui.components.TapChatBottomNavigation
 import com.ava2lon.tapchat.ui.screens.ChatsScreen
 import com.ava2lon.tapchat.ui.screens.ConversationScreen
 import com.ava2lon.tapchat.ui.screens.UpdatesScreen
@@ -93,11 +96,10 @@ fun TapChatNavigator(
             if (selectedTab == Tab.Chats && selectedConversationId == null && !startNewConversation) {
                 FloatingActionButton(
                     onClick = onNewConversation,
-                    backgroundColor = Brand,
                     containerColor = Brand
                 ) {
                     androidx.compose.material3.Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Edit,
+                        imageVector = androidx.compose.material.icons.Icons.Default.Create,
                         contentDescription = "New message",
                         tint = Color.White
                     )

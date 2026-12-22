@@ -1,4 +1,5 @@
 package com.ava2lon.tapchat.ui.navigation
+import androidx.compose.foundation.layout.size
 
 import androidx.compose.foundation.layout.Box
 
@@ -6,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +37,7 @@ fun TapChatBottomNavigation(
 ) {
     Surface(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .height(80.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         color = MaterialTheme.colorScheme.surface
