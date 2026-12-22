@@ -1,0 +1,103 @@
+package com.ava2lon.tapchat.data.remote
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * Uploads private conversation attachments and creates their durable message record.
+ * The bucket remains private; consumers must request a short-lived signed URL.
+ */
+class AttachmentRepository(private val client: SupabaseClient) {
+    companion object {
+        const val BUCKET = "chat-attachments"
+        const val MAX_ATTACHMENT_BYTES = 50L * 1024L * 1024L
+        const val SIGNED_URL_LIFETIME_MINUTES = 15
+        private val allowedMimeTypes = setOf(
+            "image/jpeg", "image/png", "image/webp", "image/gif",
+            "video/mp4", "video/quicktime", "video/webm",
+            "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm",
+            "application/pdf", "text/plain",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-powerpoint",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "application/zip"
+        )
+    }
+
+    suspend fun uploadAndSend(
+        conversationId: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+        messageType: String,
+        caption: String = ""
+    ): MessageDto {
+        val accountId = client.auth.currentSessionOrNull()?.user?.id
+            ?: throw IllegalStateException("Your TapChat session has expired.")
+        require(conversationId.isNotBlank()) { "Conversation ID is required." }
+        require(fileName.isNotBlank() && fileName.length <= 255) { "Invalid attachment filename." }
+        require(mimeType in allowedMimeTypes) { "This file type is not supported." }
+        require(messageType in setOf("image", "video", "audio", "document")) { "Invalid attachment type." }
+        require(bytes.isNotEmpty() && bytes.size.toLong() <= MAX_ATTACHMENT_BYTES) {
+            "Attachments must be between 1 byte and 50 MB."
+        }
+
+        val objectPath = "$conversationId/$accountId/${UUID.randomUUID()}"
+        client.storage.from(BUCKET).upload(objectPath, bytes) {
+            upsert = false
+            contentType = mimeType
+        }
+
+        val params = Json.encodeToJsonElement(
+            SendAttachmentMessageParams.serializer(),
+            SendAttachmentMessageParams(
+                conversationId = conversationId,
+                clientMessageId = UUID.randomUUID().toString(),
+                body = caption.trim(),
+                attachmentPath = objectPath,
+                fileName = fileName,
+                mimeType = mimeType,
+                sizeBytes = bytes.size.toLong(),
+                messageType = messageType
+            )
+        ).jsonObject
+
+        return client.postgrest.rpc("send_attachment_message", params)
+            .decodeList<MessageDto>().single()
+    }
+
+    suspend fun createDownloadUrl(storagePath: String): String {
+        require(storagePath.isNotBlank()) { "Attachment path is required." }
+        val accountId = client.auth.currentSessionOrNull()?.user?.id
+            ?: throw IllegalStateException("Your TapChat session has expired.")
+        require(storagePath.split('/').getOrNull(1) != accountId || storagePath.split('/').size >= 3) {
+            "Invalid attachment path."
+        }
+        return client.storage.from(BUCKET).createSignedUrl(
+            path = storagePath,
+            expiresIn = SIGNED_URL_LIFETIME_MINUTES.minutes
+        )
+    }
+}
+
+@Serializable
+private data class SendAttachmentMessageParams(
+    @kotlinx.serialization.SerialName("p_conversation_id") val conversationId: String,
+    @kotlinx.serialization.SerialName("p_client_message_id") val clientMessageId: String,
+    @kotlinx.serialization.SerialName("p_body") val body: String,
+    @kotlinx.serialization.SerialName("p_attachment_path") val attachmentPath: String,
+    @kotlinx.serialization.SerialName("p_file_name") val fileName: String,
+    @kotlinx.serialization.SerialName("p_mime_type") val mimeType: String,
+    @kotlinx.serialization.SerialName("p_size_bytes") val sizeBytes: Long,
+    @kotlinx.serialization.SerialName("p_message_type") val messageType: String
+)
