@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,34 +72,24 @@ fun ConversationScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         androidx.compose.material3.TopAppBar(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.TopAppBarDefaults.smallTopAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = 0.dp
-        ) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-            }
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = "Conversation", style = TapChatType.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.size(8.dp).background(TapChatPalette.Online(), com.ava2lon.tapchat.ui.theme.TapChatShape.Full))
-                Text(text = "online", style = TapChatType.bodySmall, color = TapChatPalette.Online())
-            }
-            Row {
-                Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* call */ }))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* call */ }))
-                Spacer(Modifier.width(12.dp))
-                Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+            title = {
+                Column {
+                    Text(text = "Conversation", style = TapChatType.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text(text = "online", style = TapChatType.bodySmall, color = TapChatPalette.Online())
+                }
+            },
+            navigationIcon = {
+                androidx.compose.material3.IconButton(onClick = onBack) {
+                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
+                }
+            },
+            actions = {
+                Icon(imageVector = Icons.Default.Videocam, contentDescription = "Video call", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(imageVector = Icons.Default.Call, contentDescription = "Voice call", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
 
         when {
             isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
