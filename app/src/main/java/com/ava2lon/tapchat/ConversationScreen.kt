@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -428,6 +429,12 @@ fun ConversationScreen(
                                     message = item,
                                     client = client,
                                     onError = { syncError = it }
+                                )
+                            }
+                            if (item.attachmentState == "UPLOADING") {
+                                LinearProgressIndicator(
+                                    progress = { (item.uploadProgress.coerceIn(0, 100)) / 100f },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             if (item.attachmentState == "UPLOADING" && item.syncState != "CANCEL_REQUESTED") {
