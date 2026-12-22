@@ -462,6 +462,21 @@ private fun TapChatApp() {
                 }
             )
         }
+        if (!isRegistering) {
+            TextButton(
+                onClick = {
+                    if (!SupabaseClientProvider.isConfigured) {
+                        message = "TapChat is missing its Supabase configuration."
+                    } else {
+                        runAuth(
+                            { authRepository.sendPasswordReset(email) },
+                            "If an account exists for this email, a password reset link will be sent."
+                        )
+                    }
+                },
+                enabled = !isLoading
+            ) { Text("Forgot password?") }
+        }
         TextButton(
             onClick = {
                 isRegistering = !isRegistering
