@@ -48,5 +48,6 @@ data class MessageEntity(
     val fileName: String? = null,
     val mimeType: String? = null,
     val sizeBytes: Long? = null,
-    @ColumnInfo(defaultValue = "'NONE'") val attachmentState: String = "NONE"
+    @ColumnInfo(defaultValue = "'NONE'") val attachmentState: String = "NONE",
+    @ColumnInfo(defaultValue = "0") val uploadProgress: Int = 0
 )
