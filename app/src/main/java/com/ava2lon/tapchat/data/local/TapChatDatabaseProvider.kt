@@ -20,7 +20,7 @@ object TapChatDatabaseProvider {
                 TapChatDatabase::class.java,
                 "tapchat.db"
             )
-                .addMigrations(TapChatDatabase.MIGRATION_1_2)
+                .addMigrations(TapChatDatabase.MIGRATION_1_2, TapChatDatabase.MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }
