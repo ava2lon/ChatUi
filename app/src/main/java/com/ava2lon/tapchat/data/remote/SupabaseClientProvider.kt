@@ -22,6 +22,8 @@ object SupabaseClientProvider {
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.ifBlank { "sb_publishable_not_configured" }
         ) {
             install(Auth) {
+                scheme = "com.ava2lon.tapchat"
+                host = "login-callback"
                 autoLoadFromStorage = true
                 alwaysAutoRefresh = true
             }
