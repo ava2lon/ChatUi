@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -23,8 +24,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.ava2lon.tapchat.data.remote.AuthRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.notifications.TapChatFirebaseMessagingService
@@ -32,34 +34,27 @@ import com.ava2lon.tapchat.ui.navigation.TapChatNavigator
 import com.ava2lon.tapchat.ui.screens.AuthScreen
 import com.ava2lon.tapchat.ui.theme.TapChatTheme
 import com.ava2lon.tapchat.ui.viewmodel.AuthViewModel
-import com.google.firebase.messaging.FirebaseMessaging
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var notificationConversationId: String? = null
+    private var notificationConversationId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Deep link handling is automatic via Supabase Auth (autoLoadFromStorage = true).
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         notificationConversationId = intent.getStringExtra(TapChatFirebaseMessagingService.EXTRA_CONVERSATION_ID)
-
         ensureNotificationPermission()
 
         setContent {
-            val context = LocalContext.current
             val client = remember { SupabaseClientProvider.get() }
             val authRepository = remember(client) { AuthRepository(client) }
-            val authViewModel = remember { AuthViewModel(authRepository) }
-
+            val authViewModel = remember(client) { AuthViewModel(authRepository) }
             TapChatTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     TapChatRoot(
                         authRepository = authRepository,
                         authViewModel = authViewModel,
-                        notificationConversationId = notificationConversationId,
-                        onNotificationHandled = { notificationConversationId = null }
+                        notificationConversationId = notificationConversationId
                     )
                 }
             }
@@ -73,53 +68,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun ensureNotificationPermission() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-            }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
     }
 }
 
-/**
- * Root of the application. Manages authentication state and routes between the
- * sign-in flow and the main navigation shell.
- */
 @Composable
 fun TapChatRoot(
     authRepository: AuthRepository,
     authViewModel: AuthViewModel,
-    notificationConversationId: String?,
-    onNotificationHandled: () -> Unit
+    notificationConversationId: String?
 ) {
     val scope = rememberCoroutineScope()
     val authState = authViewModel.uiState.collectAsState(initial = AuthViewModel.AuthUiState.Loading).value
-
     when (authState) {
-        is AuthViewModel.AuthUiState.Loading -> {
-            LoadingScreen()
-        }
+        is AuthViewModel.AuthUiState.Loading -> LoadingScreen()
         is AuthViewModel.AuthUiState.SignedOut,
         is AuthViewModel.AuthUiState.Error,
-        is AuthViewModel.AuthUiState.Message -> {
-            AuthScreen(viewModel = authViewModel) { accountId ->
-                // After sign-in/sign-up the session is persisted by Supabase.
-                // On the next recomposition authState becomes SignedIn.
-            }
-        }
-        is AuthViewModel.AuthUiState.SignedIn -> {
-            TapChatNavigator(
-                accountId = authState.accountId,
-                onNewConversation = { /* opens NewConversationScreen inside navigator */ },
-                onSignOut = {
-                    scope.launch {
-                        authRepository.signOut()
-                    }
-                },
-                modifier = Modifier,
-                initialConversationId = notificationConversationId
-            )
-        }
+        is AuthViewModel.AuthUiState.Message -> AuthScreen(viewModel = authViewModel) { }
+        is AuthViewModel.AuthUiState.SignedIn -> TapChatNavigator(
+            accountId = authState.accountId,
+            onSignOut = { scope.launch { authRepository.signOut() } },
+            initialConversationId = notificationConversationId
+        )
     }
 }
 
@@ -131,7 +105,7 @@ private fun LoadingScreen() {
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
         CircularProgressIndicator()
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(text = "Connecting to TapChat…")
+        Spacer(Modifier.height(12.dp))
+        Text("Connecting to TapChat…")
     }
 }

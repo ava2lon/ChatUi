@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,46 +12,38 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ava2lon.tapchat.data.local.ConversationEntity
 import com.ava2lon.tapchat.ui.components.ChatItem
 import com.ava2lon.tapchat.ui.components.EmptyState
-import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.components.ErrorState
+import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.material3.Divider
 
-/**
- * Conversation list screen. Reads from Room via ChatsViewModel (local-first)
- * and supports searching the directory to start new conversations.
- *
- * Pinned/archived states are tracked as UI state here. Persisting them to the
- * backend requires additional schema/RPC support that is not yet present, so
- * they are documented as a missing backend requirement rather than faked.
- */
+private enum class ChatFilter { All, Unread, Pinned }
+
 @Composable
 fun ChatsScreen(
     accountId: String,
@@ -59,231 +52,116 @@ fun ChatsScreen(
     viewModel: ChatsViewModel,
     modifier: Modifier = Modifier
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    val filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
-
-    // UI-only pinned conversation ids (not yet persisted to backend).
-    val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf(ChatFilter.All) }
+    var pinnedIds by rememberSaveable { mutableStateOf(setOf<String>()) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val allConversations = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.conversations
-        else -> emptyList()
+    val allConversations = (state as? ChatsViewModel.ChatsUiState.Success)?.conversations.orEmpty()
+    val query = searchQuery.trim()
+    val matching = if (query.isBlank()) allConversations else allConversations.filter {
+        it.title.orEmpty().contains(query, ignoreCase = true) ||
+            it.lastMessagePreview.orEmpty().contains(query, ignoreCase = true)
     }
-    val conversations = if (searchQuery.isBlank()) allConversations else
-        allConversations.filter { (it.title ?: "").lowercase().contains(searchQuery.lowercase()) ||
-            (it.lastMessagePreview ?: "").lowercase().contains(searchQuery.lowercase()) }
+    val visible = when (selectedFilter) {
+        ChatFilter.All -> matching
+        ChatFilter.Unread -> matching.filter { it.unreadCount > 0 }
+        ChatFilter.Pinned -> matching.filter { it.id in pinnedIds }
+    }.sortedWith(compareByDescending<ConversationEntity> { it.id in pinnedIds }.thenByDescending { it.updatedAt })
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
-    val pinned = conversations.filter { it.id in pinnedIds }
-    val unpinned = conversations.filter { it.id !in pinnedIds }
-    val unread = unpinned.filter { it.unreadCount > 0 }
-
     Column(modifier = modifier.fillMaxSize()) {
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth().height(72.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(text = "Chats", style = com.ava2lon.tapchat.ui.theme.TapChatType.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text("TapChat", style = TapChatType.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text("Your conversations", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it;
-                        if (it.isNotBlank()) viewModel.searchProfiles(it) },
+                    onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search or start new conversation") },
+                    placeholder = { Text("Search conversations") },
                     singleLine = true,
-                    leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    trailingIcon = { if (searchQuery.isNotBlank()) Icon(imageVector = Icons.Default.Clear, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    shape = MaterialTheme.shapes.extraLarge,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search conversations") },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                            }
+                        }
+                    }
                 )
             }
         }
 
-        // Filter chips
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ChatFilterChip("All", ChatFilter.All, filter) { filter = it }
-            Spacer(Modifier.width(8.dp))
-            ChatFilterChip("Unread", ChatFilter.Unread, filter) { filter = it }
-            Spacer(Modifier.width(8.dp))
-            ChatFilterChip("Pinned", ChatFilter.Pinned, filter) { filter = it }
+            ChatFilter.entries.forEach { filter ->
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    label = { Text(filter.name) }
+                )
+            }
         }
 
         when {
-            isLoading -> {
-                LoadingState(modifier = Modifier.fillMaxSize())
-            }
-            error != null -> {
-                ErrorState(message = error, onRetry = {})
-            }
-            conversations.isEmpty() && searchQuery.isBlank() -> {
-                EmptyState(
-                    title = "No conversations yet",
-                    description = "Start a new message to begin chatting.",
-                    action = onNewConversation,
-                    actionLabel = "New message",
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp)
-                ) {
-                    // Pinned section
-                    if (filter == ChatFilter.All || filter == ChatFilter.Pinned) {
-                        if (pinned.isNotEmpty()) {
-                            item {
-                                Text(
-                                    text = "Pinned",
-                                    style = TapChatType.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                                )
-                            }
-                            pinned.forEach { conversation ->
-                                item {
-                                    ChatRow(
-                                        conversation = conversation,
-                                        pinned = true,
-                                        pinnedIds = pinnedIds,
-                                        onTogglePin = { togglePin(it.id) },
-                                        onClick = { onConversationClicked(conversation.id) },
-                                        onArchive = { archive(conversation.id) },
-                                        onMute = { /* mute */ },
-                                        onDelete = { delete(conversation.id) }
-                                    )
-                                }
-                            }
+            isLoading -> LoadingState(modifier = Modifier.weight(1f).fillMaxWidth())
+            error != null -> ErrorState(
+                message = error,
+                onRetry = viewModel::refresh,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            visible.isEmpty() && query.isNotBlank() -> EmptyState(
+                title = "No matching conversations",
+                description = "Try another name or message keyword.",
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            visible.isEmpty() && selectedFilter == ChatFilter.Pinned -> EmptyState(
+                title = "No pinned conversations",
+                description = "Long-press a conversation to pin it on this device.",
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            visible.isEmpty() && selectedFilter == ChatFilter.Unread -> EmptyState(
+                title = "You're all caught up",
+                description = "Unread conversations will appear here.",
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            visible.isEmpty() -> EmptyState(
+                title = "No conversations yet",
+                description = "Start a new message to begin chatting.",
+                action = onNewConversation,
+                actionLabel = "New message",
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            else -> LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) {
+                items(visible, key = { it.id }) { conversation ->
+                    ChatItem(
+                        title = conversation.title ?: "Conversation",
+                        preview = conversation.lastMessagePreview,
+                        time = formatTime(conversation.updatedAt),
+                        unreadCount = conversation.unreadCount,
+                        pinned = conversation.id in pinnedIds,
+                        onClick = {
+                            viewModel.markConversationRead(conversation.id)
+                            onConversationClicked(conversation.id)
+                        },
+                        onLongClick = {
+                            pinnedIds = if (conversation.id in pinnedIds) pinnedIds - conversation.id
+                            else pinnedIds + conversation.id
                         }
-                    }
-
-                    // Unread section (when not filtering to pinned)
-                    if (filter == ChatFilter.All && unread.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = "Unread",
-                                style = TapChatType.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                            )
-                        }
-                        unread.forEach { conversation ->
-                            item {
-                                ChatRow(
-                                    conversation = conversation,
-                                    pinned = conversation.id in pinnedIds,
-                                    pinnedIds = pinnedIds,
-                                    onTogglePin = { togglePin(it.id) },
-                                    onClick = { onConversationClicked(conversation.id) },
-                                    onArchive = { archive(conversation.id) },
-                                    onMute = { /* mute */ },
-                                    onDelete = { delete(conversation.id) }
-                                )
-                            }
-                        }
-                    }
-
-                    // Main list
-                    val shown = when (filter) {
-                        ChatFilter.All -> unpinned.filter { it.unreadCount == 0 }
-                        ChatFilter.Unread -> unread
-                        ChatFilter.Pinned -> pinned
-                    }
-                    shown.forEach { conversation ->
-                        item {
-                            ChatRow(
-                                conversation = conversation,
-                                pinned = conversation.id in pinnedIds,
-                                pinnedIds = pinnedIds,
-                                onTogglePin = { togglePin(it.id) },
-                                onClick = { onConversationClicked(conversation.id) },
-                                onArchive = { archive(conversation.id) },
-                                onMute = { /* mute */ },
-                                onDelete = { delete(conversation.id) }
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
-
-        FloatingActionButton(
-            onClick = onNewConversation,
-            backgroundColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand,
-            containerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
-        ) {
-            Icon(imageVector = Icons.Default.Edit, contentDescription = "New message", tint = Color.White)
-        }
     }
 }
 
-@Composable
-fun ChatRow(
-    conversation: ConversationEntity,
-    pinned: Boolean,
-    pinnedIds: Set<String>,
-    onTogglePin: (String) -> Unit,
-    onClick: () -> Unit,
-    onArchive: (String) -> Unit,
-    onMute: () -> Unit,
-    onDelete: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val time = formatTime(conversation.updatedAt)
-    val avatarUrl: String? = null
-    val online = false
-
-    ChatItem(
-        title = conversation.title ?: "Conversation",
-        preview = conversation.lastMessagePreview,
-        time = time,
-        avatarUrl = avatarUrl,
-        unreadCount = conversation.unreadCount,
-        pinned = pinned,
-        muted = false,
-        online = online,
-        selected = false,
-        onClick = onClick,
-        modifier = modifier
-    )
-}
-
-private fun togglePin(id: String) { }
-private fun archive(id: String) { }
-private fun delete(id: String) { }
-
-private fun formatTime(millis: Long): String {
-    return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
-}
-
-private enum class ChatFilter { All, Unread, Pinned }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ChatFilterChip(
-    label: String,
-    value: ChatFilter,
-    current: ChatFilter,
-    onClick: (ChatFilter) -> Unit
-) {
-    val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
-        selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f)
-        )
-    ) {
-        Text(text = label, color = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+private fun formatTime(millis: Long): String =
+    DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))

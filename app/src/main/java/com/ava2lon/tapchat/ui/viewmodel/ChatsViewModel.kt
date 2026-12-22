@@ -9,28 +9,16 @@ import com.ava2lon.tapchat.data.remote.ProfileDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 
-/**
- * Conversation list state. Conversations are read from Room (local-first) and
- * kept in sync with Supabase by the background workers and realtime listener.
- */
 class ChatsViewModel(
     private val dao: ChatDao,
     private val directoryRepository: DirectoryRepository,
     private val accountId: String
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow<ChatsUiState>(ChatsUiState.Loading)
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
-
     private var searchQuery: String = ""
-
     private val conversationsFlow = dao.observeConversations(accountId)
 
     init {
@@ -43,6 +31,19 @@ class ChatsViewModel(
                 )
             }
         }
+        refresh()
+    }
+
+    /** Refresh the authenticated inbox through the existing RLS-aware RPC. */
+    fun refresh() {
+        viewModelScope.launch {
+            runCatching { directoryRepository.refreshConversations(accountId) }
+                .onFailure { error ->
+                    if (_uiState.value !is ChatsUiState.Success) {
+                        _uiState.value = ChatsUiState.Error(error.message ?: "Unable to refresh conversations.")
+                    }
+                }
+        }
     }
 
     fun setSearchQuery(query: String) {
@@ -50,19 +51,16 @@ class ChatsViewModel(
         searchProfiles(query)
     }
 
-    private var directorySearchSnapshot: List<ProfileDto> = emptyList()
-
     fun searchProfiles(query: String) {
         viewModelScope.launch {
             val result = runCatching { directoryRepository.searchProfiles(query) }
-            directorySearchSnapshot = result.getOrDefault(emptyList())
             if (result.isFailure) {
-                _uiState.value = ChatsUiState.Error(error = result.exceptionOrNull()?.message ?: "Search failed")
+                _uiState.value = ChatsUiState.Error(result.exceptionOrNull()?.message ?: "Search failed")
             } else {
                 _uiState.value = ChatsUiState.Success(
                     conversations = emptyList(),
                     query = query,
-                    searchResults = directorySearchSnapshot,
+                    searchResults = result.getOrDefault(emptyList()),
                     error = null
                 )
             }

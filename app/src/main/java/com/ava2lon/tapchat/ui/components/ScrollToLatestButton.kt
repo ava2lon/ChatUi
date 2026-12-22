@@ -3,23 +3,20 @@ package com.ava2lon.tapchat.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.ava2lon.tapchat.ui.theme.TapChatPalette
-import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
+import com.ava2lon.tapchat.ui.theme.TapChatShape
 
-/**
- * Floating "scroll to latest" button that appears when the user scrolls up
- * in a conversation and taps to jump back to the newest messages.
- */
 @Composable
 fun ScrollToLatestButton(
     visible: Boolean,
@@ -27,16 +24,9 @@ fun ScrollToLatestButton(
     modifier: Modifier = Modifier
 ) {
     if (!visible) return
-    Box(
-        modifier = modifier
-            .align(Alignment.BottomEnd)
-            .padding(16.dp)
-    ) {
+    Box(modifier = modifier.padding(16.dp), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier
-                .size(40.dp)
-                .clickable(onClick = onClick)
-                .padding(2.dp),
+            modifier = Modifier.size(44.dp).clickable(onClick = onClick),
             color = Brand,
             shape = TapChatShape.Full
         ) {
@@ -44,7 +34,7 @@ fun ScrollToLatestButton(
                 imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = "Scroll to latest",
                 tint = Color.White,
-                modifier = Modifier.align(Alignment.Center).size(20.dp)
+                modifier = Modifier.padding(8.dp).size(28.dp)
             )
         }
     }
