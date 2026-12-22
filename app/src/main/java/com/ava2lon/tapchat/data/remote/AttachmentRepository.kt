@@ -22,6 +22,9 @@ import kotlinx.serialization.json.jsonObject
  * Uploads private conversation attachments and creates their durable message record.
  * The bucket remains private; consumers must request a short-lived signed URL.
  */
+internal fun normalizeUploadProgress(progress: Float): Int =
+    (progress * 100f).toInt().coerceIn(0, 100)
+
 class AttachmentRepository(private val client: SupabaseClient) {
     companion object {
         const val BUCKET = "chat-attachments"
@@ -144,7 +147,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
             coroutineScope {
                 val progressJob = launch {
                     upload.stateFlow.collect { state ->
-                        onProgress((state.progress * 100f).toInt().coerceIn(0, 100))
+                        onProgress(normalizeUploadProgress(state.progress))
                     }
                 }
                 try {
