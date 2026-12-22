@@ -88,7 +88,7 @@ internal fun AttachmentContent(
                     factory = { viewContext ->
                         PlayerView(viewContext).apply {
                             useController = true
-                            player = player
+                            setPlayer(player)
                         }
                     },
                     update = { it.player = player },
