@@ -102,7 +102,8 @@ private fun TapChatApp() {
             try {
                 accountId = directoryRepository.currentAccountId()
                 // Process queued messages and schedule authenticated background inbox catch-up.
-                MessageWorkScheduler.enqueueOutbox(context)\n                MessageWorkScheduler.enqueueAttachmentOutbox(context)
+                MessageWorkScheduler.enqueueOutbox(context)
+                MessageWorkScheduler.enqueueAttachmentOutbox(context)
                 MessageWorkScheduler.enqueueInboxSync(context, accountId)
                 directoryRepository.refreshConversations(accountId)
             } catch (error: Exception) {
