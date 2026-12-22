@@ -31,6 +31,15 @@ import com.ava2lon.tapchat.ui.screens.CommunitiesScreen
 import com.ava2lon.tapchat.ui.screens.CallsScreen
 import com.ava2lon.tapchat.ui.screens.SettingsScreen
 import com.ava2lon.tapchat.ui.screens.NewConversationScreen
+import com.ava2lon.tapchat.ui.screens.GroupInfoScreen
+import com.ava2lon.tapchat.ui.screens.SavedMessagesScreen
+import com.ava2lon.tapchat.ui.screens.ScheduledMessagesScreen
+import com.ava2lon.tapchat.ui.screens.StarredMessagesScreen
+import com.ava2lon.tapchat.ui.screens.ContactPickerScreen
+import com.ava2lon.tapchat.ui.screens.NewGroupScreen
+import com.ava2lon.tapchat.ui.screens.StatusViewerScreen
+import com.ava2lon.tapchat.ui.screens.ProfileScreen
+import com.ava2lon.tapchat.ui.screens.PrivacySettingsScreen
 import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
 import com.ava2lon.tapchat.ui.viewmodel.ConversationViewModel
 import com.ava2lon.tapchat.data.local.TapChatDatabaseProvider
@@ -41,8 +50,10 @@ import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 
 /**
  * Application shell. Owns the bottom navigation tab state and the currently
- * opened conversation. When a conversation is open, the tab content is
- * replaced by the conversation screen so navigation feels like WhatsApp.
+ * opened conversation, plus secondary destinations (group info, saved/scheduled/
+ * starred messages, profile, privacy). When a conversation is open, the tab
+ * content is replaced by the conversation screen so navigation feels like
+ * WhatsApp.
  *
  * Repositories and ViewModels are created here so they survive navigation
  * between tabs and are scoped to the signed-in account.
@@ -71,6 +82,16 @@ fun TapChatNavigator(
     var startNewConversation by remember { mutableStateOf(false) }
     var newConversationResult by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Secondary destination state
+    var showGroupInfo by remember { mutableStateOf(false) }
+    var groupInfoName by remember { mutableStateOf("") }
+    var groupInfoMembers by remember { mutableStateOf(0) }
+    var showSavedMessages by remember { mutableStateOf(false) }
+    var showScheduledMessages by remember { mutableStateOf(false) }
+    var showStarredMessages by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
 
     LaunchedEffect(newConversationResult) {
         newConversationResult?.let { id ->
@@ -139,7 +160,54 @@ fun TapChatNavigator(
                 conversationId = selectedConversationId!!,
                 onBack = { selectedConversationId = null },
                 onSignOut = onSignOut,
+                onGroupInfo = { name, members ->
+                    selectedConversationId = null
+                    groupInfoName = name
+                    groupInfoMembers = members
+                    showGroupInfo = true
+                },
                 viewModel = conversationViewModel,
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showGroupInfo) {
+            GroupInfoScreen(
+                groupName = groupInfoName,
+                memberCount = groupInfoMembers,
+                onBack = { showGroupInfo = false },
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showSavedMessages) {
+            SavedMessagesScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
+        if (showScheduledMessages) {
+            ScheduledMessagesScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
+        if (showStarredMessages) {
+            StarredMessagesScreen(modifier = Modifier.padding(paddingValues))
+            return@Scaffold
+        }
+
+        if (showProfile) {
+            ProfileScreen(
+                onBack = { showProfile = false },
+                modifier = Modifier.padding(paddingValues)
+            )
+            return@Scaffold
+        }
+
+        if (showPrivacy) {
+            PrivacySettingsScreen(
+                onBack = { showPrivacy = false },
                 modifier = Modifier.padding(paddingValues)
             )
             return@Scaffold
@@ -158,7 +226,15 @@ fun TapChatNavigator(
             Tab.Updates -> UpdatesScreen(accountId = accountId, modifier = Modifier.padding(paddingValues))
             Tab.Communities -> CommunitiesScreen(modifier = Modifier.padding(paddingValues))
             Tab.Calls -> CallsScreen(modifier = Modifier.padding(paddingValues))
-            Tab.Settings -> SettingsScreen(onSignOut = onSignOut, modifier = Modifier.padding(paddingValues))
+            Tab.Settings -> SettingsScreen(
+                onSignOut = onSignOut,
+                onSavedMessages = { showSavedMessages = true },
+                onScheduledMessages = { showScheduledMessages = true },
+                onStarredMessages = { showStarredMessages = true },
+                onProfile = { showProfile = true },
+                onPrivacy = { showPrivacy = true },
+                modifier = Modifier.padding(paddingValues)
+            )
         }
     }
 }

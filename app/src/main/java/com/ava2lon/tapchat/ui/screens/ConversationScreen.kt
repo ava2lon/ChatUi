@@ -64,6 +64,7 @@ fun ConversationScreen(
     conversationId: String,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
+    onGroupInfo: ((String, Int) -> Unit)? = null,
     viewModel: ConversationViewModel,
     modifier: Modifier = Modifier
 ) {
@@ -139,7 +140,7 @@ fun ConversationScreen(
                     modifier = Modifier.clickable(onClick = { /* voice call */ }).size(32.dp))
                 Spacer(Modifier.width(12.dp))
                 Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = { /* more */ }).size(32.dp))
+                    modifier = Modifier.clickable(onClick = { onGroupInfo?.invoke("Group", 0) }).size(32.dp))
             }
         }
 

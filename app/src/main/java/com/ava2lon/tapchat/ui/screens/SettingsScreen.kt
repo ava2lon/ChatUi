@@ -36,29 +36,16 @@ import com.ava2lon.tapchat.ui.components.TapChatAppBar
 @Composable
 fun SettingsScreen(
     onSignOut: () -> Unit,
+    onSavedMessages: () -> Unit = {},
+    onScheduledMessages: () -> Unit = {},
+    onStarredMessages: () -> Unit = {},
+    onProfile: () -> Unit = {},
+    onPrivacy: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var notifications by remember { mutableStateOf(true) }
     var readReceipts by remember { mutableStateOf(true) }
     var mediaAutoDownload by remember { mutableStateOf(true) }
-    var showProfile by remember { mutableStateOf(false) }
-    var showPrivacy by remember { mutableStateOf(false) }
-
-    if (showProfile) {
-        ProfileScreen(
-            onBack = { showProfile = false },
-            onSave = { showProfile = false },
-            modifier = modifier
-        )
-        return
-    }
-    if (showPrivacy) {
-        PrivacySettingsScreen(
-            onBack = { showPrivacy = false },
-            modifier = modifier
-        )
-        return
-    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TapChatAppBar(
@@ -80,7 +67,7 @@ fun SettingsScreen(
                     displayName = "You",
                     size = 56.dp,
                     online = true,
-                    onClick = { showProfile = true }
+                    onClick = onProfile
                 )
                 Spacer(Modifier.width(16.dp))
                 Column {
@@ -107,7 +94,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Person,
                     title = "Profile",
                     subtitle = "Edit your profile and privacy",
-                    onClick = { showProfile = true }
+                    onClick = onProfile
                 )
                 Divider()
             }
@@ -136,7 +123,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Lock,
                     title = "Privacy",
                     subtitle = "Blocked contacts, last seen, read receipts",
-                    onClick = { showPrivacy = true }
+                    onClick = onPrivacy
                 )
                 Divider()
             }
@@ -146,6 +133,33 @@ fun SettingsScreen(
                     title = "Read receipts",
                     checked = readReceipts,
                     onCheckedChange = { readReceipts = it }
+                )
+                Divider()
+            }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Bookmark,
+                    title = "Saved messages",
+                    subtitle = "Your personal cloud storage",
+                    onClick = onSavedMessages
+                )
+                Divider()
+            }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Schedule,
+                    title = "Scheduled messages",
+                    subtitle = "Messages scheduled to send later",
+                    onClick = onScheduledMessages
+                )
+                Divider()
+            }
+            item {
+                SettingsRow(
+                    icon = Icons.Default.Star,
+                    title = "Starred messages",
+                    subtitle = "Bookmarked messages",
+                    onClick = onStarredMessages
                 )
                 Divider()
             }
