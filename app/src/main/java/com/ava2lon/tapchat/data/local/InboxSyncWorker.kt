@@ -28,12 +28,15 @@ class InboxSyncWorker(
 
         return try {
             val dao = TapChatDatabaseProvider.get(applicationContext).chatDao()
-            DirectoryRepository(client, dao).refreshConversations(expectedAccountId)
+            val directoryRepository = DirectoryRepository(client, dao)
+            directoryRepository.refreshConversations(expectedAccountId)
             val conversations = dao.getConversations(expectedAccountId, limit = 50)
             val syncRepository = MessageSyncRepository(client, dao)
             for (conversation in conversations) {
                 syncRepository.syncMessagesAfter(expectedAccountId, conversation.id, maxPages = 3)
             }
+            // Recompute unread counts after newly recovered messages have reached Room.
+            directoryRepository.refreshConversations(expectedAccountId)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
