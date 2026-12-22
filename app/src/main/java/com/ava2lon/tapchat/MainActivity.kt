@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickCamera = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        cameraLauncher.launch(imageOutputFile.toURI().toString().toUri())
+                        cameraLauncher.launch(imageOutputFile.toUri())
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.CAMERA), 1004)
                     }

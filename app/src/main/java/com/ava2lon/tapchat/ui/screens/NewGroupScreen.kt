@@ -73,10 +73,8 @@ fun NewGroupScreen(
     var contactResult by remember { mutableStateOf<Uri?>(null) }
 
     val context = LocalContext.current
-    val pickContactLauncher = remember {
-        context.registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-            contactResult = uri
-        }
+    val pickContactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri: Uri? ->
+        contactResult = uri
     }
 
     // Handle contact picked - resolve to profile and add to participants
@@ -120,11 +118,9 @@ fun NewGroupScreen(
             trailingAction = {
                 IconButton(
                     onClick = {
-                        val result = viewModel.createGroupConversation(
-                            title = groupTitle,
-                            participantIds = participants.toList()
-                        )
-                        if (result != null) onGroupCreated(result)
+                        viewModel.createGroupConversation(title = groupTitle, participantIds = participants.toList()) { result ->
+                            result?.let(onGroupCreated)
+                        }
                     },
                     enabled = groupTitle.isNotBlank() && participants.isNotEmpty()
                 ) {

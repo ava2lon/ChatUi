@@ -70,7 +70,7 @@ fun NewConversationScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    val searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
+    var searchType by remember { mutableStateOf(DiscoveryType.Name) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val results = when (state) {
@@ -158,8 +158,7 @@ fun NewConversationScreen(
                                 .height(56.dp)
                                 .padding(horizontal = 16.dp)
                                 .clickable {
-                                    val id = viewModel.createDirectConversation(profile.id)
-                                    if (id != null) onConversationCreated(id)
+                                    viewModel.createDirectConversation(profile.id) { id -> id?.let(onConversationCreated) }
                                 }
                             , verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -198,27 +197,25 @@ fun NewConversationScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DiscoveryChip(
+fun DiscoveryChip(
     label: String,
     value: DiscoveryType,
     current: DiscoveryType,
     onClick: (DiscoveryType) -> Unit
 ) {
     val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
+    FilterChip(
         selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
+        onClick = { onClick(value) },
+        label = { Text(text = label, color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant) },
+        colors = FilterChipDefaults.filterChipColors(
             containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
             selectedContainerColor = Brand.copy(alpha = 0.15f)
         )
-    ) {
-        Text(text = label, color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    )
 }
 
-private enum class DiscoveryType {
+enum class DiscoveryType {
     Name,
     Phone,
     Username;

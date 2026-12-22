@@ -69,12 +69,8 @@ fun ProfileScreen(
 
     // Photo picker launcher
     val context = androidx.compose.ui.platform.LocalContext.current
-    val pickPhotoLauncher = remember {
-        context.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) {
-                photoUri = uri
-            }
-        }
+    val pickPhotoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        photoUri = uri
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -186,7 +182,7 @@ fun ProfileScreen(
             }
         }
 
-        androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
 
         // Save confirmation toast-like
         LaunchedEffect(showSaveConfirmation) {

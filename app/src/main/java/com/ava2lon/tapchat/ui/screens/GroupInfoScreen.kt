@@ -66,12 +66,8 @@ fun GroupInfoScreen(
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val pickContactLauncher = remember {
-        context.registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-            if (uri != null) {
-                // Contact picked - in a full implementation this would add the contact to the group
-            }
-        }
+    val pickContactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri: Uri? ->
+        if (uri != null) onAddMembers?.invoke()
     }
 
     var groupTitle by remember { mutableStateOf(groupName) }
