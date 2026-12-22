@@ -256,7 +256,7 @@ private fun TapChatApp() {
                                     if (conversation.unreadCount > 0) {
                                         Text(
                                             conversation.unreadCount.toString(),
-                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier
                                                 .padding(horizontal = 8.dp, vertical = 2.dp)
