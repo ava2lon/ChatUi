@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import com.ava2lon.tapchat.ui.components.AttachmentContent
 import androidx.compose.foundation.lazy.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,13 +34,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.MessageEntity
 import com.ava2lon.tapchat.ui.components.Avatar
+import com.ava2lon.tapchat.ui.components.AttachmentPreview
 import com.ava2lon.tapchat.ui.components.DateSeparator
 import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.ErrorState
 import com.ava2lon.tapchat.ui.components.LoadingState
+import com.ava2lon.tapchat.ui.components.MessageActionSheet
 import com.ava2lon.tapchat.ui.components.MessageComposer
 import com.ava2lon.tapchat.ui.components.MessageListItem
 import com.ava2lon.tapchat.ui.components.ScrollToLatestButton
+import com.ava2lon.tapchat.ui.components.VoiceRecorder
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.ConversationViewModel
@@ -67,6 +71,9 @@ fun ConversationScreen(
     var draft by remember { mutableStateOf("") }
     var isVoiceRecording by remember { mutableStateOf(false) }
     var scrollToLatestVisible by remember { mutableStateOf(false) }
+    var showActionSheet by remember { mutableStateOf(false) }
+    var voiceDuration by remember { mutableStateOf(0L) }
+    var stagedAttachment by remember { mutableStateOf<AttachmentContent?>(null) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val messages = when (state) {
@@ -76,7 +83,6 @@ fun ConversationScreen(
     val error = (state as? ConversationViewModel.ConversationUiState.Error)?.error
     val isLoading = state is ConversationViewModel.ConversationUiState.Loading
 
-    // Track scroll position to show/hide the scroll-to-latest button.
     LaunchedEffect(lazyListState) {
         snapshotFlow { lazyListState.firstVisibleItemIndex }
             .collect { index ->
@@ -163,13 +169,13 @@ fun ConversationScreen(
                             is MessageGroup.Message -> {
                                 val isFirstInGroup = item.positionInGroup == 0
                                 val isGroup = false
-                                val senderName = if (isGroup && isFirstInGroup) "Contact" else null
                                 MessageListItem(
                                     message = item.message,
                                     accountId = accountId,
                                     isGroup = isGroup,
                                     showSenderName = isFirstInGroup && isGroup,
                                     status = viewModel.statusFor(item.message.syncState),
+                                    onLongClick = { showActionSheet = true },
                                     modifier = Modifier
                                         .padding(vertical = if (isFirstInGroup) 0.dp else 2.dp)
                                 )
@@ -185,21 +191,55 @@ fun ConversationScreen(
             }
         }
 
-        MessageComposer(
-            draft = draft,
-            onDraftChange = {
-                draft = it
-                viewModel.setDraft(it)
-            },
-            onSend = {
-                draft = ""
-                viewModel.setDraft("")
-                viewModel.sendMessage()
-            },
-            onAttach = { /* attachment picker */ },
-            onEmojiToggle = { /* emoji picker */ },
-            enabled = true
-        )
+        // Staged attachment preview row
+        stagedAttachment?.let { attachment ->
+            AttachmentPreview(
+                attachment = attachment,
+                onRemove = { stagedAttachment = null }
+            )
+        }
+
+        if (isVoiceRecording) {
+            VoiceRecorder(
+                isRecording = true,
+                durationSeconds = voiceDuration,
+                onCancel = { isVoiceRecording = false; stagedAttachment = null },
+                onSend = {
+                    isVoiceRecording = false
+                    stagedAttachment = null
+                }
+            )
+        } else {
+            MessageComposer(
+                draft = draft,
+                onDraftChange = {
+                    draft = it
+                    viewModel.setDraft(it)
+                },
+                onSend = {
+                    draft = ""
+                    viewModel.setDraft("")
+                    viewModel.sendMessage()
+                },
+                onAttach = { /* open attachment picker */ },
+                onEmojiToggle = { /* open emoji picker */ },
+                enabled = true
+            )
+        }
+
+        // Message long-press action sheet
+        if (showActionSheet) {
+            MessageActionSheet(
+                onReply = { showActionSheet = false },
+                onCopy = { showActionSheet = false },
+                onForward = { showActionSheet = false },
+                onEdit = { showActionSheet = false },
+                onDelete = {
+                    showActionSheet = false
+                },
+                onSelect = { showActionSheet = false }
+            )
+        }
     }
 }
 

@@ -30,7 +30,8 @@ import com.ava2lon.tapchat.ui.components.TapChatAppBar
 
 /**
  * Settings screen. Profile, privacy, blocked contacts, notifications and sign
- * out. Connected to AuthRepository for sign-out.
+ * out. Connected to AuthRepository for sign-out. Profile and Privacy open as
+ * nested screens within this tab.
  */
 @Composable
 fun SettingsScreen(
@@ -40,6 +41,24 @@ fun SettingsScreen(
     var notifications by remember { mutableStateOf(true) }
     var readReceipts by remember { mutableStateOf(true) }
     var mediaAutoDownload by remember { mutableStateOf(true) }
+    var showProfile by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+
+    if (showProfile) {
+        ProfileScreen(
+            onBack = { showProfile = false },
+            onSave = { showProfile = false },
+            modifier = modifier
+        )
+        return
+    }
+    if (showPrivacy) {
+        PrivacySettingsScreen(
+            onBack = { showPrivacy = false },
+            modifier = modifier
+        )
+        return
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         TapChatAppBar(
@@ -61,7 +80,7 @@ fun SettingsScreen(
                     displayName = "You",
                     size = 56.dp,
                     online = true,
-                    onClick = { /* open profile editor */ }
+                    onClick = { showProfile = true }
                 )
                 Spacer(Modifier.width(16.dp))
                 Column {
@@ -88,7 +107,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Person,
                     title = "Profile",
                     subtitle = "Edit your profile and privacy",
-                    onClick = { /* open profile */ }
+                    onClick = { showProfile = true }
                 )
                 Divider()
             }
@@ -117,7 +136,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Lock,
                     title = "Privacy",
                     subtitle = "Blocked contacts, last seen, read receipts",
-                    onClick = { /* privacy */ }
+                    onClick = { showPrivacy = true }
                 )
                 Divider()
             }
