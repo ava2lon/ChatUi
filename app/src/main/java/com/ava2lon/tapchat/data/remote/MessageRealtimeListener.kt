@@ -5,26 +5,29 @@ import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.collect
 
 /**
- * Realtime is the low-latency event path. Callers must reconcile missed events
- * from PostgreSQL after reconnecting; a socket event is never the only copy.
+ * Realtime is the low-latency event path. The caller must run history
+ * reconciliation after subscription and whenever connectivity returns.
  */
 class MessageRealtimeListener(private val client: SupabaseClient) {
-    suspend fun observe(
-        scope: CoroutineScope,
+    suspend fun observeConversation(
+        conversationId: String,
         onInsert: suspend (PostgresAction.Insert) -> Unit
     ) {
-        val channel = client.realtime.channel("tapchat:messages")
-        channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+        require(conversationId.isNotBlank())
+        val channel = client.channel("tapchat:conversation:$conversationId")
+        val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "messages"
+            filter = "conversation_id=eq.$conversationId"
         }
-            .onEach { action -> onInsert(action) }
-            .launchIn(scope)
 
-        channel.subscribe()
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            inserts.collect { action -> onInsert(action) }
+        } finally {
+            client.realtime.removeChannel(channel)
+        }
     }
 }
