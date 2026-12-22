@@ -127,11 +127,11 @@ fun ConversationScreen(
             draft = draft,
             onDraftChange = {
                 draft = it
-                viewModel.setDraft(it)
+                viewModel.updateDraft(it)
             },
             onSend = {
                 draft = ""
-                viewModel.setDraft("")
+                viewModel.updateDraft("")
                 viewModel.sendMessage()
             },
             onAttach = { /* attachment picker */ },
