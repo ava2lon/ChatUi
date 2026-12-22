@@ -30,6 +30,7 @@ class ChatsViewModel(
     private var directorySearchJob: Job? = null
     private var directorySearchSnapshot: List<ProfileDto> = emptyList()
     private var conversationSnapshot: List<ConversationEntity> = emptyList()
+    private var isDirectorySearchActive: Boolean = false
 
     private val conversationsFlow = dao.observeConversations(accountId)
 
@@ -38,7 +39,7 @@ class ChatsViewModel(
             conversationsFlow.collect { list ->
                 conversationSnapshot = list
                 // Do not let an inbox refresh overwrite an active directory search.
-                if (directorySearchJob?.isActive != true) {
+                if (!isDirectorySearchActive) {
                     _uiState.value = ChatsUiState.Success(
                         conversations = list,
                         query = "",
@@ -73,6 +74,7 @@ class ChatsViewModel(
             clearDirectorySearch()
             return
         }
+        isDirectorySearchActive = true
 
         val minimumLength = when (type) {
             SearchType.Name -> 2
@@ -138,6 +140,7 @@ class ChatsViewModel(
     fun clearDirectorySearch() {
         directorySearchJob?.cancel()
         directorySearchJob = null
+        isDirectorySearchActive = false
         directorySearchSnapshot = emptyList()
         _uiState.value = ChatsUiState.Success(
             conversations = conversationSnapshot,
