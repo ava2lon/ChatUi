@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickContact = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                        contactLauncher.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI))
+                        contactLauncher.launch(null)
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 1005)
                     }

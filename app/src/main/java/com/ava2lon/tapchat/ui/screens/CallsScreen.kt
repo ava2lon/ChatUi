@@ -52,7 +52,7 @@ fun CallsScreen(
             text = "Recent",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, top = 16.dp, bottom = 8.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
         )
 
         EmptyState(
