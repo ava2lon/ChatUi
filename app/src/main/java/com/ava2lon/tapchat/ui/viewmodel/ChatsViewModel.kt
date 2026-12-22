@@ -1,8 +1,5 @@
 package com.ava2lon.tapchat.ui.viewmodel
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.local.ChatDao
@@ -73,16 +70,18 @@ class ChatsViewModel(
         }
     }
 
-    fun createDirectConversation(otherUserId: String): String? {
-        return runCatching {
-            directoryRepository.createDirectConversation(otherUserId)
-        }.getOrNull()
+    fun createDirectConversation(otherUserId: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val id = runCatching { directoryRepository.createDirectConversation(otherUserId) }.getOrNull()
+            onResult(id)
+        }
     }
 
-    fun createGroupConversation(title: String, participantIds: List<String>): String? {
-        return runCatching {
-            directoryRepository.createGroupConversation(title, participantIds)
-        }.getOrNull()
+    fun createGroupConversation(title: String, participantIds: List<String>, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val id = runCatching { directoryRepository.createGroupConversation(title, participantIds) }.getOrNull()
+            onResult(id)
+        }
     }
 
     fun markConversationRead(conversationId: String) {
