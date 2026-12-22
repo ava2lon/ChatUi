@@ -29,8 +29,7 @@ class ChatsViewModel(
     private val _uiState = MutableStateFlow<ChatsUiState>(ChatsUiState.Loading)
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
-    var searchQuery by mutableStateOf("")
-        private set
+    private var searchQuery: String = ""
 
     private val conversationsFlow = dao.observeConversations(accountId)
 
