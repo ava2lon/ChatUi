@@ -6,6 +6,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import java.io.File
+import java.io.FileInputStream
+import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.serialization.Serializable
@@ -126,8 +128,14 @@ class AttachmentRepository(private val client: SupabaseClient) {
         // A retry can continue the existing upload; the RPC remains the authoritative
         // idempotency check if the object was uploaded before the previous attempt failed.
         try {
-            val upload = client.storage.from(BUCKET).resumable
-                .createOrContinueUpload(storagePath, file)
+            val upload = client.storage.from(BUCKET).resumable.createOrContinueUpload(
+                channel = { offset ->
+                    FileInputStream(file).apply { channel.position(offset) }.toByteReadChannel()
+                },
+                source = storagePath,
+                size = file.length(),
+                path = storagePath
+            )
             upload.startOrResumeUploading()
         } catch (_: Exception) {
             // The RPC below verifies whether an earlier attempt already stored this exact object.
