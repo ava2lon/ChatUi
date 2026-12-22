@@ -15,21 +15,20 @@ class MessageSyncRepository(
 ) {
     suspend fun syncPending(accountId: String, batchSize: Int = 50): Int {
         require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
-        val pending = dao.pendingMessages(accountId, batchSize)
         var uploaded = 0
-        for (local in pending) {
-            try {
+        while (true) {
+            val pending = dao.pendingMessages(accountId, batchSize.coerceIn(1, 100))
+            if (pending.isEmpty()) break
+            for (local in pending) {
                 val params = Json.encodeToJsonElement(
                     SendMessageParams.serializer(),
                     SendMessageParams(local.conversationId, local.clientMessageId, local.body)
                 ).jsonObject
                 val remote = client.postgrest.rpc("send_message", params)
                     .decodeList<MessageDto>().single()
+                // Server ID equals clientMessageId, so this replaces the optimistic Room row.
                 dao.upsertMessage(remote.toEntity(accountId, "SENT"))
                 uploaded++
-            } catch (error: Exception) {
-                // Keep this and later messages queued. WorkManager applies backoff.
-                throw error
             }
         }
         return uploaded
