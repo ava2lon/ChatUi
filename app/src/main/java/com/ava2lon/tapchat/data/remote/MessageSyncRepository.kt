@@ -45,6 +45,7 @@ class MessageSyncRepository(
         require(conversationId.isNotBlank())
         require((before == null) == (beforeId == null)) { "History cursor timestamp and ID must be provided together." }
         val params = Json.encodeToJsonElement(
+            ListMessagesParams.serializer(),
             ListMessagesParams(
                 conversationId = conversationId,
                 before = before?.let { Instant.ofEpochMilli(it).toString() },
