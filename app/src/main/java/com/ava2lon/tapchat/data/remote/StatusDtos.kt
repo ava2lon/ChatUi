@@ -49,6 +49,17 @@ data class StatusAudienceUserDto(
 )
 
 @Serializable
+data class StatusMuteDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("muted_user_id") val mutedUserId: String
+)
+
+@Serializable
+data class StatusMuteRecordDto(
+    @SerialName("muted_user_id") val mutedUserId: String
+)
+
+@Serializable
 data class StatusViewRecordDto(
     @SerialName("status_id") val statusId: String,
     @SerialName("viewer_id") val viewerId: String,
