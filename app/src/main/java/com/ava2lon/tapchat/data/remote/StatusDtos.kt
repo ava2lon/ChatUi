@@ -1,0 +1,31 @@
+package com.ava2lon.tapchat.data.remote
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class StatusDto(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("content_text") val contentText: String? = null,
+    @SerialName("media_type") val mediaType: String,
+    @SerialName("media_path") val mediaPath: String? = null,
+    @SerialName("background_color") val backgroundColor: String = "#075E54",
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("expires_at") val expiresAt: String
+)
+
+@Serializable
+data class CreateStatusDto(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("content_text") val contentText: String,
+    @SerialName("media_type") val mediaType: String = "text",
+    @SerialName("background_color") val backgroundColor: String = "#075E54"
+)
+
+@Serializable
+data class StatusViewDto(
+    @SerialName("status_id") val statusId: String,
+    @SerialName("viewer_id") val viewerId: String
+)
