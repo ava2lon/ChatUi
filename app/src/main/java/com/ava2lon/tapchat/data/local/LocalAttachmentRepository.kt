@@ -68,6 +68,7 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
         require(accountDir.mkdirs() || accountDir.isDirectory) { "Unable to prepare private attachment storage." }
         val stagedFile = File(accountDir, "$messageId.${extensionForMime(mimeType)}")
         var total = 0L
+        var messagePersisted = false
         try {
             input.use { source ->
                 FileOutputStream(stagedFile).use { destination ->
@@ -112,10 +113,11 @@ class LocalAttachmentRepository(private val dao: ChatDao) {
                 attachmentState = "PENDING"
             )
             dao.insertMessageAndRefreshConversation(message)
+            messagePersisted = true
             MessageWorkScheduler.enqueueAttachmentOutbox(context)
             return message
         } catch (error: Exception) {
-            stagedFile.delete()
+            if (!messagePersisted) stagedFile.delete()
             throw error
         }
     }
