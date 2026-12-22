@@ -15,8 +15,21 @@ interface ChatDao {
     @Query("SELECT * FROM messages WHERE accountId = :accountId AND conversationId = :conversationId ORDER BY createdAt ASC, id ASC")
     fun observeMessages(accountId: String, conversationId: String): Flow<List<MessageEntity>>
 
+    @Query("SELECT * FROM conversations WHERE accountId = :accountId AND id = :conversationId LIMIT 1")
+    suspend fun getConversation(accountId: String, conversationId: String): ConversationEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertConversation(conversation: ConversationEntity)
+
+    @Transaction
+    suspend fun upsertConversationPreservingLocalPreview(conversation: ConversationEntity) {
+        val existing = getConversation(conversation.accountId, conversation.id)
+        upsertConversation(
+            conversation.copy(
+                lastMessagePreview = conversation.lastMessagePreview ?: existing?.lastMessagePreview
+            )
+        )
+    }
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMessage(message: MessageEntity)
