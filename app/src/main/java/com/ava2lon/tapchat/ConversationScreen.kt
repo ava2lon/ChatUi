@@ -25,11 +25,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.ChatDao
 import com.ava2lon.tapchat.data.local.LocalMessageRepository
 import com.ava2lon.tapchat.data.local.MessageWorkScheduler
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
+import com.ava2lon.tapchat.data.remote.GroupMemberDto
+import com.ava2lon.tapchat.data.remote.GroupRepository
+import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.data.remote.MessageRealtimeListener
 import com.ava2lon.tapchat.data.remote.MessageSyncRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
@@ -59,9 +63,41 @@ fun ConversationScreen(
     var readCursors by remember(accountId, conversationId) {
         mutableStateOf<Map<String, Long?>>(emptyMap())
     }
+    var conversationKind by remember(accountId, conversationId) { mutableStateOf("direct") }
+    var showGroupDetails by remember(accountId, conversationId) { mutableStateOf(false) }
+    var groupMembers by remember(accountId, conversationId) { mutableStateOf<List<GroupMemberDto>>(emptyList()) }
+    var groupTitle by remember(accountId, conversationId) { mutableStateOf("") }
+    var isGroupLoading by remember { mutableStateOf(false) }
+    var groupSearchQuery by remember { mutableStateOf("") }
+    var groupSearchResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
+    var isGroupSearching by remember { mutableStateOf(false) }
+    var isGroupSaving by remember { mutableStateOf(false) }
+    val groupRepository = remember(client) { GroupRepository(client) }
+    val isGroupAdmin = groupMembers.firstOrNull { it.userId == accountId }?.role == "admin"
 
     suspend fun refreshReadCursors() {
         readCursors = directoryRepository.fetchConversationReadCursors(accountId, conversationId)
+    }
+
+    suspend fun refreshGroupMembers() {
+        groupMembers = groupRepository.listMembers(conversationId)
+        groupTitle = dao.getConversation(accountId, conversationId)?.title.orEmpty()
+    }
+
+    LaunchedEffect(accountId, conversationId) {
+        dao.getConversation(accountId, conversationId)?.let { conversation ->
+            conversationKind = conversation.kind
+            groupTitle = conversation.title.orEmpty()
+        }
+    }
+
+    LaunchedEffect(showGroupDetails, accountId, conversationId, conversationKind) {
+        if (showGroupDetails && conversationKind == "group") {
+            isGroupLoading = true
+            try { refreshGroupMembers(); syncError = null }
+            catch (error: Exception) { syncError = error.message ?: "Unable to load group details." }
+            finally { isGroupLoading = false }
+        }
     }
 
     LaunchedEffect(accountId, conversationId) {
@@ -124,11 +160,119 @@ fun ConversationScreen(
             TextButton(onClick = onBack) { Text("Back to chats") }
             Text("TapChat", style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 8.dp, top = 12.dp))
+            if (conversationKind == "group") {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showGroupDetails = !showGroupDetails }) {
+                    Text(if (showGroupDetails) "Messages" else "Group info")
+                }
+            }
         }
         syncError?.let {
             Text(it, color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall)
         }
+        if (showGroupDetails && conversationKind == "group") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Group details", style = MaterialTheme.typography.titleLarge)
+                Text(groupMembers.size.toString() + "/500 members", style = MaterialTheme.typography.labelMedium)
+            }
+            if (isGroupLoading) {
+                Text("Loading group…")
+            } else {
+                if (isGroupAdmin) {
+                    OutlinedTextField(value = groupTitle, onValueChange = { groupTitle = it.take(80) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Group name") }, singleLine = true)
+                    Button(enabled = groupTitle.isNotBlank() && !isGroupSaving, onClick = {
+                        scope.launch {
+                            isGroupSaving = true
+                            try {
+                                groupRepository.updateTitle(conversationId, groupTitle)
+                                directoryRepository.refreshConversations(accountId)
+                                refreshGroupMembers()
+                                syncError = null
+                            } catch (error: Exception) { syncError = error.message ?: "Could not update group name." }
+                            finally { isGroupSaving = false }
+                        }
+                    }) { Text(if (isGroupSaving) "Saving…" else "Save group name") }
+
+                    Text("Add members", style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth()) {
+                        OutlinedTextField(value = groupSearchQuery, onValueChange = { groupSearchQuery = it },
+                            modifier = Modifier.weight(1f), label = { Text("Search people") }, singleLine = true)
+                        Button(enabled = groupSearchQuery.trim().length >= 2 && !isGroupSearching, onClick = {
+                            scope.launch {
+                                isGroupSearching = true
+                                try {
+                                    groupSearchResults = directoryRepository.searchProfiles(groupSearchQuery)
+                                        .filter { candidate -> groupMembers.none { it.userId == candidate.id } }
+                                    if (groupSearchResults.isEmpty()) syncError = "No new matching users found."
+                                } catch (error: Exception) { syncError = error.message ?: "User search failed." }
+                                finally { isGroupSearching = false }
+                            }
+                        }, modifier = Modifier.padding(start = 6.dp, top = 8.dp)) {
+                            Text(if (isGroupSearching) "…" else "Search")
+                        }
+                    }
+                    if (groupSearchResults.isNotEmpty()) {
+                        LazyColumn(Modifier.height(130.dp)) {
+                            items(groupSearchResults, key = { it.id }) { profile ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                                        Text(profile.displayName, fontWeight = FontWeight.SemiBold)
+                                        profile.username?.let { Text("@$it", style = MaterialTheme.typography.bodySmall) }
+                                    }
+                                    TextButton(enabled = !isGroupSaving, onClick = {
+                                        scope.launch {
+                                            isGroupSaving = true
+                                            try {
+                                                groupRepository.addMembers(conversationId, listOf(profile.id))
+                                                groupSearchResults = groupSearchResults.filterNot { it.id == profile.id }
+                                                refreshGroupMembers()
+                                                syncError = null
+                                            } catch (error: Exception) { syncError = error.message ?: "Could not add this member." }
+                                            finally { isGroupSaving = false }
+                                        }
+                                    }) { Text("Add") }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Members", style = MaterialTheme.typography.titleMedium)
+                LazyColumn(Modifier.weight(1f)) {
+                    items(groupMembers, key = { it.userId }) { member ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f).padding(vertical = 7.dp)) {
+                                Text(member.displayName.ifBlank { member.username ?: "TapChat user" }, fontWeight = FontWeight.SemiBold)
+                                Text((if (member.userId == accountId) "You · " else "") +
+                                    (member.username?.let { "@$it · " } ?: "") +
+                                    member.role.replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (isGroupAdmin && member.userId != accountId && member.role != "admin") {
+                                TextButton(enabled = !isGroupSaving, onClick = {
+                                    scope.launch {
+                                        isGroupSaving = true
+                                        try { groupRepository.removeMember(conversationId, member.userId); refreshGroupMembers(); syncError = null }
+                                        catch (error: Exception) { syncError = error.message ?: "Could not remove this member." }
+                                        finally { isGroupSaving = false }
+                                    }
+                                }) { Text("Remove") }
+                            }
+                        }
+                    }
+                }
+                TextButton(enabled = !isGroupSaving, onClick = {
+                    scope.launch {
+                        isGroupSaving = true
+                        try { groupRepository.removeMember(conversationId, accountId); onBack() }
+                        catch (error: Exception) { syncError = error.message ?: "Could not leave this group." }
+                        finally { isGroupSaving = false }
+                    }
+                }) { Text("Leave group") }
+            }
+        } else {
         if (hasMoreHistory && messages.isNotEmpty()) {
             TextButton(
                 enabled = !isLoadingOlder,
@@ -230,6 +374,7 @@ fun ConversationScreen(
             ) {
                 Text(if (isSending) "…" else "Send")
             }
+        }
         }
     }
 }
