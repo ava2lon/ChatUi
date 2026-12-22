@@ -50,6 +50,7 @@ import com.ava2lon.tapchat.data.remote.DirectoryRepository
 import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.data.remote.PushTokenRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import com.ava2lon.tapchat.ui.StatusUpdatesScreen
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -107,6 +108,7 @@ private fun TapChatApp(
     var searchResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     var selectedConversationId by remember { mutableStateOf<String?>(null) }
+    var selectedHomeTab by remember { mutableStateOf("chats") }
 
     LaunchedEffect(notificationConversationId) {
         if (!notificationConversationId.isNullOrBlank()) {
@@ -404,10 +406,27 @@ private fun TapChatApp(
             Spacer(Modifier.height(12.dp))
             Divider()
             Spacer(Modifier.height(12.dp))
-            Text("Chats", style = MaterialTheme.typography.titleLarge)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextButton(onClick = { selectedHomeTab = "chats" }) {
+                    Text(if (selectedHomeTab == "chats") "● Chats" else "Chats")
+                }
+                TextButton(onClick = { selectedHomeTab = "status" }) {
+                    Text(if (selectedHomeTab == "status") "● Status" else "Status")
+                }
+            }
             Spacer(Modifier.height(8.dp))
 
-            if (accountId.isBlank()) {
+            if (selectedHomeTab == "status") {
+                StatusUpdatesScreen(
+                    client = client,
+                    accountId = accountId,
+                    modifier = Modifier.weight(1f),
+                    onMessage = { message = it }
+                )
+            } else if (accountId.isBlank()) {
                 CircularProgressIndicator()
             } else if (conversations.isEmpty()) {
                 Text("No conversations yet. Search for someone above to start a chat.")
@@ -447,6 +466,7 @@ private fun TapChatApp(
                         }
                     }
                 }
+            }
             }
         }
         return
