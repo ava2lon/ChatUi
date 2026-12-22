@@ -66,6 +66,9 @@ fun TapChatNavigator(
     onNewConversation: () -> Unit,
     onSignOut: () -> Unit,
     initialConversationId: String? = null,
+    attachmentPickerApi: AttachmentPickerApi,
+    voiceRecordingApi: VoiceRecordingApi,
+    onRequestRecordAudioPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -171,6 +174,9 @@ fun TapChatNavigator(
                     groupInfoMembers = members
                     showGroupInfo = true
                 },
+                attachmentPickerApi = attachmentPickerApi,
+                voiceRecordingApi = voiceRecordingApi,
+                onRequestRecordAudioPermission = onRequestRecordAudioPermission,
                 viewModel = conversationViewModel,
                 modifier = Modifier.padding(paddingValues)
             )

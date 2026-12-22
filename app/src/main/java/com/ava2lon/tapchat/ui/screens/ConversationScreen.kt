@@ -26,15 +26,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.shrinkOut
-import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.MessageEntity
 import com.ava2lon.tapchat.ui.components.AttachmentBottomSheet
@@ -49,10 +48,13 @@ import com.ava2lon.tapchat.ui.components.MessageComposer
 import com.ava2lon.tapchat.ui.components.MessageListItem
 import com.ava2lon.tapchat.ui.components.ScrollToLatestButton
 import com.ava2lon.tapchat.ui.components.VoiceRecorder
+import com.ava2lon.tapchat.ui.navigation.AttachmentPickerApi
+import com.ava2lon.tapchat.ui.navigation.VoiceRecordingApi
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.ConversationViewModel
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Online
+import java.io.InputStream
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,6 +64,9 @@ import java.util.Locale
  * outgoing bubbles, surface incoming bubbles, delivery/read states, reply
  * previews, edited/deleted indicators, date separators, reactions and a
  * sticky composer that behaves correctly when the keyboard opens/closes.
+ *
+ * Attachment picking and voice recording are wired to real Android Intents
+ * via the AttachmentPickerApi and VoiceRecordingApi supplied by MainActivity.
  */
 @Composable
 fun ConversationScreen(
@@ -70,9 +75,13 @@ fun ConversationScreen(
     onBack: () -> Unit,
     onSignOut: () -> Unit,
     onGroupInfo: ((String, Int) -> Unit)? = null,
+    attachmentPickerApi: AttachmentPickerApi,
+    voiceRecordingApi: VoiceRecordingApi,
+    onRequestRecordAudioPermission: () -> Unit,
     viewModel: ConversationViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val lazyListState = rememberLazyListState()
     var draft by remember { mutableStateOf("") }
     var isVoiceRecording by remember { mutableStateOf(false) }
@@ -81,6 +90,7 @@ fun ConversationScreen(
     var voiceDuration by remember { mutableStateOf(0L) }
     var stagedAttachment by remember { mutableStateOf<AttachmentContent?>(null) }
     var showAttachmentSheet by remember { mutableStateOf(false) }
+    var attachmentResultUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val messages = when (state) {
@@ -95,6 +105,39 @@ fun ConversationScreen(
             .collect { index ->
                 scrollToLatestVisible = index > 3
             }
+    }
+
+    // Handle attachment picked from the system picker
+    LaunchedEffect(attachmentResultUri) {
+        attachmentResultUri?.let { uri ->
+            attachmentResultUri = null
+            val contentResolver = context.contentResolver
+            val mimeType = contentResolver.getType(uri) ?: "application/octet-stream"
+            val fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
+            var sizeBytes: Long? = null
+            try {
+                contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+                    sizeBytes = fd.size
+                }
+            } catch (e: Exception) {
+                // size unknown
+            }
+            try {
+                val input: InputStream = contentResolver.openInputStream(uri) ?: return@LaunchedEffect
+                input.use {
+                    viewModel.queueAttachment(
+                        input = it,
+                        fileName = fileName,
+                        mimeType = mimeType,
+                        declaredSize = sizeBytes,
+                        caption = ""
+                    )
+                }
+            } catch (e: Exception) {
+                // attachment could not be queued; error shown via ViewModel state
+            }
+            showAttachmentSheet = false
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -208,12 +251,22 @@ fun ConversationScreen(
 
         if (isVoiceRecording) {
             VoiceRecorder(
-                isRecording = true,
-                durationSeconds = voiceDuration,
-                onCancel = { isVoiceRecording = false; stagedAttachment = null },
-                onSend = {
+                isRecording = voiceRecordingApi.isRecording,
+                durationSeconds = voiceRecordingApi.durationSeconds,
+                onCancel = {
+                    voiceRecordingApi.cancelRecording()
                     isVoiceRecording = false
-                    stagedAttachment = null
+                },
+                onSend = {
+                    voiceRecordingApi.stopRecording()?.let { file ->
+                        stagedAttachment = AttachmentContent(
+                            type = AttachmentContent.Type.Audio,
+                            fileName = file.name,
+                            mimeType = "audio/mp4",
+                            sizeBytes = file.length()
+                        )
+                    }
+                    isVoiceRecording = false
                 }
             )
         } else {
@@ -241,18 +294,12 @@ fun ConversationScreen(
             exit = shrinkOut()
         ) {
             AttachmentBottomSheet(
-                onGallery = {
-                    showAttachmentSheet = false
-                    // Open gallery intent (wired in Activity)
-                },
-                onCamera = {
-                    showAttachmentSheet = false
-                    // Open camera intent (wired in Activity)
-                },
-                onDocument = { showAttachmentSheet = false },
-                onAudio = { showAttachmentSheet = false },
-                onLocation = { showAttachmentSheet = false },
-                onContact = { showAttachmentSheet = false }
+                onGallery = { attachmentPickerApi.pickImage(); showAttachmentSheet = false },
+                onCamera = { attachmentPickerApi.pickCamera(); showAttachmentSheet = false },
+                onDocument = { attachmentPickerApi.pickDocument(); showAttachmentSheet = false },
+                onAudio = { attachmentPickerApi.pickAudio(); showAttachmentSheet = false },
+                onLocation = { attachmentPickerApi.pickLocation(); showAttachmentSheet = false },
+                onContact = { attachmentPickerApi.pickContact(); showAttachmentSheet = false }
             )
         }
 
@@ -272,6 +319,15 @@ fun ConversationScreen(
                 },
                 onSelect = { showActionSheet = false }
             )
+        }
+    }
+
+    // Start voice recording when UI state changes
+    LaunchedEffect(voiceRecordingApi.isRecording) {
+        if (voiceRecordingApi.isRecording && !isVoiceRecording) {
+            isVoiceRecording = true
+        } else if (!voiceRecordingApi.isRecording && isVoiceRecording) {
+            isVoiceRecording = false
         }
     }
 }
