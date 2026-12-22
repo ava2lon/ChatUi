@@ -234,6 +234,16 @@ class StatusRepository(private val client: SupabaseClient) {
         return client.postgrest.from("status_replies").select { filter { eq("status_id", statusId) } }.decodeList<StatusReplyDto>().sortedBy { it.createdAt }
     }
 
+    suspend fun listStatusReplyAuthors(replies: List<StatusReplyDto>): Map<String, String> {
+        requireSignedIn()
+        val senderIds = replies.map { it.senderId }.distinct()
+        if (senderIds.isEmpty()) return emptyMap()
+        return client.postgrest.from("profiles")
+            .select { filter { isIn("id", senderIds) } }
+            .decodeList<ProfileDto>()
+            .associate { it.id to it.displayName }
+    }
+
     suspend fun setStatusReaction(statusId: String, emoji: String) {
         val userId = requireSignedIn()
         require(emoji in STATUS_REACTION_EMOJIS) { "Unsupported status reaction." }
