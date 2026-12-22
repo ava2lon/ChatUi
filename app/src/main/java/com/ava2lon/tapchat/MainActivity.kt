@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +82,10 @@ private fun TapChatApp() {
     var searchResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     var selectedConversationId by remember { mutableStateOf<String?>(null) }
+    var isGroupMode by remember { mutableStateOf(false) }
+    var groupTitle by remember { mutableStateOf("") }
+    var selectedGroupMemberIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isCreatingGroup by remember { mutableStateOf(false) }
 
     val conversations by dao.observeConversations(accountId).collectAsState(initial = emptyList())
 
@@ -166,7 +171,22 @@ private fun TapChatApp() {
             }
 
             Spacer(Modifier.height(12.dp))
-            Text("Find people", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Find people", style = MaterialTheme.typography.titleMedium)
+                TextButton(
+                    onClick = {
+                        isGroupMode = !isGroupMode
+                        selectedGroupMemberIds = emptySet()
+                        groupTitle = ""
+                    }
+                ) {
+                    Text(if (isGroupMode) "Cancel group" else "New group")
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -200,25 +220,87 @@ private fun TapChatApp() {
                 }
             }
 
+            if (isGroupMode) {
+                OutlinedTextField(
+                    value = groupTitle,
+                    onValueChange = { groupTitle = it.take(80) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Group name") },
+                    singleLine = true
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "${selectedGroupMemberIds.size} selected",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        enabled = selectedGroupMemberIds.isNotEmpty() &&
+                            groupTitle.trim().isNotEmpty() && !isCreatingGroup,
+                        onClick = {
+                            scope.launch {
+                                isCreatingGroup = true
+                                message = null
+                                try {
+                                    val id = directoryRepository.createGroupConversation(
+                                        groupTitle,
+                                        selectedGroupMemberIds.toList()
+                                    )
+                                    selectedConversationId = id
+                                    selectedGroupMemberIds = emptySet()
+                                    groupTitle = ""
+                                    searchResults = emptyList()
+                                    searchQuery = ""
+                                    isGroupMode = false
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Could not create the group."
+                                } finally {
+                                    isCreatingGroup = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (isCreatingGroup) "Creating…" else "Create group")
+                    }
+                }
+            }
+
             if (searchResults.isNotEmpty()) {
                 LazyColumn(modifier = Modifier.height(180.dp)) {
                     items(searchResults, key = { it.id }) { profile ->
-                        ProfileResultRow(
-                            profile = profile,
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        val id = directoryRepository.createDirectConversation(profile.id)
-                                        selectedConversationId = id
-                                        searchResults = emptyList()
-                                        searchQuery = ""
-                                        message = null
-                                    } catch (error: Exception) {
-                                        message = error.message ?: "Could not start this conversation."
+                        if (isGroupMode) {
+                            GroupProfileResultRow(
+                                profile = profile,
+                                checked = profile.id in selectedGroupMemberIds,
+                                onCheckedChange = { checked ->
+                                    selectedGroupMemberIds = if (checked) {
+                                        selectedGroupMemberIds + profile.id
+                                    } else {
+                                        selectedGroupMemberIds - profile.id
                                     }
                                 }
-                            }
-                        )
+                            )
+                        } else {
+                            ProfileResultRow(
+                                profile = profile,
+                                onClick = {
+                                    scope.launch {
+                                        try {
+                                            val id = directoryRepository.createDirectConversation(profile.id)
+                                            selectedConversationId = id
+                                            searchResults = emptyList()
+                                            searchQuery = ""
+                                            message = null
+                                        } catch (error: Exception) {
+                                            message = error.message ?: "Could not start this conversation."
+                                        }
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -357,6 +439,26 @@ private fun TapChatApp() {
 private fun ProfileResultRow(profile: ProfileDto, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth()) {
+            Text(profile.displayName, fontWeight = FontWeight.SemiBold)
+            profile.username?.let {
+                Text("@$it", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupProfileResultRow(
+    profile: ProfileDto,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Column(Modifier.weight(1f)) {
             Text(profile.displayName, fontWeight = FontWeight.SemiBold)
             profile.username?.let {
                 Text("@$it", style = MaterialTheme.typography.bodySmall)
