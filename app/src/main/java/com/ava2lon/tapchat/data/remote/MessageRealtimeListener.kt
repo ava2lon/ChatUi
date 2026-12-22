@@ -10,6 +10,11 @@ import kotlinx.coroutines.flow.collect
 /**
  * Realtime is the low-latency event path. History RPC reconciliation is still
  * required after the initial subscription and whenever the socket reconnects.
+ *
+ * The stream is intentionally not filtered in the SDK DSL because the
+ * PostgresChangeFilter.filter property is not public in the pinned SDK.
+ * Supabase RLS limits visible rows; the repository validates the conversation
+ * ID before persisting each event.
  */
 class MessageRealtimeListener(private val client: SupabaseClient) {
     suspend fun observeConversation(
@@ -21,7 +26,6 @@ class MessageRealtimeListener(private val client: SupabaseClient) {
         val channel = client.channel("tapchat:conversation:$conversationId")
         val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
             table = "messages"
-            filter = "conversation_id=eq.$conversationId"
         }
 
         try {
