@@ -1,0 +1,103 @@
+package com.ava2lon.tapchat.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.ava2lon.tapchat.ui.theme.TapChatType
+import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
+import com.ava2lon.tapchat.ui.theme.TapChatShape
+
+/**
+ * Consistent empty, loading and error states used across the app so the
+ * experience never feels unfinished.
+ */
+@Composable
+fun EmptyState(
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.Inbox,
+    title: String = "No conversations yet",
+    description: String = "Start a new message to begin chatting.",
+    action: (() -> Unit)? = null,
+    actionLabel: String = "New message",
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxSize().padding(horizontal = 32.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shape = TapChatShape.Large
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(vertical = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp).background(Brand, TapChatShape.Full)
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = Color.White,
+                    modifier = Modifier.align(Alignment.Center).size(28.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(text = title, style = TapChatType.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(8.dp))
+            Text(text = description, style = TapChatType.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            action?.let {
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = action) { Text(actionLabel) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LoadingState(message: String = "Loading…", modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(text = message, style = TapChatType.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun ErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(imageVector = Icons.Default.ErrorOutline, contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(32.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(text = "Something went wrong", style = TapChatType.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(8.dp))
+        Text(text = message, style = TapChatType.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp))
+        TextButton(onClick = onRetry) { Text("Try again") }
+    }
+}
