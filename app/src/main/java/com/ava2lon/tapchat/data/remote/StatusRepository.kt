@@ -266,6 +266,16 @@ class StatusRepository(private val client: SupabaseClient) {
         return client.postgrest.from("status_reactions").select { filter { eq("status_id", statusId) } }.decodeList<StatusReactionDto>()
     }
 
+    suspend fun listStatusAuthors(statuses: List<StatusDto>): Map<String, String> {
+        requireSignedIn()
+        val authorIds = statuses.map { it.userId }.distinct()
+        if (authorIds.isEmpty()) return emptyMap()
+        return client.postgrest.from("profiles")
+            .select { filter { isIn("id", authorIds) } }
+            .decodeList<ProfileDto>()
+            .associate { it.id to it.displayName }
+    }
+
     suspend fun deleteStatus(statusId: String) {
         val accountId = requireSignedIn()
         require(statusId.isNotBlank())
