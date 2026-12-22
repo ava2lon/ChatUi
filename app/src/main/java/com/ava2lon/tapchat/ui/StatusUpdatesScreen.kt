@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +50,7 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.ava2lon.tapchat.data.remote.StatusDto
 import com.ava2lon.tapchat.data.remote.StatusRepository
+import com.ava2lon.tapchat.data.remote.StatusViewerReceiptDto
 import io.github.jan.supabase.SupabaseClient
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
@@ -73,6 +75,9 @@ fun StatusUpdatesScreen(
     var publishing by remember { mutableStateOf(false) }
     var expandedStatusId by remember { mutableStateOf<String?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var receiptsForStatus by remember { mutableStateOf<String?>(null) }
+    var statusViewers by remember { mutableStateOf<List<StatusViewerReceiptDto>>(emptyList()) }
+    var loadingViewers by remember { mutableStateOf(false) }
 
     fun refresh() {
         scope.launch {
@@ -244,6 +249,23 @@ fun StatusUpdatesScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 if (isMine) {
+                                    TextButton(
+                                        enabled = !loadingViewers,
+                                        onClick = {
+                                            scope.launch {
+                                                loadingViewers = true
+                                                receiptsForStatus = status.id
+                                                try {
+                                                    statusViewers = repository.listStatusViewers(status.id)
+                                                } catch (error: Exception) {
+                                                    receiptsForStatus = null
+                                                    onMessage(error.message ?: "Could not load status viewers.")
+                                                } finally {
+                                                    loadingViewers = false
+                                                }
+                                            }
+                                        }
+                                    ) { Text("Views") }
                                     TextButton(onClick = {
                                         scope.launch {
                                             try {
@@ -275,6 +297,36 @@ fun StatusUpdatesScreen(
                 }
             }
         }
+    }
+    receiptsForStatus?.let { statusId ->
+        AlertDialog(
+            onDismissRequest = { receiptsForStatus = null },
+            title = { Text("Status viewers") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 360.dp)) {
+                    when {
+                        loadingViewers -> CircularProgressIndicator()
+                        statusViewers.isEmpty() -> Text("No one has viewed this status yet.")
+                        else -> LazyColumn {
+                            items(statusViewers, key = { it.viewerId }) { viewer ->
+                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                    Text(viewer.displayName, style = MaterialTheme.typography.bodyLarge)
+                                    viewer.username?.let { Text("@$it", style = MaterialTheme.typography.bodySmall) }
+                                    Text(
+                                        "Viewed ${formatStatusTime(viewer.viewedAt)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { receiptsForStatus = null }) { Text("Close") }
+            }
+        )
     }
     viewerIndex?.let { index ->
         StatusViewerDialog(
