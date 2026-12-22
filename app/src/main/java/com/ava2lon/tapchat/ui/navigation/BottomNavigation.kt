@@ -1,4 +1,5 @@
 package com.ava2lon.tapchat.ui.navigation
+import androidx.compose.foundation.layout.size
 
 import androidx.compose.foundation.layout.Box
 
