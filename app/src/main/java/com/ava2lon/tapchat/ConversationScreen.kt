@@ -250,15 +250,38 @@ fun ConversationScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (isGroupAdmin && member.userId != accountId && member.role != "admin") {
-                                TextButton(enabled = !isGroupSaving, onClick = {
-                                    scope.launch {
-                                        isGroupSaving = true
-                                        try { groupRepository.removeMember(conversationId, member.userId); refreshGroupMembers(); syncError = null }
-                                        catch (error: Exception) { syncError = error.message ?: "Could not remove this member." }
-                                        finally { isGroupSaving = false }
+                            if (isGroupAdmin && member.userId != accountId) {
+                                Column {
+                                    TextButton(enabled = !isGroupSaving, onClick = {
+                                        scope.launch {
+                                            isGroupSaving = true
+                                            try {
+                                                groupRepository.setMemberRole(
+                                                    conversationId, member.userId,
+                                                    if (member.role == "admin") "member" else "admin"
+                                                )
+                                                refreshGroupMembers()
+                                                syncError = null
+                                            } catch (error: Exception) {
+                                                syncError = error.message ?: "Could not update member role."
+                                            } finally { isGroupSaving = false }
+                                        }
+                                    }) { Text(if (member.role == "admin") "Demote" else "Make admin") }
+                                    if (member.role != "admin") {
+                                        TextButton(enabled = !isGroupSaving, onClick = {
+                                            scope.launch {
+                                                isGroupSaving = true
+                                                try {
+                                                    groupRepository.removeMember(conversationId, member.userId)
+                                                    refreshGroupMembers()
+                                                    syncError = null
+                                                } catch (error: Exception) {
+                                                    syncError = error.message ?: "Could not remove this member."
+                                                } finally { isGroupSaving = false }
+                                            }
+                                        }) { Text("Remove") }
                                     }
-                                }) { Text("Remove") }
+                                }
                             }
                         }
                     }
