@@ -150,6 +150,46 @@ class ChatsViewModel(
         )
     }
 
+    /**
+     * Run batch matching only after the user explicitly approves contact discovery.
+     * The repository sends normalized phone digits, never local contact names.
+     */
+    fun findContactsByPhones(phones: List<String>) {
+        directorySearchJob?.cancel()
+        isDirectorySearchActive = true
+        directorySearchJob = viewModelScope.launch {
+            _uiState.value = ChatsUiState.Success(
+                conversations = conversationSnapshot,
+                query = "contacts",
+                searchResults = emptyList(),
+                isSearching = true
+            )
+            val result = try {
+                Result.success(directoryRepository.searchProfilesByPhones(phones))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Result.failure(error)
+            }
+            result.fold(
+                onSuccess = { profiles ->
+                    directorySearchSnapshot = profiles
+                    _uiState.value = ChatsUiState.Success(
+                        conversations = conversationSnapshot,
+                        query = "contacts",
+                        searchResults = profiles,
+                        isSearching = false
+                    )
+                },
+                onFailure = { error ->
+                    _uiState.value = ChatsUiState.Error(
+                        error = error.message ?: "Contact matching failed. Check your connection and try again."
+                    )
+                }
+            )
+        }
+    }
+
     fun createDirectConversation(otherUserId: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             val result = runCatching {
