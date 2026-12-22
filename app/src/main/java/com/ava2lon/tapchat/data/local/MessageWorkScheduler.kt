@@ -26,7 +26,7 @@ object MessageWorkScheduler {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             OUTBOX_WORK,
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             request
         )
     }
