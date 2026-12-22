@@ -16,7 +16,7 @@ data class ConversationEntity(
     val kind: String,
     val updatedAt: Long,
     val lastMessagePreview: String? = null,
-    val unreadCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val unreadCount: Int = 0,
     val lastReadAt: Long? = null
 )
 
