@@ -1,28 +1,34 @@
 package com.ava2lon.tapchat.data
 
-/** Single source of truth for MIME-to-extension mapping used by local staging and remote uploads. */
-internal fun attachmentExtensionForMime(mimeType: String): String = when (mimeType) {
-    "image/jpeg" -> "jpg"
-    "image/png" -> "png"
-    "image/webp" -> "webp"
-    "image/gif" -> "gif"
-    "video/mp4" -> "mp4"
-    "video/quicktime" -> "mov"
-    "video/webm" -> "webm"
-    "audio/mpeg" -> "mp3"
-    "audio/mp4" -> "m4a"
-    "audio/aac" -> "aac"
-    "audio/ogg" -> "ogg"
-    "audio/wav" -> "wav"
-    "audio/webm" -> "webm"
-    "application/pdf" -> "pdf"
-    "text/plain" -> "txt"
-    "application/msword" -> "doc"
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
-    "application/vnd.ms-excel" -> "xls"
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
-    "application/vnd.ms-powerpoint" -> "ppt"
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
-    "application/zip" -> "zip"
-    else -> throw IllegalArgumentException("Unsupported MIME type.")
-}
+/** Single source of truth for supported attachment MIME types and their stable extensions. */
+internal val attachmentExtensionsByMime = mapOf(
+    "image/jpeg" to "jpg",
+    "image/png" to "png",
+    "image/webp" to "webp",
+    "image/gif" to "gif",
+    "video/mp4" to "mp4",
+    "video/quicktime" to "mov",
+    "video/webm" to "webm",
+    "audio/mpeg" to "mp3",
+    "audio/mp4" to "m4a",
+    "audio/aac" to "aac",
+    "audio/ogg" to "ogg",
+    "audio/wav" to "wav",
+    "audio/webm" to "webm",
+    "application/pdf" to "pdf",
+    "text/plain" to "txt",
+    "application/msword" to "doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+    "application/vnd.ms-excel" to "xls",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
+    "application/vnd.ms-powerpoint" to "ppt",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",
+    "application/zip" to "zip"
+)
+
+internal fun attachmentExtensionForMime(mimeType: String): String =
+    attachmentExtensionsByMime[mimeType]
+        ?: throw IllegalArgumentException("Unsupported MIME type.")
+
+internal fun isSupportedAttachmentMimeType(mimeType: String): Boolean =
+    mimeType in attachmentExtensionsByMime
