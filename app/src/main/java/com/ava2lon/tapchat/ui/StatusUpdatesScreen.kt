@@ -4,6 +4,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,6 +72,7 @@ fun StatusUpdatesScreen(
     var loading by remember { mutableStateOf(false) }
     var publishing by remember { mutableStateOf(false) }
     var expandedStatusId by remember { mutableStateOf<String?>(null) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     fun refresh() {
         scope.launch {
@@ -185,7 +192,8 @@ fun StatusUpdatesScreen(
                 items(statuses, key = { it.id }) { status ->
                     val isMine = status.userId == accountId
                     Card(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            .clickable { viewerIndex = statuses.indexOf(status) },
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(Modifier.padding(12.dp)) {
@@ -263,6 +271,141 @@ fun StatusUpdatesScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+    viewerIndex?.let { index ->
+        StatusViewerDialog(
+            statuses = statuses,
+            mediaUrls = mediaUrls,
+            initialIndex = index,
+            onDismiss = { viewerIndex = null },
+            onViewed = { status ->
+                if (status.userId != accountId && expandedStatusId != status.id) {
+                    scope.launch {
+                        runCatching { repository.recordView(status.id) }
+                        expandedStatusId = status.id
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun StatusViewerDialog(
+    statuses: List<StatusDto>,
+    mediaUrls: Map<String, String>,
+    initialIndex: Int,
+    onDismiss: () -> Unit,
+    onViewed: (StatusDto) -> Unit
+) {
+    var index by remember(initialIndex) { mutableStateOf(initialIndex.coerceIn(0, (statuses.size - 1).coerceAtLeast(0))) }
+    var progress by remember(index) { mutableStateOf(0f) }
+    val status = statuses.getOrNull(index)
+
+    LaunchedEffect(index, status?.id) {
+        if (status != null) {
+            onViewed(status)
+            val durationMs = if (status.mediaType == "video") 30_000L else 10_000L
+            val started = System.currentTimeMillis()
+            while (progress < 1f) {
+                progress = ((System.currentTimeMillis() - started).toFloat() / durationMs).coerceIn(0f, 1f)
+                if (progress >= 1f) break
+                kotlinx.coroutines.delay(50)
+            }
+            if (index < statuses.lastIndex) index++ else onDismiss()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        if (status != null) {
+            Column(
+                modifier = Modifier.fillMaxSize().background(Color.Black).padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        statuses.forEachIndexed { itemIndex, _ ->
+                            LinearProgressIndicator(
+                                progress = {
+                                    when {
+                                        itemIndex < index -> 1f
+                                        itemIndex == index -> progress
+                                        else -> 0f
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).height(3.dp),
+                                color = Color.White,
+                                trackColor = Color.White.copy(alpha = 0.28f)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (status.mediaType == "text") "Text status" else "${status.mediaType.replaceFirstChar { it.uppercase() }} status",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        TextButton(onClick = onDismiss) { Text("Close", color = Color.White) }
+                    }
+                }
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when (status.mediaType) {
+                        "text" -> Text(
+                            status.contentText.orEmpty(),
+                            modifier = Modifier.fillMaxWidth()
+                                .background(parseStatusColor(status.backgroundColor), RoundedCornerShape(16.dp))
+                                .padding(28.dp),
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        else -> {
+                            val url = mediaUrls[status.id]
+                            if (url == null) {
+                                CircularProgressIndicator(color = Color.White)
+                            } else {
+                                StatusMediaPreview(status.mediaType, url)
+                            }
+                        }
+                    }
+                }
+                Column {
+                    if (!status.contentText.isNullOrBlank() && status.mediaType != "text") {
+                        Text(status.contentText, color = Color.White, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(
+                            enabled = index > 0,
+                            onClick = { index-- }
+                        ) { Text("Previous", color = Color.White) }
+                        Text(
+                            "${index + 1} / ${statuses.size}",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        TextButton(
+                            enabled = index < statuses.lastIndex,
+                            onClick = { index++ }
+                        ) { Text("Next", color = Color.White) }
                     }
                 }
             }
