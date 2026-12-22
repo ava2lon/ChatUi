@@ -96,9 +96,9 @@ private fun TapChatApp() {
         if (isSignedIn) {
             try {
                 accountId = directoryRepository.currentAccountId()
-                directoryRepository.refreshConversations(accountId)
-                // Process messages queued before the app was closed or the network returned.
+                // Process queued messages even when the inbox refresh is temporarily unavailable.
                 MessageWorkScheduler.enqueueOutbox(context)
+                directoryRepository.refreshConversations(accountId)
             } catch (error: Exception) {
                 message = error.message ?: "Unable to load your conversations."
             }
@@ -244,10 +244,25 @@ private fun TapChatApp() {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.fillMaxWidth()) {
-                                Text(
-                                    conversation.title ?: if (conversation.kind == "direct") "Direct chat" else "Group chat",
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        conversation.title ?: if (conversation.kind == "direct") "Direct chat" else "Group chat",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (conversation.unreadCount > 0) {
+                                        Text(
+                                            conversation.unreadCount.toString(),
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     conversation.lastMessagePreview ?: conversation.kind,
                                     style = MaterialTheme.typography.bodySmall,
