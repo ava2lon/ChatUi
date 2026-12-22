@@ -69,11 +69,13 @@ class MessageSyncRepository(
         require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
         require(conversationId.isNotBlank())
         val conversation = dao.getConversation(accountId, conversationId)
-        var afterAt = conversation?.lastSyncedAt
-        var afterId = conversation?.lastSyncedMessageId
-        if (afterAt == null || afterId.isNullOrBlank()) {
+        val initialCursorAt = conversation?.lastSyncedAt
+        val initialCursorId = conversation?.lastSyncedMessageId
+        if (initialCursorAt == null || initialCursorId.isNullOrBlank()) {
             return syncHistory(accountId, conversationId, limit = 50)
         }
+        var afterAt: Long = initialCursorAt
+        var afterId: String = initialCursorId
 
         val pageSize = batchSize.coerceIn(1, 100)
         var totalSynced = 0
