@@ -70,7 +70,6 @@ class AttachmentRepository(private val client: SupabaseClient) {
             contentType = ContentType.parse(mimeType)
         }
 
-        if (shouldCancel()) throw CancellationException("Attachment upload cancelled by user.")
         val params = Json.encodeToJsonElement(
             SendAttachmentMessageParams.serializer(),
             SendAttachmentMessageParams(
@@ -165,6 +164,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
         } catch (_: Exception) {
             // The RPC below verifies whether an earlier attempt already stored this exact object.
         }
+        if (shouldCancel()) throw CancellationException("Attachment upload cancelled by user.")
         val params = Json.encodeToJsonElement(
             SendAttachmentMessageParams.serializer(),
             SendAttachmentMessageParams(
