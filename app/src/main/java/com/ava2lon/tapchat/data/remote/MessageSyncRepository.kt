@@ -1,0 +1,66 @@
+package com.ava2lon.tapchat.data.remote
+
+import com.ava2lon.tapchat.data.local.ChatDao
+import com.ava2lon.tapchat.data.local.MessageEntity
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.postgrest
+import java.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+
+class MessageSyncRepository(
+    private val client: SupabaseClient,
+    private val dao: ChatDao
+) {
+    suspend fun syncPending(accountId: String, batchSize: Int = 50): Int {
+        require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
+        val pending = dao.pendingMessages(accountId, batchSize)
+        var uploaded = 0
+        for (local in pending) {
+            try {
+                val params = Json.encodeToJsonElement(
+                    SendMessageParams.serializer(),
+                    SendMessageParams(local.conversationId, local.clientMessageId, local.body)
+                ).jsonObject
+                val remote = client.postgrest.rpc("send_message", params)
+                    .decodeList<MessageDto>().single()
+                dao.upsertMessage(remote.toEntity(accountId, "SENT"))
+                uploaded++
+            } catch (error: Exception) {
+                // Keep this and later messages queued. WorkManager applies backoff.
+                throw error
+            }
+        }
+        return uploaded
+    }
+
+    suspend fun syncHistory(accountId: String, conversationId: String, limit: Int = 50): Int {
+        require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
+        require(conversationId.isNotBlank())
+        val params = Json.encodeToJsonElement(
+            ListMessagesParams.serializer(),
+            ListMessagesParams(conversationId = conversationId, limit = limit.coerceIn(1, 100))
+        ).jsonObject
+        val remote = client.postgrest.rpc("list_messages", params).decodeList<MessageDto>()
+        remote.forEach { dao.upsertMessage(it.toEntity(accountId, "SENT")) }
+        return remote.size
+    }
+
+    private suspend fun currentAccountId(): String =
+        client.auth.currentSessionOrNull()?.user?.id
+            ?: throw IllegalStateException("Your TapChat session has expired.")
+
+    private fun MessageDto.toEntity(accountId: String, state: String) = MessageEntity(
+        id = id,
+        accountId = accountId,
+        conversationId = conversationId,
+        senderId = senderId,
+        clientMessageId = clientMessageId,
+        body = body,
+        createdAt = Instant.parse(createdAt).toEpochMilli(),
+        editedAt = editedAt?.let { Instant.parse(it).toEpochMilli() },
+        deletedAt = deletedAt?.let { Instant.parse(it).toEpochMilli() },
+        syncState = state
+    )
+}
