@@ -408,6 +408,7 @@ fun ConversationScreen(
                                     "PENDING" -> "Attachment queued · waiting for network"
                                     "UPLOADING" -> "Uploading attachment · ${item.uploadProgress}%"
                                     "CANCEL_REQUESTED" -> "Cancelling upload…"
+                                    "PAUSED" -> "Upload paused"
                                     "SENT" -> "Attachment sent"
                                     "FAILED" -> "Attachment upload failed"
                                     else -> item.syncState.lowercase().replaceFirstChar { it.uppercase() }
@@ -438,6 +439,19 @@ fun ConversationScreen(
                             }
                             if (item.syncState == "CANCEL_REQUESTED") {
                                 Text("Cancelling upload…", style = MaterialTheme.typography.labelSmall)
+                            }
+                            if (item.attachmentState == "PAUSED") {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            dao.updateAttachmentState(accountId, item.id, "ATTACHMENT_PENDING", "PENDING")
+                                            MessageWorkScheduler.enqueueAttachmentOutbox(context)
+                                            syncError = null
+                                        } catch (error: Exception) {
+                                            syncError = error.message ?: "Unable to resume this attachment."
+                                        }
+                                    }
+                                }) { Text("Resume upload") }
                             }
                             if (item.attachmentState == "FAILED") {
                                 TextButton(onClick = {
