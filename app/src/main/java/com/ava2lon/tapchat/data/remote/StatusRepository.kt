@@ -221,6 +221,32 @@ class StatusRepository(private val client: SupabaseClient) {
         }
     }
 
+    suspend fun sendStatusReply(statusId: String, content: String) {
+        val senderId = requireSignedIn()
+        val message = content.trim()
+        require(message.isNotEmpty() && message.length <= 1000) { "Reply must contain 1–1000 characters." }
+        client.postgrest.from("status_replies").insert(CreateStatusReplyDto(statusId = statusId, senderId = senderId, content = message))
+    }
+
+    suspend fun listStatusReplies(statusId: String): List<StatusReplyDto> {
+        requireSignedIn()
+        return client.postgrest.from("status_replies").select { filter { eq("status_id", statusId) } }.decodeList<StatusReplyDto>().sortedBy { it.createdAt }
+    }
+
+    suspend fun setStatusReaction(statusId: String, emoji: String) {
+        val userId = requireSignedIn()
+        require(emoji in STATUS_REACTION_EMOJIS) { "Unsupported status reaction." }
+        client.postgrest.from("status_reactions").upsert(StatusReactionDto(statusId = statusId, userId = userId, emoji = emoji)) { onConflict = "status_id,user_id" }
+    }
+
+    suspend fun listStatusReactions(statusId: String): List<StatusReactionDto> {
+        requireSignedIn()
+        return client.postgrest.from("status_reactions").select { filter { eq("status_id", statusId) } }.decodeList<StatusReactionDto>()
+    }
+
+    companion object {
+        val STATUS_REACTION_EMOJIS = setOf("❤️", "😂", "😮", "😢", "👏", "🔥", "👍", "🙏")
+    }
     suspend fun deleteStatus(statusId: String) {
         val accountId = requireSignedIn()
         require(statusId.isNotBlank())
