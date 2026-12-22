@@ -95,6 +95,7 @@ fun StatusUpdatesScreen(
     var statusReplyAuthors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var statusReactions by remember { mutableStateOf<List<com.ava2lon.tapchat.data.remote.StatusReactionDto>>(emptyList()) }
     var loadingInteraction by remember { mutableStateOf(false) }
+    var pendingDeleteStatus by remember { mutableStateOf<StatusDto?>(null) }
 
     fun refresh() {
         scope.launch {
@@ -303,18 +304,7 @@ fun StatusUpdatesScreen(
                                             }
                                         }
                                     ) { Text("Views") }
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            try {
-                                                repository.deleteStatus(status.id)
-                                                statuses = statuses.filterNot { it.id == status.id }
-                                                mediaUrls = mediaUrls - status.id
-                                                onMessage("Status deleted.")
-                                            } catch (error: Exception) {
-                                                onMessage(error.message ?: "Could not delete status.")
-                                            }
-                                        }
-                                    }) { Text("Delete") }
+                                    TextButton(onClick = { pendingDeleteStatus = status }) { Text("Delete") }
                                 } else {
                                     TextButton(onClick = {
                                         scope.launch {
@@ -361,6 +351,31 @@ fun StatusUpdatesScreen(
                 }
             }
         }
+    }
+    pendingDeleteStatus?.let { statusToDelete ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteStatus = null },
+            title = { Text("Delete status?") },
+            text = { Text("This status will be removed for everyone who can view it. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            repository.deleteStatus(statusToDelete.id)
+                            statuses = statuses.filterNot { it.id == statusToDelete.id }
+                            mediaUrls = mediaUrls - statusToDelete.id
+                            pendingDeleteStatus = null
+                            onMessage("Status deleted.")
+                        } catch (error: Exception) {
+                            onMessage(error.message ?: "Could not delete status.")
+                        }
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteStatus = null }) { Text("Cancel") }
+            }
+        )
     }
     if (mutedDialogOpen) {
         AlertDialog(
