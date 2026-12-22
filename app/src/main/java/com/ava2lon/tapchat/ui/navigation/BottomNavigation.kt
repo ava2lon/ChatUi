@@ -11,7 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
@@ -72,7 +72,7 @@ fun TapChatBottomNavigation(
                         .weight(1f)
                         .clickable(onClick = { onTabSelected(tab) })
                         .padding(vertical = 4.dp)
-                        .semantics { contentDescription = "${tab.label} tab"; selected = selected }
+                        .semantics { contentDescription = "${tab.label} tab" }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),

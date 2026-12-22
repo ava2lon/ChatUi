@@ -292,7 +292,7 @@ fun ConversationScreen(
                     },
                     onSend = {
                         draft = ""
-                        viewModel.setDraft("")
+                        viewModel.updateDraft("")
                         viewModel.sendMessage()
                     },
                     onAttach = { showAttachmentSheet = true },

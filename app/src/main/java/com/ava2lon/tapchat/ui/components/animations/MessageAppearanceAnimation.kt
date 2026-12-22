@@ -47,7 +47,7 @@ fun MessageAppearanceAnimation(
         targetValue = if (visible) 0f else 20f,
         animationSpec = tween(
             durationMillis = 300,
-            delayMillis = delayMillis,
+            delayMillis = delayMillis.toInt(),
             easing = FastOutSlowInEasing
         )
     )
