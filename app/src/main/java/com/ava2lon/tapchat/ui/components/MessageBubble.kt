@@ -152,7 +152,7 @@ private fun ReplyPreview(text: String) {
 }
 
 @Composable
-private fun MessageStatusIcon(status: MessageStatus, isOutgoing: Boolean) {
+fun MessageStatusIcon(status: MessageStatus, isOutgoing: Boolean) {
     if (!isOutgoing) return
     val (icon, tint) = when (status) {
         MessageStatus.Sent -> Pair(Icons.Default.Check, Color.White.copy(alpha = 0.8f))

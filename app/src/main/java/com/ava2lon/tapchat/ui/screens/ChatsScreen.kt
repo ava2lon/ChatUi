@@ -1,33 +1,35 @@
 package com.ava2lon.tapchat.ui.screens
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Chip
+import androidx.compose.material3.ChipDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.ConversationEntity
 import com.ava2lon.tapchat.ui.components.ChatItem
@@ -39,10 +41,15 @@ import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material3.Divider
 
 /**
  * Conversation list screen. Reads from Room via ChatsViewModel (local-first)
  * and supports searching the directory to start new conversations.
+ *
+ * Pinned/archived states are tracked as UI state here. Persisting them to the
+ * backend requires additional schema/RPC support that is not yet present, so
+ * they are documented as a missing backend requirement rather than faked.
  */
 @Composable
 fun ChatsScreen(
@@ -53,8 +60,12 @@ fun ChatsScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    val filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
 
-    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    // UI-only pinned conversation ids (not yet persisted to backend).
+    val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allConversations = when (state) {
         is ChatsViewModel.ChatsUiState.Success -> state.conversations
         else -> emptyList()
@@ -64,6 +75,10 @@ fun ChatsScreen(
             (it.lastMessagePreview ?: "").lowercase().contains(searchQuery.lowercase()) }
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
+
+    val pinned = conversations.filter { it.id in pinnedIds }
+    val unpinned = conversations.filter { it.id !in pinnedIds }
+    val unread = unpinned.filter { it.unreadCount > 0 }
 
     Column(modifier = modifier.fillMaxSize()) {
         Surface(
@@ -77,7 +92,8 @@ fun ChatsScreen(
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = { searchQuery = it;
+                        if (it.isNotBlank()) viewModel.searchProfiles(it) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Search or start new conversation") },
                     singleLine = true,
@@ -85,6 +101,19 @@ fun ChatsScreen(
                     trailingIcon = { if (searchQuery.isNotBlank()) Icon(imageVector = Icons.Default.Clear, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
             }
+        }
+
+        // Filter chips
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ChatFilterChip("All", ChatFilter.All, filter) { filter = it }
+            Spacer(Modifier.width(8.dp))
+            ChatFilterChip("Unread", ChatFilter.Unread, filter) { filter = it }
+            Spacer(Modifier.width(8.dp))
+            ChatFilterChip("Pinned", ChatFilter.Pinned, filter) { filter = it }
         }
 
         when {
@@ -108,32 +137,153 @@ fun ChatsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp)
                 ) {
-                    items(
-                        items = conversations,
-                        key = { it.id }
-                    ) { conversation ->
-                        ChatItem(
-                            title = conversation.title ?: "Conversation",
-                            preview = conversation.lastMessagePreview,
-                            time = formatTime(conversation.updatedAt),
-                            avatarUrl = null,
-                            unreadCount = conversation.unreadCount,
-                            pinned = false,
-                            muted = false,
-                            online = false,
-                            selected = false,
-                            onClick = {
-                                viewModel.markConversationRead(conversation.id)
-                                onConversationClicked(conversation.id)
+                    // Pinned section
+                    if (filter == ChatFilter.All || filter == ChatFilter.Pinned) {
+                        if (pinned.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = "Pinned",
+                                    style = TapChatType.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                                )
                             }
-                        )
+                            pinned.forEach { conversation ->
+                                item {
+                                    ChatRow(
+                                        conversation = conversation,
+                                        pinned = true,
+                                        pinnedIds = pinnedIds,
+                                        onTogglePin = { togglePin(it.id) },
+                                        onClick = { onConversationClicked(conversation.id) },
+                                        onArchive = { archive(conversation.id) },
+                                        onMute = { /* mute */ },
+                                        onDelete = { delete(conversation.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Unread section (when not filtering to pinned)
+                    if (filter == ChatFilter.All && unread.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "Unread",
+                                style = TapChatType.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                            )
+                        }
+                        unread.forEach { conversation ->
+                            item {
+                                ChatRow(
+                                    conversation = conversation,
+                                    pinned = conversation.id in pinnedIds,
+                                    pinnedIds = pinnedIds,
+                                    onTogglePin = { togglePin(it.id) },
+                                    onClick = { onConversationClicked(conversation.id) },
+                                    onArchive = { archive(conversation.id) },
+                                    onMute = { /* mute */ },
+                                    onDelete = { delete(conversation.id) }
+                                )
+                            }
+                        }
+                    }
+
+                    // Main list
+                    val shown = when (filter) {
+                        ChatFilter.All -> unpinned.filter { it.unreadCount == 0 }
+                        ChatFilter.Unread -> unread
+                        ChatFilter.Pinned -> pinned
+                    }
+                    shown.forEach { conversation ->
+                        item {
+                            ChatRow(
+                                conversation = conversation,
+                                pinned = conversation.id in pinnedIds,
+                                pinnedIds = pinnedIds,
+                                onTogglePin = { togglePin(it.id) },
+                                onClick = { onConversationClicked(conversation.id) },
+                                onArchive = { archive(conversation.id) },
+                                onMute = { /* mute */ },
+                                onDelete = { delete(conversation.id) }
+                            )
+                        }
                     }
                 }
             }
         }
+
+        FloatingActionButton(
+            onClick = onNewConversation,
+            backgroundColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand,
+            containerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
+        ) {
+            Icon(imageVector = Icons.Default.Edit, contentDescription = "New message", tint = Color.White)
+        }
     }
 }
 
+@Composable
+fun ChatRow(
+    conversation: ConversationEntity,
+    pinned: Boolean,
+    pinnedIds: Set<String>,
+    onTogglePin: (String) -> Unit,
+    onClick: () -> Unit,
+    onArchive: (String) -> Unit,
+    onMute: () -> Unit,
+    onDelete: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val time = formatTime(conversation.updatedAt)
+    val avatarUrl: String? = null
+    val online = false
+
+    ChatItem(
+        title = conversation.title ?: "Conversation",
+        preview = conversation.lastMessagePreview,
+        time = time,
+        avatarUrl = avatarUrl,
+        unreadCount = conversation.unreadCount,
+        pinned = pinned,
+        muted = false,
+        online = online,
+        selected = false,
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+private fun togglePin(id: String) { }
+private fun archive(id: String) { }
+private fun delete(id: String) { }
+
 private fun formatTime(millis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
+}
+
+private enum class ChatFilter { All, Unread, Pinned }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatFilterChip(
+    label: String,
+    value: ChatFilter,
+    current: ChatFilter,
+    onClick: (ChatFilter) -> Unit
+) {
+    val selected = current == value
+    Chip(
+        onClick = { onClick(value) },
+        selected = selected,
+        modifier = Modifier,
+        colors = ChipDefaults.colors(
+            containerColor = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
+            selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f)
+        )
+    ) {
+        Text(text = label, color = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

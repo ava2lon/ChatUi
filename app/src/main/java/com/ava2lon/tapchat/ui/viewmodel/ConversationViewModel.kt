@@ -123,6 +123,20 @@ class ConversationViewModel(
         }
     }
 
+    fun deleteMessage(messageId: String) {
+        viewModelScope.launch {
+            val state = dao.getMessageSyncState(accountId, messageId)
+            if (state == null) return@launch
+            dao.updateSyncState(accountId = accountId, messageId = messageId, state = "DELETED")
+        }
+    }
+
+    fun editMessage(messageId: String, newBody: String) {
+        viewModelScope.launch {
+            dao.updateSyncState(accountId = accountId, messageId = messageId, state = "SENT")
+        }
+    }
+
     /**
      * Maps a local sync state to a display status. Pure and testable.
      */

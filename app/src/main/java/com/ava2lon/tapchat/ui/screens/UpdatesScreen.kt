@@ -1,18 +1,19 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +37,18 @@ fun UpdatesScreen(
             title = "Updates",
             subtitle = "Status updates from your contacts",
             trailingAction = {
-                androidx.compose.material3.IconButton(onClick = { /* add status */ }) {
-                    Icon(imageVector = Icons.Default.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                IconButton(onClick = { /* add status */ }) {
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             },
             modifier = Modifier
         )
 
+        // My status
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().height(100.dp).padding(horizontal = 16.dp, vertical = 10.dp)
@@ -51,14 +57,36 @@ fun UpdatesScreen(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Avatar(displayName = "You", size = 56.dp, online = true)
-                androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                Avatar(
+                    imageUrl = null,
+                    displayName = "You",
+                    size = 56.dp,
+                    online = true,
+                    onClick = { /* view own status */ }
+                )
+                Spacer(Modifier.width(12.dp))
                 Column {
-                    Text(text = "My Status", style = TapChatType.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text(text = "Tap to add a status update", style = TapChatType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "My Status",
+                        style = TapChatType.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Tap to add a status update",
+                        style = TapChatType.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
+
+        // Viewed updates section header
+        Text(
+            text = "Viewed updates",
+            style = TapChatType.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, top = 16.dp, bottom = 8.dp)
+        )
 
         EmptyState(
             title = "No updates yet",
