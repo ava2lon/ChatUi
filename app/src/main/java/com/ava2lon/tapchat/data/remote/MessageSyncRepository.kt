@@ -27,6 +27,8 @@ class MessageSyncRepository(
                 ).jsonObject
                 val remote = client.postgrest.rpc("send_message", params)
                     .decodeList<MessageDto>().single()
+                // Do not advance the inbox cursor here. A catch-up query must also
+                // see incoming messages that arrived before this outgoing send.
                 dao.upsertMessageAndRefreshConversation(remote.toEntity(accountId, "SENT"))
                 uploaded++
             }
@@ -54,8 +56,51 @@ class MessageSyncRepository(
             )
         ).jsonObject
         val remote = client.postgrest.rpc("list_messages", params).decodeList<MessageDto>()
-        remote.forEach { dao.upsertMessageAndRefreshConversation(it.toEntity(accountId, "SENT")) }
+        remote.forEach { persistHistoryMessage(accountId, it) }
         return remote.size
+    }
+
+    /**
+     * Catch up only after the last server-history cursor. Unlike a cursor based
+     * on the latest local message, this is not advanced by pending or realtime
+     * writes, so an incoming message cannot be skipped by a later local send.
+     */
+    suspend fun syncMessagesAfter(accountId: String, conversationId: String, batchSize: Int = 100): Int {
+        require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
+        require(conversationId.isNotBlank())
+        val conversation = dao.getConversation(accountId, conversationId)
+        var afterAt = conversation?.lastSyncedAt
+        var afterId = conversation?.lastSyncedMessageId
+        if (afterAt == null || afterId.isNullOrBlank()) {
+            return syncHistory(accountId, conversationId, limit = 50)
+        }
+
+        val pageSize = batchSize.coerceIn(1, 100)
+        var totalSynced = 0
+        while (true) {
+            val params = Json.encodeToJsonElement(
+                ListMessagesAfterParams.serializer(),
+                ListMessagesAfterParams(
+                    conversationId = conversationId,
+                    after = Instant.ofEpochMilli(afterAt).toString(),
+                    afterId = afterId,
+                    limit = pageSize
+                )
+            ).jsonObject
+            val remote = client.postgrest
+                .rpc("list_messages_after", params)
+                .decodeList<MessageDto>()
+            if (remote.isEmpty()) break
+
+            remote.forEach { dto ->
+                persistHistoryMessage(accountId, dto)
+                afterAt = Instant.parse(dto.createdAt).toEpochMilli()
+                afterId = dto.id
+            }
+            totalSynced += remote.size
+            if (remote.size < pageSize) break
+        }
+        return totalSynced
     }
 
     suspend fun acceptRealtimeInsert(
@@ -68,8 +113,20 @@ class MessageSyncRepository(
         if (dto.id.isBlank() || dto.conversationId != expectedConversationId ||
             dto.senderId.isBlank() || dto.clientMessageId.isBlank()) return false
         // Realtime delivery is at-least-once. Room's primary key makes repeated events idempotent.
+        // Realtime events do not move the durable catch-up cursor.
         dao.upsertMessageAndRefreshConversation(dto.toEntity(accountId, "SENT"))
         return true
+    }
+
+    private suspend fun persistHistoryMessage(accountId: String, dto: MessageDto) {
+        val entity = dto.toEntity(accountId, "SENT")
+        dao.upsertMessageAndRefreshConversation(entity)
+        dao.advanceConversationSyncCursor(
+            accountId = accountId,
+            conversationId = dto.conversationId,
+            createdAt = entity.createdAt,
+            messageId = entity.id
+        )
     }
 
     private suspend fun currentAccountId(): String =
