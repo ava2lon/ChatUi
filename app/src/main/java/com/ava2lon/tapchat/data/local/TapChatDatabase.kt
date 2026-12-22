@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ConversationEntity::class, MessageEntity::class], version = 4, exportSchema = true)
+@Database(entities = [ConversationEntity::class, MessageEntity::class], version = 5, exportSchema = true)
 abstract class TapChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
@@ -38,6 +38,20 @@ abstract class TapChatDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE conversations ADD COLUMN lastSyncedAt INTEGER")
                 db.execSQL("ALTER TABLE conversations ADD COLUMN lastSyncedMessageId TEXT")
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN messageType TEXT NOT NULL DEFAULT 'text'")
+                db.execSQL("ALTER TABLE messages ADD COLUMN metadataJson TEXT NOT NULL DEFAULT '{}'")
+                db.execSQL("ALTER TABLE messages ADD COLUMN localAttachmentPath TEXT")
+                db.execSQL("ALTER TABLE messages ADD COLUMN storagePath TEXT")
+                db.execSQL("ALTER TABLE messages ADD COLUMN fileName TEXT")
+                db.execSQL("ALTER TABLE messages ADD COLUMN mimeType TEXT")
+                db.execSQL("ALTER TABLE messages ADD COLUMN sizeBytes INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN attachmentState TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_messages_accountId_attachmentState_createdAt ON messages(accountId, attachmentState, createdAt)")
             }
         }
     }
