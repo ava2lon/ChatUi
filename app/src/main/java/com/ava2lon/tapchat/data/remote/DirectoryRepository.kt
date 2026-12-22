@@ -59,6 +59,43 @@ class DirectoryRepository(
         return result.conversationId
     }
 
+    suspend fun createGroupConversation(title: String, participantIds: List<String>): String {
+        val accountId = currentAccountId()
+        val normalizedTitle = title.trim()
+        require(normalizedTitle.isNotEmpty() && normalizedTitle.length <= 80) {
+            "Group name must contain 1 to 80 characters."
+        }
+        val normalizedParticipants = participantIds
+            .asSequence()
+            .filter { it.isNotBlank() && it != accountId }
+            .distinct()
+            .toList()
+        require(normalizedParticipants.isNotEmpty()) {
+            "Select at least one other participant."
+        }
+        require(normalizedParticipants.size <= 499) {
+            "A group can contain at most 500 participants, including you."
+        }
+
+        val params = Json.encodeToJsonElement(
+            ConversationCreateParams.serializer(),
+            ConversationCreateParams(
+                kind = "group",
+                title = normalizedTitle,
+                participantIds = normalizedParticipants
+            )
+        ).jsonObject
+
+        val result = client.postgrest
+            .rpc("create_conversation_result", params)
+            .decodeList<CreatedConversationDto>()
+            .singleOrNull()
+            ?: throw IllegalStateException("TapChat did not return the new group.")
+
+        refreshConversations(accountId)
+        return result.conversationId
+    }
+
     suspend fun markConversationRead(accountId: String, conversationId: String) {
         require(accountId == currentAccountId()) {
             "Read receipt account does not match the signed-in account."
