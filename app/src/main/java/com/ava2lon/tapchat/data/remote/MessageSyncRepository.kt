@@ -7,6 +7,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import java.time.Instant
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 class MessageSyncRepository(
@@ -26,7 +27,6 @@ class MessageSyncRepository(
                 ).jsonObject
                 val remote = client.postgrest.rpc("send_message", params)
                     .decodeList<MessageDto>().single()
-                // Server ID equals clientMessageId, so this replaces the optimistic Room row.
                 dao.upsertMessage(remote.toEntity(accountId, "SENT"))
                 uploaded++
             }
@@ -34,16 +34,34 @@ class MessageSyncRepository(
         return uploaded
     }
 
-    suspend fun syncHistory(accountId: String, conversationId: String, limit: Int = 50): Int {
+    suspend fun syncHistory(
+        accountId: String,
+        conversationId: String,
+        limit: Int = 50,
+        before: Long? = null
+    ): Int {
         require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
         require(conversationId.isNotBlank())
         val params = Json.encodeToJsonElement(
-            ListMessagesParams.serializer(),
-            ListMessagesParams(conversationId = conversationId, limit = limit.coerceIn(1, 100))
+            ListMessagesParams(
+                conversationId = conversationId,
+                before = before?.let { Instant.ofEpochMilli(it).toString() },
+                limit = limit.coerceIn(1, 100)
+            )
         ).jsonObject
         val remote = client.postgrest.rpc("list_messages", params).decodeList<MessageDto>()
         remote.forEach { dao.upsertMessage(it.toEntity(accountId, "SENT")) }
         return remote.size
+    }
+
+    suspend fun acceptRealtimeInsert(accountId: String, record: JsonObject): Boolean {
+        require(accountId == currentAccountId()) { "Signed-in account changed; refusing a Realtime write for another account." }
+        val dto = Json.decodeFromJsonElement(MessageDto.serializer(), record)
+        if (dto.id.isBlank() || dto.conversationId.isBlank() ||
+            dto.senderId.isBlank() || dto.clientMessageId.isBlank()) return false
+        // Realtime delivery is at-least-once. Room's primary key makes repeated events idempotent.
+        dao.upsertMessage(dto.toEntity(accountId, "SENT"))
+        return true
     }
 
     private suspend fun currentAccountId(): String =
