@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +50,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.data.remote.StatusDto
 import com.ava2lon.tapchat.data.remote.StatusRepository
 import com.ava2lon.tapchat.data.remote.StatusViewerReceiptDto
@@ -78,6 +81,12 @@ fun StatusUpdatesScreen(
     var receiptsForStatus by remember { mutableStateOf<String?>(null) }
     var statusViewers by remember { mutableStateOf<List<StatusViewerReceiptDto>>(emptyList()) }
     var loadingViewers by remember { mutableStateOf(false) }
+    var audienceDialogOpen by remember { mutableStateOf(false) }
+    var statusAudience by remember { mutableStateOf("everyone") }
+    var recipientSearch by remember { mutableStateOf("") }
+    var recipientResults by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
+    var selectedRecipients by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
+    var searchingRecipients by remember { mutableStateOf(false) }
 
     fun refresh() {
         scope.launch {
@@ -111,7 +120,13 @@ fun StatusUpdatesScreen(
                 val bytes = context.contentResolver.openInputStream(uri)?.use {
                     readStatusMedia(it, StatusRepository.MAX_MEDIA_BYTES)
                 } ?: throw IllegalStateException("Unable to read the selected media.")
-                repository.publishMediaStatus(bytes, mimeType, draft)
+                repository.publishMediaStatus(
+                    bytes = bytes,
+                    mimeType = mimeType,
+                    caption = draft,
+                    audience = statusAudience,
+                    recipientIds = selectedRecipients.map { it.id }
+                )
                 draft = ""
                 onMessage("Media status published.")
                 refresh()
@@ -144,17 +159,27 @@ fun StatusUpdatesScreen(
             minLines = 2,
             maxLines = 4
         )
+        TextButton(
+            onClick = { audienceDialogOpen = true },
+            enabled = !publishing
+        ) {
+            Text(if (statusAudience == "everyone") "Audience: Everyone" else "Audience: Selected people (${selectedRecipients.size})")
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(
-                enabled = draft.isNotBlank() && !publishing,
+                enabled = draft.isNotBlank() && !publishing && (statusAudience == "everyone" || selectedRecipients.isNotEmpty()),
                 onClick = {
                     scope.launch {
                         publishing = true
                         try {
-                            repository.publishTextStatus(draft)
+                            repository.publishTextStatus(
+                                text = draft,
+                                audience = statusAudience,
+                                recipientIds = selectedRecipients.map { it.id }
+                            )
                             draft = ""
                             onMessage("Status published.")
                             refresh()
@@ -168,11 +193,11 @@ fun StatusUpdatesScreen(
                 modifier = Modifier.weight(1f)
             ) { Text("Text status") }
             TextButton(
-                enabled = !publishing,
+                enabled = !publishing && (statusAudience == "everyone" || selectedRecipients.isNotEmpty()),
                 onClick = { mediaPicker.launch(arrayOf("image/*")) }
             ) { Text("Image") }
             TextButton(
-                enabled = !publishing,
+                enabled = !publishing && (statusAudience == "everyone" || selectedRecipients.isNotEmpty()),
                 onClick = { mediaPicker.launch(arrayOf("video/*")) }
             ) { Text("Video") }
         }
@@ -297,6 +322,98 @@ fun StatusUpdatesScreen(
                 }
             }
         }
+    }
+    if (audienceDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { audienceDialogOpen = false },
+            title = { Text("Status audience") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 440.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = statusAudience == "everyone",
+                            onClick = { statusAudience = "everyone" }
+                        )
+                        Text("Everyone")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = statusAudience == "selected",
+                            onClick = { statusAudience = "selected" }
+                        )
+                        Text("Selected people")
+                    }
+                    if (statusAudience == "selected") {
+                        Text(
+                            "Only people selected below can view this status and its media.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = recipientSearch,
+                            onValueChange = { recipientSearch = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search TapChat users") },
+                            singleLine = true
+                        )
+                        TextButton(
+                            enabled = recipientSearch.trim().length >= 2 && !searchingRecipients,
+                            onClick = {
+                                scope.launch {
+                                    searchingRecipients = true
+                                    try {
+                                        recipientResults = repository.searchProfiles(recipientSearch)
+                                    } catch (error: Exception) {
+                                        onMessage(error.message ?: "Could not search users.")
+                                    } finally {
+                                        searchingRecipients = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (searchingRecipients) "Searching…" else "Search") }
+                        if (recipientResults.isEmpty()) {
+                            Text("Search by name or username (at least 2 characters).")
+                        } else {
+                            LazyColumn(modifier = Modifier.heightIn(max = 220.dp)) {
+                                items(recipientResults, key = { it.id }) { profile ->
+                                    val checked = selectedRecipients.any { it.id == profile.id }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Checkbox(
+                                            checked = checked,
+                                            onCheckedChange = { selected ->
+                                                selectedRecipients = if (selected) {
+                                                    (selectedRecipients + profile).distinctBy { it.id }
+                                                } else {
+                                                    selectedRecipients.filterNot { it.id == profile.id }
+                                                }
+                                            }
+                                        )
+                                        Column {
+                                            Text(profile.displayName)
+                                            profile.username?.let {
+                                                Text("@$it", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            "${selectedRecipients.size} selected",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = statusAudience == "everyone" || selectedRecipients.isNotEmpty(),
+                    onClick = { audienceDialogOpen = false }
+                ) { Text("Done") }
+            }
+        )
     }
     receiptsForStatus?.let { statusId ->
         AlertDialog(
