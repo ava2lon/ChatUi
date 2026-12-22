@@ -32,8 +32,10 @@ class AttachmentValidationTest {
             "application/zip" to "zip"
         )
 
+        assertEquals(expected, attachmentExtensionsByMime)
         expected.forEach { (mimeType, extension) ->
             assertEquals("Incorrect extension for $mimeType", extension, attachmentExtensionForMime(mimeType))
+            assertEquals(true, isSupportedAttachmentMimeType(mimeType))
         }
     }
 
@@ -42,5 +44,6 @@ class AttachmentValidationTest {
         assertThrows(IllegalArgumentException::class.java) {
             attachmentExtensionForMime("application/x-executable")
         }
+        assertEquals(false, isSupportedAttachmentMimeType("application/x-executable"))
     }
 }
