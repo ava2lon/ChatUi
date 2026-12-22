@@ -6,6 +6,7 @@ import com.ava2lon.tapchat.data.local.ChatDao
 import com.ava2lon.tapchat.data.local.ConversationEntity
 import com.ava2lon.tapchat.data.remote.DirectoryRepository
 import com.ava2lon.tapchat.data.remote.ProfileDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,12 +29,14 @@ class ChatsViewModel(
 
     private var directorySearchJob: Job? = null
     private var directorySearchSnapshot: List<ProfileDto> = emptyList()
+    private var conversationSnapshot: List<ConversationEntity> = emptyList()
 
     private val conversationsFlow = dao.observeConversations(accountId)
 
     init {
         viewModelScope.launch {
             conversationsFlow.collect { list ->
+                conversationSnapshot = list
                 // Do not let an inbox refresh overwrite an active directory search.
                 if (directorySearchJob?.isActive != true) {
                     _uiState.value = ChatsUiState.Success(
@@ -79,7 +82,7 @@ class ChatsViewModel(
         if (query.length < minimumLength) {
             directorySearchSnapshot = emptyList()
             _uiState.value = ChatsUiState.Success(
-                conversations = emptyList(),
+                conversations = conversationSnapshot,
                 query = query,
                 searchResults = emptyList(),
                 searchType = type,
@@ -90,7 +93,7 @@ class ChatsViewModel(
 
         directorySearchJob = viewModelScope.launch {
             _uiState.value = ChatsUiState.Success(
-                conversations = emptyList(),
+                conversations = conversationSnapshot,
                 query = query,
                 searchResults = directorySearchSnapshot,
                 searchType = type,
@@ -98,19 +101,25 @@ class ChatsViewModel(
             )
             delay(350)
 
-            val result = runCatching {
-                when (type) {
-                    SearchType.Name -> directoryRepository.searchProfiles(query)
-                    SearchType.Phone -> directoryRepository.searchProfilesByPhone(query)
-                    SearchType.Username -> directoryRepository.searchProfilesByUsername(query)
-                }
+            val result = try {
+                Result.success(
+                    when (type) {
+                        SearchType.Name -> directoryRepository.searchProfiles(query)
+                        SearchType.Phone -> directoryRepository.searchProfilesByPhone(query)
+                        SearchType.Username -> directoryRepository.searchProfilesByUsername(query)
+                    }
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Result.failure(error)
             }
 
             result.fold(
                 onSuccess = { profiles ->
                     directorySearchSnapshot = profiles
                     _uiState.value = ChatsUiState.Success(
-                        conversations = emptyList(),
+                        conversations = conversationSnapshot,
                         query = query,
                         searchResults = profiles,
                         searchType = type,
@@ -132,7 +141,7 @@ class ChatsViewModel(
         directorySearchSnapshot = emptyList()
         val conversations = (_uiState.value as? ChatsUiState.Success)?.conversations.orEmpty()
         _uiState.value = ChatsUiState.Success(
-            conversations = conversations,
+            conversations = conversationSnapshot,
             query = "",
             searchResults = emptyList(),
             isSearching = false
