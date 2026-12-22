@@ -417,9 +417,15 @@ fun StatusUpdatesScreen(
                             TextButton(onClick = {
                                 scope.launch {
                                     try {
-                                        repository.setStatusReaction(selectedStatus.id, emoji)
+                                        val ownReaction = statusReactions.firstOrNull { it.userId == accountId }
+                                        if (ownReaction?.emoji == emoji) {
+                                            repository.removeStatusReaction(selectedStatus.id)
+                                            onMessage("Reaction removed.")
+                                        } else {
+                                            repository.setStatusReaction(selectedStatus.id, emoji)
+                                            onMessage("Reaction sent.")
+                                        }
                                         statusReactions = repository.listStatusReactions(selectedStatus.id)
-                                        onMessage("Reaction sent.")
                                     } catch (error: Exception) {
                                         onMessage(error.message ?: "Could not send reaction.")
                                     }
