@@ -24,7 +24,8 @@ object TapChatDatabaseProvider {
                     TapChatDatabase.MIGRATION_1_2,
                     TapChatDatabase.MIGRATION_2_3,
                     TapChatDatabase.MIGRATION_3_4,
-                    TapChatDatabase.MIGRATION_4_5
+                    TapChatDatabase.MIGRATION_4_5,
+                    TapChatDatabase.MIGRATION_5_6
                 )
                 .build()
                 .also { instance = it }
