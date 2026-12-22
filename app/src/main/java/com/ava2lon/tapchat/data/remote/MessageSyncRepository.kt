@@ -38,14 +38,17 @@ class MessageSyncRepository(
         accountId: String,
         conversationId: String,
         limit: Int = 50,
-        before: Long? = null
+        before: Long? = null,
+        beforeId: String? = null
     ): Int {
         require(accountId == currentAccountId()) { "Signed-in account changed; refusing to sync another account." }
         require(conversationId.isNotBlank())
+        require((before == null) == (beforeId == null)) { "History cursor timestamp and ID must be provided together." }
         val params = Json.encodeToJsonElement(
             ListMessagesParams(
                 conversationId = conversationId,
                 before = before?.let { Instant.ofEpochMilli(it).toString() },
+                beforeId = beforeId,
                 limit = limit.coerceIn(1, 100)
             )
         ).jsonObject
@@ -54,10 +57,14 @@ class MessageSyncRepository(
         return remote.size
     }
 
-    suspend fun acceptRealtimeInsert(accountId: String, record: JsonObject): Boolean {
+    suspend fun acceptRealtimeInsert(
+        accountId: String,
+        expectedConversationId: String,
+        record: JsonObject
+    ): Boolean {
         require(accountId == currentAccountId()) { "Signed-in account changed; refusing a Realtime write for another account." }
         val dto = Json.decodeFromJsonElement(MessageDto.serializer(), record)
-        if (dto.id.isBlank() || dto.conversationId.isBlank() ||
+        if (dto.id.isBlank() || dto.conversationId != expectedConversationId ||
             dto.senderId.isBlank() || dto.clientMessageId.isBlank()) return false
         // Realtime delivery is at-least-once. Room's primary key makes repeated events idempotent.
         dao.upsertMessage(dto.toEntity(accountId, "SENT"))
