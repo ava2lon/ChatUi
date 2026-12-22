@@ -83,6 +83,21 @@ class AttachmentRepository(private val client: SupabaseClient) {
      * Repeating this call after a timeout overwrites the same private object and
      * invokes the same idempotency key, rather than creating duplicate messages.
      */
+    private fun extensionForMime(mimeType: String): String = when (mimeType) {
+        "image/jpeg" -> "jpg"; "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"
+        "video/mp4" -> "mp4"; "video/quicktime" -> "mov"; "video/webm" -> "webm"
+        "audio/mpeg" -> "mp3"; "audio/mp4" -> "m4a"; "audio/aac" -> "aac"; "audio/ogg" -> "ogg"
+        "audio/wav" -> "wav"; "audio/webm" -> "webm"
+        "application/pdf" -> "pdf"; "text/plain" -> "txt"; "application/msword" -> "doc"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+        "application/vnd.ms-excel" -> "xls"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
+        "application/vnd.ms-powerpoint" -> "ppt"
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+        "application/zip" -> "zip"
+        else -> throw IllegalArgumentException("Unsupported MIME type.")
+    }
+
     suspend fun uploadFileAndSend(
         conversationId: String,
         clientMessageId: String,
@@ -97,7 +112,7 @@ class AttachmentRepository(private val client: SupabaseClient) {
             ?: throw IllegalStateException("Your TapChat session has expired.")
         require(UUID.fromString(conversationId).toString() == conversationId.lowercase())
         require(UUID.fromString(clientMessageId).toString() == clientMessageId.lowercase())
-        require(storagePath == "$conversationId/$accountId/$clientMessageId") {
+        require(storagePath == "$conversationId/$accountId/$clientMessageId.${extensionForMime(mimeType)}") {
             "Attachment storage path does not match its account and message IDs."
         }
         require(file.isFile && file.length() in 1..MAX_ATTACHMENT_BYTES) {
@@ -107,17 +122,12 @@ class AttachmentRepository(private val client: SupabaseClient) {
         require(mimeType in allowedMimeTypes)
         require(messageType in setOf("image", "video", "audio", "document"))
 
-        // A retry may encounter an object uploaded before the previous attempt timed out.
-        // Keep upsert disabled (the storage policy grants INSERT, not UPDATE), then let
-        // the RPC validate the existing object's owner, size and MIME metadata.
+        // File upload streams from disk and infers MIME from the object extension.
+        // upsert remains disabled because Storage RLS intentionally grants INSERT, not UPDATE.
         try {
-            client.storage.from(BUCKET).upload(storagePath, file) {
-                upsert = false
-                contentType = ContentType.parse(mimeType)
-            }
+            client.storage.from(BUCKET).upload(storagePath, file, upsert = false)
         } catch (_: Exception) {
-            // The RPC below is authoritative: it succeeds only if this exact object exists
-            // with the expected account, conversation, size and MIME metadata.
+            // The RPC verifies whether an earlier attempt already stored this exact object.
         }
         val params = Json.encodeToJsonElement(
             SendAttachmentMessageParams.serializer(),
@@ -143,7 +153,10 @@ class AttachmentRepository(private val client: SupabaseClient) {
         val segments = storagePath.split('/')
         require(
             segments.size == 3 &&
-                segments.all { segment -> runCatching { UUID.fromString(segment) }.isSuccess }
+                runCatching { UUID.fromString(segments[0]) }.isSuccess &&
+                runCatching { UUID.fromString(segments[1]) }.isSuccess &&
+                runCatching { UUID.fromString(segments[2].substringBeforeLast('.')) }.isSuccess &&
+                segments[2].contains('.')
         ) { "Invalid conversation attachment path." }
         // Do not require the current user to be the uploader: every conversation
         // member may download another member's file. Storage RLS is authoritative.
