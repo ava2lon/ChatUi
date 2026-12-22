@@ -103,6 +103,9 @@ interface ChatDao {
     @Query("SELECT * FROM messages WHERE accountId = :accountId AND syncState = 'PENDING' ORDER BY createdAt ASC LIMIT :limit")
     suspend fun pendingMessages(accountId: String, limit: Int = 100): List<MessageEntity>
 
+    @Query("SELECT * FROM messages WHERE accountId = :accountId AND attachmentState = 'PENDING' ORDER BY createdAt ASC LIMIT :limit")
+    suspend fun pendingAttachments(accountId: String, limit: Int = 5): List<MessageEntity>
+
     @Query("UPDATE messages SET syncState = :state WHERE accountId = :accountId AND id = :messageId")
     suspend fun updateSyncState(accountId: String, messageId: String, state: String)
 
