@@ -121,14 +121,13 @@ fun TapChatNavigator(
         }
 
         if (selectedConversationId != null) {
-            val conversationViewModel = remember(client, dao, directoryRepository, accountId, selectedConversationId!!, syncRepository, attachmentRepository, realtimeListener, context) {
+            val conversationViewModel = remember(client, dao, directoryRepository, accountId, selectedConversationId!!, syncRepository, realtimeListener, context) {
                 ConversationViewModel(
                     dao = dao,
                     accountId = accountId,
                     conversationId = selectedConversationId!!,
                     directoryRepository = directoryRepository,
                     syncRepository = syncRepository,
- 
                     realtimeListener = realtimeListener,
                     context = context
                 )
