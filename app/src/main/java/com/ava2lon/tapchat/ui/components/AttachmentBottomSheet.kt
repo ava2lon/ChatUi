@@ -134,7 +134,7 @@ private fun AttachmentSource(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(22.dp)
+                modifier = Modifier.align(Alignment.CenterHorizontally).size(22.dp)
             )
         }
         Spacer(Modifier.height(8.dp))

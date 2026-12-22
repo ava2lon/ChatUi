@@ -38,7 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextOverflow
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,8 +123,8 @@ fun MessageListItem(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
-                                ReplyPreview(text = repliedTo)
+                            if (!repliedTo.isNullOrBlank()) {
+                                ReplyPreview(text = repliedTo.orEmpty())
                                 Spacer(Modifier.height(4.dp))
                             }
 
@@ -133,7 +133,7 @@ fun MessageListItem(
                                 DeletedMessageIndicator()
                             } else {
                                 Text(
-                                    text = message.body,
+                                    text = message.body.orEmpty(),
                                     style = TapChatType.bodyMedium,
                                     color = textColor,
                                     modifier = Modifier
@@ -237,7 +237,7 @@ private fun DeletedMessageIndicator() {
             text = "This message was deleted",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
     }
 }

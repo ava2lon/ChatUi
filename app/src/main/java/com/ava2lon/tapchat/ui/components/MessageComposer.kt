@@ -91,7 +91,7 @@ fun MessageComposer(
                 onValueChange = onDraftChange,
                 modifier = Modifier
                     .weight(1f)
-                    .minHeight(44.dp)
+                    .heightIn(min = 44.dp)
                     .wrapContentHeight()
                     .padding(vertical = 4.dp),
                 placeholder = { Text("Type a message") },
@@ -102,9 +102,9 @@ fun MessageComposer(
                     keyboardType = KeyboardType.Text,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Send
                 ),
-                colors = TextFieldDefaults(
-                    focusedLineColor = Brand,
-                    unfocusedLineColor = MaterialTheme.colorScheme.outlineVariant
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Brand,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                 )
             )
             Spacer(Modifier.width(8.dp))

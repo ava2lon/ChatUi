@@ -52,11 +52,13 @@ fun TypingIndicator(
     var dot3 by remember { mutableStateOf(0f) }
 
     LaunchedEffect(Unit) {
-        withFrameNanos { frameTimeMillis ->
-            val t = (frameTimeMillis / 1_000_000_000.0 % 1.4)
-            dot1 = animateBounce(t - 0.0f)
-            dot2 = animateBounce(t - 0.45f)
-            dot3 = animateBounce(t - 0.9f)
+        while (true) {
+            withFrameNanos { frameTimeNanos ->
+                val phase = (frameTimeNanos / 1_000_000_000.0).toFloat() % 1.4f
+                dot1 = animateBounce(phase)
+                dot2 = animateBounce(phase - 0.45f)
+                dot3 = animateBounce(phase - 0.9f)
+            }
         }
     }
 
