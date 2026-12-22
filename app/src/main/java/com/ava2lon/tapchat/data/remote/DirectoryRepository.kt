@@ -21,6 +21,9 @@ class DirectoryRepository(
         client.auth.currentSessionOrNull()?.user?.id
             ?: throw IllegalStateException("Your TapChat session has expired. Sign in again.")
 
+    /**
+     * Search profiles by name (general discovery).
+     */
     suspend fun searchProfiles(query: String): List<ProfileDto> {
         val normalized = query.trim()
         if (normalized.length < 2) return emptyList()
@@ -32,6 +35,40 @@ class DirectoryRepository(
 
         return client.postgrest
             .rpc("search_profiles", params)
+            .decodeList<ProfileDto>()
+    }
+
+    /**
+     * Search profiles by phone number (WhatsApp-style discovery).
+     */
+    suspend fun searchProfilesByPhone(phone: String): List<ProfileDto> {
+        val normalized = phone.trim()
+        if (normalized.isEmpty()) return emptyList()
+
+        val params = Json.encodeToJsonElement(
+            ProfilePhoneSearchParams.serializer(),
+            ProfilePhoneSearchParams(phone = normalized)
+        ).jsonObject
+
+        return client.postgrest
+            .rpc("search_profiles_by_phone", params)
+            .decodeList<ProfileDto>()
+    }
+
+    /**
+     * Search profiles by username (Telegram-style discovery).
+     */
+    suspend fun searchProfilesByUsername(username: String): List<ProfileDto> {
+        val normalized = username.trim()
+        if (normalized.isEmpty()) return emptyList()
+
+        val params = Json.encodeToJsonElement(
+            ProfileUsernameSearchParams.serializer(),
+            ProfileUsernameSearchParams(username = normalized)
+        ).jsonObject
+
+        return client.postgrest
+            .rpc("search_profiles_by_username", params)
             .decodeList<ProfileDto>()
     }
 

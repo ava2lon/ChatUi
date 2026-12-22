@@ -10,11 +10,24 @@ data class ProfileSearchParams(
 )
 
 @Serializable
+data class ProfilePhoneSearchParams(
+    @SerialName("p_phone") val phone: String,
+    @SerialName("p_limit") val limit: Int = 25
+)
+
+@Serializable
+data class ProfileUsernameSearchParams(
+    @SerialName("p_username") val username: String,
+    @SerialName("p_limit") val limit: Int = 25
+)
+
+@Serializable
 data class ProfileDto(
     val id: String,
     val username: String? = null,
     @SerialName("display_name") val displayName: String,
-    @SerialName("avatar_path") val avatarPath: String? = null
+    @SerialName("avatar_path") val avatarPath: String? = null,
+    @SerialName("phone_number") val phoneNumber: String? = null
 )
 
 @Serializable

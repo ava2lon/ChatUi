@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.ui.viewmodel
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.local.ChatDao
@@ -29,7 +32,8 @@ class ChatsViewModel(
     private val _uiState = MutableStateFlow<ChatsUiState>(ChatsUiState.Loading)
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
-    private var searchQuery: String = ""
+    var searchQuery by mutableStateOf("")
+        private set
 
     private val conversationsFlow = dao.observeConversations(accountId)
 
@@ -69,18 +73,58 @@ class ChatsViewModel(
         }
     }
 
-    fun createDirectConversation(otherUserId: String, onResult: (String?) -> Unit) {
+    /**
+     * Search users by phone number (WhatsApp-style discovery).
+     */
+    fun searchByPhone(phone: String) {
         viewModelScope.launch {
-            val id = runCatching { directoryRepository.createDirectConversation(otherUserId) }.getOrNull()
-            onResult(id)
+            val result = runCatching { directoryRepository.searchProfilesByPhone(phone) }
+            directorySearchSnapshot = result.getOrDefault(emptyList())
+            if (result.isFailure) {
+                _uiState.value = ChatsUiState.Error(error = result.exceptionOrNull()?.message ?: "Phone search failed")
+            } else {
+                _uiState.value = ChatsUiState.Success(
+                    conversations = emptyList(),
+                    query = phone,
+                    searchResults = directorySearchSnapshot,
+                    searchType = SearchType.Phone,
+                    error = null
+                )
+            }
         }
     }
 
-    fun createGroupConversation(title: String, participantIds: List<String>, onResult: (String?) -> Unit) {
+    /**
+     * Search users by username (Telegram-style discovery).
+     */
+    fun searchByUsername(username: String) {
         viewModelScope.launch {
-            val id = runCatching { directoryRepository.createGroupConversation(title, participantIds) }.getOrNull()
-            onResult(id)
+            val result = runCatching { directoryRepository.searchProfilesByUsername(username) }
+            directorySearchSnapshot = result.getOrDefault(emptyList())
+            if (result.isFailure) {
+                _uiState.value = ChatsUiState.Error(error = result.exceptionOrNull()?.message ?: "Username search failed")
+            } else {
+                _uiState.value = ChatsUiState.Success(
+                    conversations = emptyList(),
+                    query = username,
+                    searchResults = directorySearchSnapshot,
+                    searchType = SearchType.Username,
+                    error = null
+                )
+            }
         }
+    }
+
+    fun createDirectConversation(otherUserId: String): String? {
+        return runCatching {
+            directoryRepository.createDirectConversation(otherUserId)
+        }.getOrNull()
+    }
+
+    fun createGroupConversation(title: String, participantIds: List<String>): String? {
+        return runCatching {
+            directoryRepository.createGroupConversation(title, participantIds)
+        }.getOrNull()
     }
 
     fun markConversationRead(conversationId: String) {
@@ -95,8 +139,11 @@ class ChatsViewModel(
             val conversations: List<ConversationEntity> = emptyList(),
             val query: String = "",
             val searchResults: List<ProfileDto> = emptyList(),
+            val searchType: SearchType = SearchType.Name,
             val error: String? = null
         ) : ChatsUiState()
         data class Error(val error: String) : ChatsUiState()
     }
+
+    enum class SearchType { Name, Phone, Username }
 }

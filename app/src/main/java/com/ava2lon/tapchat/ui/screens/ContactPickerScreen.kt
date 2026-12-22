@@ -13,7 +13,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Chip
+import androidx.compose.material3.ChipDefaults
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +33,15 @@ import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
 import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.ui.components.TapChatAppBar
+import com.ava2lon.tapchat.ui.theme.TapChatPalette
+import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 
 /**
- * Contact picker backed by the Supabase directory search. Used to select
- * contacts for a new direct conversation or to add participants to a group.
+ * Contact picker backed by the Supabase directory search. Supports three
+ * discovery methods matching WhatsApp and Telegram:
+ *   - Name search (general)
+ *   - Phone number search (WhatsApp-style)
+ *   - Username search (Telegram-style)
  */
 @Composable
 fun ContactPickerScreen(
@@ -45,6 +53,7 @@ fun ContactPickerScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
+    val searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -63,18 +72,52 @@ fun ContactPickerScreen(
             modifier = Modifier
         )
 
+        // Discovery type tabs
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DiscoveryChip("Name", DiscoveryType.Name, searchType) { searchType = it }
+            Spacer(Modifier.width(8.dp))
+            DiscoveryChip("Phone", DiscoveryType.Phone, searchType) { searchType = it }
+            Spacer(Modifier.width(8.dp))
+            DiscoveryChip("Username", DiscoveryType.Username, searchType) { searchType = it }
+        }
+
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().height(72.dp)
         ) {
+            val label = when (searchType) {
+                DiscoveryType.Name -> "Search by name"
+                DiscoveryType.Phone -> "Search by phone number"
+                DiscoveryType.Username -> "Search by username"
+            }
+            val hint = when (searchType) {
+                DiscoveryType.Name -> "John Doe"
+                DiscoveryType.Phone -> "+1 234 567 8900"
+                DiscoveryType.Username -> "@johndoe"
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = {
                     query = it
-                    if (it.isNotBlank()) viewModel.searchProfiles(it)
+                    when (searchType) {
+                        DiscoveryType.Name -> {
+                            if (it.isNotBlank()) viewModel.searchProfiles(it)
+                        }
+                        DiscoveryType.Phone -> {
+                            if (it.isNotBlank()) viewModel.searchByPhone(it)
+                        }
+                        DiscoveryType.Username -> {
+                            if (it.isNotBlank()) viewModel.searchByUsername(it)
+                        }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                label = { Text("Search by name or username") },
+                label = { Text(label) },
+                placeholder = { Text(hint) },
                 singleLine = true,
                 leadingIcon = { Icon(imageVector = Icons.Default.PersonSearch, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             )
@@ -85,7 +128,7 @@ fun ContactPickerScreen(
             error != null -> ErrorState(message = error, onRetry = {})
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No contacts found",
-                description = "Try a different name or username.",
+                description = "Try a different ${searchType.label.toLowerCase()}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
@@ -124,12 +167,25 @@ fun ContactPickerScreen(
                                     style = TapChatType.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                profile.username?.let {
-                                    Text(
-                                        text = "@$it",
-                                        style = TapChatType.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    profile.username?.let {
+                                        Text(
+                                            text = "@$it",
+                                            style = TapChatType.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(end = 8.dp)
+                                        )
+                                    }
+                                    profile.phoneNumber?.let {
+                                        Text(
+                                            text = it,
+                                            style = TapChatType.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.weight(1f))
@@ -137,7 +193,7 @@ fun ContactPickerScreen(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand,
+                                    tint = Brand,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -147,4 +203,39 @@ fun ContactPickerScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DiscoveryChip(
+    label: String,
+    value: DiscoveryType,
+    current: DiscoveryType,
+    onClick: (DiscoveryType) -> Unit
+) {
+    val selected = current == value
+    Chip(
+        onClick = { onClick(value) },
+        selected = selected,
+        modifier = Modifier,
+        colors = ChipDefaults.colors(
+            containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
+            selectedContainerColor = Brand.copy(alpha = 0.15f)
+        )
+    ) {
+        Text(text = label, color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private enum class DiscoveryType {
+    Name,
+    Phone,
+    Username;
+
+    val label: String
+        get() = when (this) {
+            Name -> "Name"
+            Phone -> "Phone"
+            Username -> "Username"
+        }
 }
