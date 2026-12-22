@@ -47,7 +47,6 @@ fun ScrollToLatestButton(
     if (!visible) return
     Box(
         modifier = modifier
-            .align(Alignment.BottomEnd)
             .padding(16.dp)
     ) {
         Surface(

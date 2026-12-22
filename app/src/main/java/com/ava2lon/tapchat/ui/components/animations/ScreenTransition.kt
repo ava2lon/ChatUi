@@ -71,7 +71,7 @@ fun ScreenSlideTransition(
     if (visible) {
         Box(
             modifier = modifier
-                .offset(y = y)
+                .offset(y = y.dp)
                 .alpha(alpha)
         ) {
             content()

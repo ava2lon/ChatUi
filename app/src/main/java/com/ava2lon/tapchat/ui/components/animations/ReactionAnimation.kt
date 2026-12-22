@@ -80,7 +80,7 @@ fun ReactionAddedFloat(
 
     Box(
         modifier = modifier
-            .offset(y = y)
+            .offset(y = y.dp)
             .alpha(alpha)
     ) {
         androidx.compose.material3.Text(
