@@ -80,20 +80,27 @@ fun ChatsScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
+    var filter by remember { mutableStateOf(ChatFilter.All) }
 
     // UI-only pinned conversation ids (not yet persisted to backend).
-    val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     // UI-only muted conversation ids
-    val mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var archivedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var deletedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    fun togglePin(id: String) { pinnedIds = if (id in pinnedIds) pinnedIds - id else pinnedIds + id }
+    fun toggleMute(id: String) { mutedIds = if (id in mutedIds) mutedIds - id else mutedIds + id }
+    fun archive(id: String) { archivedIds = archivedIds + id }
+    fun delete(id: String) { deletedIds = deletedIds + id }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allConversations = when (state) {
         is ChatsViewModel.ChatsUiState.Success -> state.conversations
         else -> emptyList()
     }
-    val conversations = if (searchQuery.isBlank()) allConversations else
-        allConversations.filter { (it.title ?: "").lowercase().contains(searchQuery.lowercase()) ||
+    val visibleConversations = allConversations.filterNot { it.id in archivedIds || it.id in deletedIds }
+    val conversations = if (searchQuery.isBlank()) visibleConversations else
+        visibleConversations.filter { (it.title ?: "").lowercase().contains(searchQuery.lowercase()) ||
             (it.lastMessagePreview ?: "").lowercase().contains(searchQuery.lowercase()) }
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
@@ -180,9 +187,10 @@ fun ChatsScreen(
                                         ChatRow(
                                             conversation = conversation,
                                             pinned = true,
+                                            onClick = { onConversationClicked(conversation.id) },
                                             pinnedIds = pinnedIds,
                                             mutedIds = mutedIds,
-                                            onTogglePin = { togglePin(it.id) },
+                                            onTogglePin = { togglePin(conversation.id) },
                                             onArchive = { archive(conversation.id) },
                                             onMute = { toggleMute(conversation.id) },
                                             onDelete = { delete(conversation.id) }
@@ -213,7 +221,7 @@ fun ChatsScreen(
                                     onTogglePin = { togglePin(it.id) },
                                     onClick = { onConversationClicked(conversation.id) },
                                     onArchive = { archive(conversation.id) },
-                                    onMute = { toggleMute(it.id) },
+                                    onMute = { toggleMute(conversation.id) },
                                     onDelete = { delete(conversation.id) }
                                 )
                             }
@@ -247,7 +255,6 @@ fun ChatsScreen(
 
         FloatingActionButton(
             onClick = onNewConversation,
-            backgroundColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand,
             containerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
         ) {
             Icon(imageVector = Icons.Default.Edit, contentDescription = "New message", tint = Color.White)
@@ -275,7 +282,7 @@ fun ChatRow(
 
     ChatItem(
         title = conversation.title ?: "Conversation",
-        preview = conversation.lastMessagePreview,
+        preview = conversation.lastMessagePreview.orEmpty(),
         time = time,
         avatarUrl = avatarUrl,
         unreadCount = conversation.unreadCount,
@@ -302,22 +309,20 @@ private enum class ChatFilter { All, Unread, Pinned }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatFilterChip(
+private fun ChatFilterChip(
     label: String,
     value: ChatFilter,
     current: ChatFilter,
     onClick: (ChatFilter) -> Unit
 ) {
     val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
+    FilterChip(
         selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
+        onClick = { onClick(value) },
+        label = { Text(text = label, color = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant) },
+        colors = FilterChipDefaults.filterChipColors(
             containerColor = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
             selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f)
         )
-    ) {
-        Text(text = label, color = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    )
 }

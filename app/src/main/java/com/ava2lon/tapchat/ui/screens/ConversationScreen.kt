@@ -181,73 +181,18 @@ fun ConversationScreen(
 
     ScreenFadeTransition {
         Column(modifier = modifier.fillMaxSize()) {
-            TopAppBar(
-                modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.TopAppBarDefaults.smallTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = 0.dp
-            ) {
-                androidx.compose.material3.IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-                }
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Avatar(
-                        imageUrl = null,
-                        displayName = "Contact",
-                        size = 32.dp,
-                        online = true,
-                        onClick = { /* view profile */ }
-                    )
+            Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+                Row(modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(onClick = onBack) { Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface) }
+                    Avatar(imageUrl = null, displayName = "Contact", size = 36.dp, online = true, onClick = { })
                     Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Conversation",
-                            style = TapChatType.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "online",
-                            style = TapChatType.bodySmall,
-                            color = Online()
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Conversation", style = TapChatType.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(text = "online", style = TapChatType.bodySmall, color = Online())
                     }
-                }
-                androidx.compose.foundation.layout.Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = {
-                            // Open message search for this conversation
-                        }).size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = {
-                            // Start video call - open dialer
-                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                data = Uri.parse("tel:")
-                            }
-                            if (intent.resolveActivity(context.packageManager) != null) {
-                                context.startActivity(intent)
-                            }
-                        }).size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = {
-                            // Start voice call - open dialer
-                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                data = Uri.parse("tel:")
-                            }
-                            if (intent.resolveActivity(context.packageManager) != null) {
-                                context.startActivity(intent)
-                            }
-                        }).size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = { onGroupInfo?.invoke("Group", 0) }).size(32.dp))
+                    androidx.compose.material3.IconButton(onClick = { }) { Icon(imageVector = Icons.Default.Search, contentDescription = "Search messages") }
+                    androidx.compose.material3.IconButton(onClick = { val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:")); if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent) }) { Icon(imageVector = Icons.Default.Call, contentDescription = "Voice call") }
+                    androidx.compose.material3.IconButton(onClick = { onGroupInfo?.invoke("Group", 0) }) { Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More options") }
                 }
             }
 
@@ -283,7 +228,7 @@ fun ConversationScreen(
                                     // Staggered appearance animation per message index
                                     MessageAppearanceAnimation(
                                         visible = true,
-                                        delayMillis = (index * 40).coerceAtMost(400)
+                                        delayMillis = (index * 40L).coerceAtMost(400L)
                                     ) {
                                         MessageListItem(
                                             message = item.message,

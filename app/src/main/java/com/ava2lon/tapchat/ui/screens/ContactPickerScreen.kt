@@ -71,7 +71,7 @@ fun ContactPickerScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    val searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
+    var searchType by remember { mutableStateOf(DiscoveryType.Name) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,13 +146,13 @@ fun ContactPickerScreen(
             error != null -> ErrorState(message = error, onRetry = {})
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No contacts found",
-                description = "Try a different ${searchType.label.toLowerCase()}.",
+                description = "Try a different ${searchType.label.lowercase()}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.lazy.PaddingValues(horizontal = 12.dp)
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)
                 ) {
                     androidx.compose.foundation.lazy.items(
                         items = results,

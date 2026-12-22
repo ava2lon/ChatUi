@@ -69,8 +69,7 @@ fun TapChatBottomNavigation(
                     modifier = Modifier
                         .weight(1f)
                         .clickable(onClick = { onTabSelected(tab) })
-                        .padding(vertical = 4.dp),
-                    contentDescription = "${tab.label} tab, ${if (selected) "selected" else "unselected"}"
+                        .padding(vertical = 4.dp)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),

@@ -53,6 +53,7 @@ fun StatusViewerScreen(
     onReply: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var progress by remember { mutableFloatStateOf(0.35f) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -199,7 +200,7 @@ fun StatusViewerScreen(
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, "Check out this status update on TapChat")
                             }
-                            startActivity(Intent.createChooser(shareIntent, "Share status"))
+                            context.startActivity(Intent.createChooser(shareIntent, "Share status"))
                         }).size(20.dp)
                     )
                 }
