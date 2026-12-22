@@ -1,10 +1,10 @@
 package com.ava2lon.tapchat.ui.components
 
-import androidx.compose.foundation.Background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.clip
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.ContentScale
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.align
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -44,28 +44,18 @@ fun Avatar(
     val context = LocalContext.current
     val painter = if (imageUrl.isNullOrBlank()) null else rememberImagePainter(request = ImageRequest.Builder(context).data(imageUrl).build())
 
-    Box(
+    Surface(
         modifier = modifier
             .size(size)
-            .background(
-                brush = if (imageUrl.isNullOrBlank()) avatarBrush(displayName) else Brush.SolidColor(Color.White),
-                shape = CircleShape
-            )
-            .clickable(enabled = onClick != null, onClick = onClick ?: {})
-            .border(
-                width = if (selected) 2.dp else 0.dp,
-                color = if (selected) TapChatPalette.Brand else Color.Transparent,
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
+            .clickable(enabled = onClick != null, onClick = onClick ?: {}),
+        color = if (imageUrl.isNullOrBlank()) avatarBrush(displayName) else Color.White,
+        shape = CircleShape
     ) {
         if (painter != null) {
             Image(
                 painter = painter,
                 contentDescription = null,
-                modifier = Modifier
-                    .size(size)
-                    .clip(CircleShape),
+                modifier = Modifier.size(size),
                 contentScale = ContentScale.Crop
             )
         } else {
@@ -76,18 +66,20 @@ fun Avatar(
                 fontWeight = FontWeight.Bold
             )
         }
-        if (online) {
-            PresenceBadge(modifier = Modifier.align(Alignment.BottomEnd))
+        if (online && selected == false) {
+            PresenceBadge()
         }
     }
 }
 
 @Composable
-private fun PresenceBadge(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.size(10.dp)
-            .background(TapChatPalette.Online(), CircleShape)
-            .border(2.dp, if (MaterialTheme.colorScheme.isDark) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface, CircleShape)
+private fun PresenceBadge() {
+    Surface(
+        modifier = Modifier
+            .size(10.dp)
+            .align(Alignment.BottomEnd),
+        color = TapChatPalette.Online(),
+        shape = CircleShape
     )
 }
 
@@ -97,5 +89,5 @@ private fun avatarBrush(displayName: String?): Brush {
         Color(0xFF00A884), Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFEF4444),
         Color(0xFF10B981), Color(0xFFF59E0B), Color(0xFF6366F1), Color(0xFFEC4899)
     )
-    return Brush.linearGradient(colors = colors.take(6) + colors.takeLast(2))
+    return Brush.linearGradient(colors = colors)
 }
