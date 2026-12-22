@@ -27,7 +27,7 @@ class MessageSyncRepository(
                 ).jsonObject
                 val remote = client.postgrest.rpc("send_message", params)
                     .decodeList<MessageDto>().single()
-                dao.upsertMessage(remote.toEntity(accountId, "SENT"))
+                dao.upsertMessageAndRefreshConversation(remote.toEntity(accountId, "SENT"))
                 uploaded++
             }
         }
@@ -54,7 +54,7 @@ class MessageSyncRepository(
             )
         ).jsonObject
         val remote = client.postgrest.rpc("list_messages", params).decodeList<MessageDto>()
-        remote.forEach { dao.upsertMessage(it.toEntity(accountId, "SENT")) }
+        remote.forEach { dao.upsertMessageAndRefreshConversation(it.toEntity(accountId, "SENT")) }
         return remote.size
     }
 
@@ -68,7 +68,7 @@ class MessageSyncRepository(
         if (dto.id.isBlank() || dto.conversationId != expectedConversationId ||
             dto.senderId.isBlank() || dto.clientMessageId.isBlank()) return false
         // Realtime delivery is at-least-once. Room's primary key makes repeated events idempotent.
-        dao.upsertMessage(dto.toEntity(accountId, "SENT"))
+        dao.upsertMessageAndRefreshConversation(dto.toEntity(accountId, "SENT"))
         return true
     }
 
