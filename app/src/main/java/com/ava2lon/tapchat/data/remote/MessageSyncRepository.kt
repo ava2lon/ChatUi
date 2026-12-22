@@ -9,6 +9,8 @@ import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 class MessageSyncRepository(
     private val client: SupabaseClient,
@@ -154,6 +156,11 @@ class MessageSyncRepository(
         deletedAt = deletedAt?.let { Instant.parse(it).toEpochMilli() },
         syncState = state,
         messageType = messageType,
-        metadataJson = metadata.toString()
+        metadataJson = metadata.toString(),
+        storagePath = metadata["storage_path"]?.jsonPrimitive?.contentOrNull,
+        fileName = metadata["file_name"]?.jsonPrimitive?.contentOrNull,
+        mimeType = metadata["mime_type"]?.jsonPrimitive?.contentOrNull,
+        sizeBytes = metadata["size_bytes"]?.jsonPrimitive?.contentOrNull?.toLongOrNull(),
+        attachmentState = if (messageType == "text") "NONE" else "SENT"
     )
 }
