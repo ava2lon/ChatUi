@@ -59,6 +59,18 @@ class DirectoryRepository(
         return result.conversationId
     }
 
+    suspend fun markConversationRead(accountId: String, conversationId: String) {
+        require(accountId == currentAccountId()) {
+            "Read receipt account does not match the signed-in account."
+        }
+        val params = Json.encodeToJsonElement(
+            MarkConversationReadParams.serializer(),
+            MarkConversationReadParams(conversationId)
+        ).jsonObject
+        client.postgrest.rpc("mark_conversation_read", params)
+        refreshConversations(accountId)
+    }
+
     suspend fun refreshConversations(accountId: String? = null) {
         val resolvedAccountId = accountId ?: currentAccountId()
         require(resolvedAccountId == currentAccountId()) {
@@ -73,14 +85,19 @@ class DirectoryRepository(
             val updatedAt = runCatching {
                 Instant.parse(remote.updatedAt).toEpochMilli()
             }.getOrDefault(System.currentTimeMillis())
+            val lastReadAt = remote.lastReadAt?.let { value ->
+                runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+            }
 
-            dao.upsertConversation(
+            dao.upsertConversationPreservingLocalPreview(
                 ConversationEntity(
                     id = remote.id,
                     accountId = resolvedAccountId,
                     title = remote.title,
                     kind = remote.kind,
-                    updatedAt = updatedAt
+                    updatedAt = updatedAt,
+                    unreadCount = remote.unreadCount.coerceAtLeast(0),
+                    lastReadAt = lastReadAt
                 )
             )
         }
