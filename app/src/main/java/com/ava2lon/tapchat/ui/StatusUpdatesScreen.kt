@@ -89,6 +89,11 @@ fun StatusUpdatesScreen(
     var searchingRecipients by remember { mutableStateOf(false) }
     var mutedProfiles by remember { mutableStateOf<List<ProfileDto>>(emptyList()) }
     var mutedDialogOpen by remember { mutableStateOf(false) }
+    var interactionStatus by remember { mutableStateOf<StatusDto?>(null) }
+    var replyDraft by remember { mutableStateOf("") }
+    var statusReplies by remember { mutableStateOf<List<com.ava2lon.tapchat.data.remote.StatusReplyDto>>(emptyList()) }
+    var statusReactions by remember { mutableStateOf<List<com.ava2lon.tapchat.data.remote.StatusReactionDto>>(emptyList()) }
+    var loadingInteraction by remember { mutableStateOf(false) }
 
     fun refresh() {
         scope.launch {
@@ -322,6 +327,21 @@ fun StatusUpdatesScreen(
                                         }
                                     }) { Text(if (expandedStatusId == status.id) "Viewed" else "Mark viewed") }
                                     TextButton(onClick = {
+                                        interactionStatus = status
+                                        replyDraft = ""
+                                        scope.launch {
+                                            loadingInteraction = true
+                                            try {
+                                                statusReplies = repository.listStatusReplies(status.id)
+                                                statusReactions = repository.listStatusReactions(status.id)
+                                            } catch (error: Exception) {
+                                                onMessage(error.message ?: "Could not load status interactions.")
+                                            } finally {
+                                                loadingInteraction = false
+                                            }
+                                        }
+                                    }) { Text("Reply / React") }
+                                    TextButton(onClick = {
                                         scope.launch {
                                             try {
                                                 repository.muteStatusUser(status.userId)
@@ -382,6 +402,67 @@ fun StatusUpdatesScreen(
             confirmButton = {
                 TextButton(onClick = { mutedDialogOpen = false }) { Text("Close") }
             }
+        )
+    }
+    interactionStatus?.let { selectedStatus ->
+        AlertDialog(
+            onDismissRequest = { interactionStatus = null },
+            title = { Text("Reply to status") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 440.dp)) {
+                    if (loadingInteraction) CircularProgressIndicator()
+                    Text("React")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("❤️", "😂", "😮", "😢", "👏", "🔥", "👍", "🙏").forEach { emoji ->
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        repository.setStatusReaction(selectedStatus.id, emoji)
+                                        statusReactions = repository.listStatusReactions(selectedStatus.id)
+                                        onMessage("Reaction sent.")
+                                    } catch (error: Exception) {
+                                        onMessage(error.message ?: "Could not send reaction.")
+                                    }
+                                }
+                            }) { Text(emoji) }
+                        }
+                    }
+                    if (statusReactions.isNotEmpty()) {
+                        Text(statusReactions.groupingBy { it.emoji }.eachCount().entries.joinToString("  ") { entry -> "${entry.key} ${entry.value}" }, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Replies", style = MaterialTheme.typography.titleSmall)
+                    if (statusReplies.isEmpty()) Text("No replies yet.")
+                    else LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
+                        items(statusReplies, key = { it.id }) { reply ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Text(if (reply.senderId == accountId) "You" else "TapChat user", style = MaterialTheme.typography.labelSmall)
+                                Text(reply.content)
+                                Text(formatStatusTime(reply.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = replyDraft, onValueChange = { replyDraft = it.take(1000) }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a private reply") }, minLines = 2, maxLines = 4)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = replyDraft.isNotBlank() && !loadingInteraction, onClick = {
+                    scope.launch {
+                        loadingInteraction = true
+                        try {
+                            repository.sendStatusReply(selectedStatus.id, replyDraft)
+                            replyDraft = ""
+                            statusReplies = repository.listStatusReplies(selectedStatus.id)
+                            onMessage("Status reply sent.")
+                        } catch (error: Exception) {
+                            onMessage(error.message ?: "Could not send status reply.")
+                        } finally {
+                            loadingInteraction = false
+                        }
+                    }
+                }) { Text("Send reply") }
+            },
+            dismissButton = { TextButton(onClick = { interactionStatus = null }) { Text("Close") } }
         )
     }
     if (audienceDialogOpen) {
