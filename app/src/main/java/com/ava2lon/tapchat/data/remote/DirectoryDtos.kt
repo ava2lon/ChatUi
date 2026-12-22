@@ -30,9 +30,16 @@ data class CreatedConversationDto(
 )
 
 @Serializable
+data class MarkConversationReadParams(
+    @SerialName("p_conversation_id") val conversationId: String
+)
+
+@Serializable
 data class ConversationSummaryDto(
     val id: String,
     val kind: String,
     val title: String? = null,
-    @SerialName("updated_at") val updatedAt: String
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("unread_count") val unreadCount: Int = 0,
+    @SerialName("last_read_at") val lastReadAt: String? = null
 )
