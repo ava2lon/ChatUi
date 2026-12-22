@@ -26,7 +26,7 @@ fun CallsScreen(
             title = "Calls",
             trailingAction = {
                 androidx.compose.material3.IconButton(onClick = { /* new call */ }) {
-                    Icon(imageVector = Icons.Default.AddCall, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                 }
             },
             modifier = Modifier
