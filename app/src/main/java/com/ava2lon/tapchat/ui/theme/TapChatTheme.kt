@@ -22,6 +22,7 @@ import androidx.compose.ui.window.*
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
@@ -55,11 +56,13 @@ private fun lightColorScheme() = ColorScheme(
     inversePrimary = TapChatColor.Light.Primary,
     surfaceDim = TapChatColor.Light.SurfaceDim,
     surfaceBright = TapChatColor.Light.Surface,
-    containerLowest = Color.White,
-    containerLow = TapChatColor.Light.SurfaceVariant,
-    containerMedium = TapChatColor.Light.SurfaceDim,
-    containerHigh = TapChatColor.Light.SurfaceVariant,
-    containerHighest = TapChatColor.Light.SurfaceDim,
+    surfaceTint = TapChatColor.Light.Primary,
+    scrim = Color.Black,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = TapChatColor.Light.SurfaceVariant,
+    surfaceContainer = TapChatColor.Light.SurfaceDim,
+    surfaceContainerHigh = TapChatColor.Light.SurfaceVariant,
+    surfaceContainerHighest = TapChatColor.Light.SurfaceDim,
 )
 
 private fun darkColorScheme() = ColorScheme(
@@ -92,11 +95,13 @@ private fun darkColorScheme() = ColorScheme(
     inversePrimary = TapChatColor.Dark.Primary,
     surfaceDim = TapChatColor.Dark.SurfaceDim,
     surfaceBright = TapChatColor.Dark.Surface,
-    containerLowest = TapChatColor.Dark.Surface,
-    containerLow = TapChatColor.Dark.SurfaceVariant,
-    containerMedium = TapChatColor.Dark.SurfaceDim,
-    containerHigh = TapChatColor.Dark.SurfaceVariant,
-    containerHighest = TapChatColor.Dark.SurfaceDim,
+    surfaceTint = TapChatColor.Dark.Primary,
+    scrim = Color.Black,
+    surfaceContainerLowest = TapChatColor.Dark.Surface,
+    surfaceContainerLow = TapChatColor.Dark.SurfaceVariant,
+    surfaceContainer = TapChatColor.Dark.SurfaceDim,
+    surfaceContainerHigh = TapChatColor.Dark.SurfaceVariant,
+    surfaceContainerHighest = TapChatColor.Dark.SurfaceDim,
 )
 
 @Composable
