@@ -121,7 +121,7 @@ private fun AttachmentSource(
 ) {
     Column(
         modifier = Modifier
-            .weight(1f)
+            .width(72.dp)
             .height(80.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
@@ -137,7 +137,7 @@ private fun AttachmentSource(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(22.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
         Spacer(Modifier.height(8.dp))
