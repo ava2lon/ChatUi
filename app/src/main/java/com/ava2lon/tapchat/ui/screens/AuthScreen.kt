@@ -222,7 +222,7 @@ private fun InfoChip(message: String) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = androidx.compose.foundation.layout.Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = message,
             style = TapChatType.bodySmall,
