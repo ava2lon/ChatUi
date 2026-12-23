@@ -37,8 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
@@ -297,15 +295,13 @@ fun ChatFilterChip(
     onClick: (ChatFilter) -> Unit
 ) {
     val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
+    FilterChip(
         selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f)
+        onClick = { onClick(value) },
+        label = { Text(text = label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f),
+            selectedLabelColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
         )
-    ) {
-        Text(text = label, color = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    )
 }
