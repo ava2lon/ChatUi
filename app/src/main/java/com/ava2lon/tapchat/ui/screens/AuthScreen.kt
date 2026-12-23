@@ -143,10 +143,10 @@ fun AuthScreen(
                         onValueChange = { email = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Confirm password") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
                         leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        visualTransformation = PasswordVisualTransformation.default
+                        visualTransformation = PasswordVisualTransformation()
                     )
                     Spacer(Modifier.height(12.dp))
                 }
@@ -186,8 +186,8 @@ fun AuthScreen(
 
 @Composable
 private fun ErrorChip(message: String) {
-    androidx.compose.material3.Row(
-        modifier = androidx.compose.foundation.layout.Modifier
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
