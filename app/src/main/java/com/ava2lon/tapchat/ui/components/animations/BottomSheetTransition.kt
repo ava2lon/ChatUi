@@ -39,8 +39,8 @@ fun BottomSheetTransition(
     val y by animateFloatAsState(
         targetValue = if (visible) 0f else 60f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
         )
     )
     val alpha by animateFloatAsState(
@@ -50,8 +50,8 @@ fun BottomSheetTransition(
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.95f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
         )
     )
 
@@ -59,7 +59,7 @@ fun BottomSheetTransition(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .offset(y = y)
+                .offset(y = y.dp)
                 .alpha(alpha)
                 .scale(scale)
         ) {
