@@ -51,7 +51,7 @@ fun CallsScreen(
             trailingAction = {
                 IconButton(onClick = { /* new call */ }) {
                     Icon(
-                        imageVector = Icons.Default.AddCall,
+                        imageVector = Icons.Default.Call,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface
                     )
