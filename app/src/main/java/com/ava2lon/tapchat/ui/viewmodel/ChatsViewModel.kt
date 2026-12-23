@@ -115,16 +115,16 @@ class ChatsViewModel(
         }
     }
 
-    fun createDirectConversation(otherUserId: String): String? {
-        return runCatching {
-            directoryRepository.createDirectConversation(otherUserId)
-        }.getOrNull()
+    fun createDirectConversation(otherUserId: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { directoryRepository.createDirectConversation(otherUserId) }.getOrNull())
+        }
     }
 
-    fun createGroupConversation(title: String, participantIds: List<String>): String? {
-        return runCatching {
-            directoryRepository.createGroupConversation(title, participantIds)
-        }.getOrNull()
+    fun createGroupConversation(title: String, participantIds: List<String>, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { directoryRepository.createGroupConversation(title, participantIds) }.getOrNull())
+        }
     }
 
     fun markConversationRead(conversationId: String) {
