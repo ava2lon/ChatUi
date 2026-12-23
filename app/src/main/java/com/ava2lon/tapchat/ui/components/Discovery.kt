@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
@@ -58,15 +56,10 @@ fun DiscoveryChip(
     onClick: (DiscoveryType) -> Unit
 ) {
     val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
+    FilterChip(
         selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = Brand.copy(alpha = 0.15f)
-        )
-    ) {
+        onClick = { onClick(value) },
+        label = {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -90,5 +83,9 @@ fun DiscoveryChip(
                 color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = Brand.copy(alpha = 0.15f)
+        )
+    )
 }
