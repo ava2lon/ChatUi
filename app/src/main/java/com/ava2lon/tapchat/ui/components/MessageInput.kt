@@ -42,7 +42,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
@@ -89,7 +88,7 @@ fun MessageInput(
                 onValueChange = onDraftChange,
                 modifier = Modifier
                     .weight(1f)
-                    .minHeight(44.dp)
+                    .heightIn(min = 44.dp)
                     .wrapContentHeight()
                     .padding(vertical = 4.dp),
                 placeholder = { Text("Type a message") },
@@ -100,9 +99,9 @@ fun MessageInput(
                     keyboardType = KeyboardType.Text,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Send
                 ),
-                colors = TextFieldDefaults(
-                    focusedLineColor = Brand,
-                    unfocusedLineColor = MaterialTheme.colorScheme.outlineVariant
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Brand,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                 )
             )
             Spacer(Modifier.width(8.dp))
