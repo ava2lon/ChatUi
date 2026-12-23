@@ -122,11 +122,10 @@ fun NewGroupScreen(
                     trailingAction = {
                         IconButton(
                             onClick = {
-                                val result = viewModel.createGroupConversation(
+                                viewModel.createGroupConversation(
                                     title = groupTitle,
                                     participantIds = participants.toList()
-                                )
-                                if (result != null) onGroupCreated(result)
+                                ) { result -> if (result != null) onGroupCreated(result) }
                             },
                             enabled = groupTitle.isNotBlank() && participants.isNotEmpty()
                         ) {
@@ -250,11 +249,10 @@ fun NewGroupScreen(
 
                 Button(
                     onClick = {
-                        val result = viewModel.createGroupConversation(
+                        viewModel.createGroupConversation(
                             title = groupTitle,
                             participantIds = participants.toList()
-                        )
-                        if (result != null) onGroupCreated(result)
+                        ) { result -> if (result != null) onGroupCreated(result) }
                     },
                     enabled = groupTitle.isNotBlank() && participants.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
