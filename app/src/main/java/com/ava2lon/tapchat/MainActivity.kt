@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
                             arrayOf(Manifest.permission.RECORD_AUDIO),
                             1002
                         )
+                        false
                     } else {
                         val success = audioRecorder.startRecording()
                         if (success) {
