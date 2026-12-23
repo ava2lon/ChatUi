@@ -321,7 +321,7 @@ fun TapChatNavigator(
                 viewModel = chatsViewModel,
                 modifier = Modifier.padding(paddingValues)
             )
-            Tab.Updates -> UpdatesScreen(accountId = accountId, modifier = Modifier.padding(paddingValues))
+            Tab.Status -> UpdatesScreen(accountId = accountId, modifier = Modifier.padding(paddingValues))
             Tab.Communities -> CommunitiesScreen(
                 onCreateChannel = { showChannels = true },
                 modifier = Modifier.padding(paddingValues)
