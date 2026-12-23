@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.ui.screens
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.material3.FilterChip
