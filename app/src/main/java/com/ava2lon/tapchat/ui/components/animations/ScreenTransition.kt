@@ -32,7 +32,7 @@ fun ScreenFadeTransition(
     content: @Composable () -> Unit,
     animationSpec: AnimationSpec<Float> = tween(
         durationMillis = 250,
-        easing = androidx.compose.animation.FastOutSlowInEasing
+        easing = androidx.compose.animation.core.FastOutSlowInEasing
     ),
     modifier: Modifier = Modifier
 ) {
@@ -53,8 +53,8 @@ fun ScreenSlideTransition(
     visible: Boolean = true,
     content: @Composable () -> Unit,
     animationSpec: AnimationSpec<Float> = spring(
-        dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-        stiffness = androidx.compose.animation.Spring.StiffnessMedium
+        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+        stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
     ),
     modifier: Modifier = Modifier
 ) {
@@ -70,7 +70,7 @@ fun ScreenSlideTransition(
     if (visible) {
         Box(
             modifier = modifier
-                .offset(y = y)
+                .offset(y = y.dp)
                 .alpha(alpha)
         ) {
             content()
