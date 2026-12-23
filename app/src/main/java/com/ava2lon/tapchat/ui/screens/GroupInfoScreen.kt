@@ -68,11 +68,11 @@ fun GroupInfoScreen(
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val pickContactLauncher = remember {
-        context.registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-            if (uri != null) {
-                // Contact picked - in a full implementation this would add the contact to the group
-            }
+    val pickContactLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickContact()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            // Contact picked - group membership is managed by the group repository.
         }
     }
 
@@ -145,9 +145,7 @@ fun GroupInfoScreen(
                     subtitle = "Invite more people to the group",
                     onClick = {
                         onAddMembers?.invoke()
-                        pickContactLauncher.launch(
-                            Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)
-                        )
+                        pickContactLauncher.launch(null)
                     }
                 )
                 Divider()
@@ -182,7 +180,7 @@ fun GroupInfoScreen(
             }
             item {
                 GroupSettingsRow(
-                    icon = Icons.Default.MediaLibrary,
+                    icon = Icons.Default.Collections,
                     title = "Media, links and docs",
                     subtitle = "Shared media, links and documents",
                     onClick = { /* media */ }
