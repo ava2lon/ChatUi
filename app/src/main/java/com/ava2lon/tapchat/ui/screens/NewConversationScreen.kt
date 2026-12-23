@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -56,13 +55,10 @@ fun NewConversationScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    val searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
+    var searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val results = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.searchResults
-        else -> emptyList()
-    }
+    val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
@@ -121,7 +117,7 @@ fun NewConversationScreen(
                 label = { Text(label) },
                 placeholder = { Text(hint) },
                 singleLine = true,
-                leadingIcon = { Icon(imageVector = Icons.Default.PersonSearch, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             )
         }
 
@@ -130,7 +126,7 @@ fun NewConversationScreen(
             error != null -> ErrorState(message = error, onRetry = {})
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No users found",
-                description = "Try a different ${searchType.label.toLowerCase()}.",
+                description = "Try a different ${when (searchType) { DiscoveryType.Name -> "name"; DiscoveryType.Phone -> "phone number"; DiscoveryType.Username -> "username" }}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
