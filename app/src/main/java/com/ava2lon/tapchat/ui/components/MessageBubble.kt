@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.ui.components
 
-import androidx.compose.ui.text.style.TextOverflow
 
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
@@ -231,7 +230,7 @@ fun ReactionsChipRow(reactions: List<MessageReaction>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 4.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start
     ) {
         reactions.forEachIndexed { index, reaction ->
