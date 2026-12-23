@@ -126,7 +126,7 @@ fun MessageListItem(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
+                            if (!repliedTo.isNullOrBlank()) {
                                 ReplyPreview(text = repliedTo)
                                 Spacer(Modifier.height(4.dp))
                             }
@@ -183,7 +183,7 @@ fun MessageListItem(
                                     color = statusColor,
                                     modifier = Modifier.padding(end = 4.dp)
                                 )
-                                MessageStatusIcon(status = status, isOutgoing = isOutgoing)
+                                if (isOutgoing) MessageStatusIcon(status = status)
                             }
                         }
                     }
@@ -240,7 +240,7 @@ private fun DeletedMessageIndicator() {
             text = "This message was deleted",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
     }
 }
@@ -307,7 +307,7 @@ private fun ReactionChip(
 /**
  * Model describing a single reaction on a message.
  */
-private data class MessageReaction(
+
     val emoji: String,
     val count: Int,
     val me: Boolean = false
