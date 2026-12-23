@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
@@ -56,37 +54,22 @@ fun DiscoveryChip(
     onClick: (DiscoveryType) -> Unit
 ) {
     val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
+    FilterChip(
         selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = Brand.copy(alpha = 0.15f)
-        )
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-        ) {
+        onClick = { onClick(value) },
+        label = { Text(text = label, style = TapChatType.labelMedium) },
+        leadingIcon = {
             val icon = when (value) {
                 DiscoveryType.Name -> Icons.Default.Person
                 DiscoveryType.Phone -> Icons.Default.Phone
                 DiscoveryType.Username -> Icons.Default.AccountCircle
             }
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = TapChatType.labelMedium,
-                color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = Brand.copy(alpha = 0.15f),
+            selectedLabelColor = Brand,
+            selectedLeadingIconColor = Brand
+        )
+    )
 }
