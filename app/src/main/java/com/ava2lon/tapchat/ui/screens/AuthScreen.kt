@@ -14,7 +14,6 @@ import androidx.compose.material.icons.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.*
@@ -212,7 +211,7 @@ private fun ErrorChip(message: String) {
 @Composable
 private fun InfoChip(message: String) {
     androidx.compose.foundation.layout.Row(
-        modifier = androidx.compose.foundation.layout.Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
