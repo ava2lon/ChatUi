@@ -59,7 +59,7 @@ fun AttachmentMenu(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentAction(
                 icon = Icons.Default.CameraAlt,
@@ -85,7 +85,7 @@ fun AttachmentMenu(
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentAction(
                 icon = Icons.Default.LocationOn,
@@ -123,12 +123,9 @@ private fun AttachmentAction(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = TapChatShape.Large
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(22.dp)
-            )
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(
