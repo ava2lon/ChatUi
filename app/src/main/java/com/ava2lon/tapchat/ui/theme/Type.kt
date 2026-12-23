@@ -7,11 +7,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
 
 object TapChatType {
-    private const val HeadingFamily = "sans-serif-medium"
-    private const val BodyFamily = "sans-serif"
-
     val displayLarge = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         letterSpacing = (-0.25).sp,
@@ -83,7 +80,7 @@ object TapChatType {
     )
 
     val bodyLarge = TextStyle(
-        fontFamily = FontFamily(Font(BodyFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Regular,
         fontSize = 16.sp,
         letterSpacing = 0.2.sp,
