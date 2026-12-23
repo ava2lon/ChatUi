@@ -39,13 +39,13 @@ fun PressFeedback(
     content: @Composable () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by collectIsPressedAsState(interactionSource, enabled = enabled)
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) scalePressed else 1f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessHigh
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessHigh
         )
     )
 
@@ -70,13 +70,13 @@ fun PressScale(
     content: @Composable () -> Unit
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val isPressed by collectIsPressedAsState(source, enabled = enabled)
+    val isPressed by source.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 1f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessHigh
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessHigh
         )
     )
 
