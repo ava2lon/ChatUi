@@ -58,8 +58,8 @@ fun Avatar(
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = bgColor,
-            shape = TapChatShape.Avatar
-        ) {
+            shape = TapChatShape.Avatar,
+            content = {
             if (imageUrl.isNullOrBlank()) {
                 Text(
                     text = initial,
@@ -68,7 +68,7 @@ fun Avatar(
                     modifier = Modifier.align(Alignment.Center)
                 )
             }
-        }
+        )
         if (online) {
             Box(
                 modifier = Modifier
@@ -79,7 +79,8 @@ fun Avatar(
                 Surface(
                     modifier = Modifier.size(10.dp),
                     color = TapChatPalette.Online(),
-                    shape = TapChatShape.Full
+                    shape = TapChatShape.Full,
+                    content = {}
                 )
             }
         }
