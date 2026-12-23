@@ -1,5 +1,9 @@
 package com.ava2lon.tapchat
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.size
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -74,6 +78,7 @@ class MainActivity : ComponentActivity() {
             val authViewModel = remember { AuthViewModel(authRepository) }
 
             // ---- Attachment pickers ----
+            var attachmentPickedValue by remember { mutableStateOf<Uri?>(null) }
             val imageOutputFile = remember { createTempFile("img", ".jpg") }
             val videoOutputFile = remember { createTempFile("vid", ".mp4") }
 
@@ -100,7 +105,7 @@ class MainActivity : ComponentActivity() {
                 }
 
             // Contact picker
-            val contactLauncher: ActivityResultLauncher<Intent> =
+            val contactLauncher: ActivityResultLauncher<Void?> =
                 rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
                     uri?.let { attachmentPickedValue = it }
                 }
@@ -110,22 +115,6 @@ class MainActivity : ComponentActivity() {
 
             fun onAttachmentPicked(uri: Uri) {
                 attachmentPickedValue = uri
-            }
-
-            var attachmentPickedValue by remember { mutableStateOf<Uri?>(null) }
-
-            LaunchedEffect(attachmentPickedValue) {
-                attachmentPickedValue?.let { pickedUri ->
-                    attachmentPickedValue = null
-                    attachmentPickerApi.onAttachmentPicked(pickedUri)
-                }
-            }
-
-            LaunchedEffect(locationPicked) {
-                locationPicked?.let { pickedUri ->
-                    locationPicked = null
-                    attachmentPickerApi.onAttachmentPicked(pickedUri)
-                }
             }
 
             val attachmentPickerApi = AttachmentPickerApi(
@@ -174,7 +163,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickContact = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                        contactLauncher.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI))
+                        contactLauncher.launch(null)
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 1005)
                     }
@@ -183,6 +172,21 @@ class MainActivity : ComponentActivity() {
                     attachmentPickedValue = uri
                 }
             )
+
+            LaunchedEffect(attachmentPickedValue) {
+                attachmentPickedValue?.let { pickedUri ->
+                    attachmentPickedValue = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
+
+            LaunchedEffect(locationPicked) {
+                locationPicked?.let { pickedUri ->
+                    locationPicked = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
+
 
             // ---- Voice recording ----
             var isRecording by remember { mutableStateOf(false) }
