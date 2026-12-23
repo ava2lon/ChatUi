@@ -76,10 +76,10 @@ fun ChatsScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
+    var filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
 
-    val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allConversations = when (state) {
@@ -169,10 +169,10 @@ fun ChatsScreen(
                                         pinned = true,
                                         pinnedIds = pinnedIds,
                                         mutedIds = mutedIds,
-                                        onTogglePin = { togglePin(it.id) },
+                                        onTogglePin = { togglePin(conversation.id) },
                                         onClick = { onConversationClicked(conversation.id) },
                                         onArchive = { archive(conversation.id) },
-                                        onMute = { toggleMute(it.id) },
+                                        onMute = { toggleMute(conversation.id) },
                                         onDelete = { delete(conversation.id) },
                                         onConversationClicked = onConversationClicked
                                     )
@@ -290,11 +290,11 @@ private fun formatTime(millis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
 }
 
-private enum class ChatFilter { All, Unread, Pinned }
+enum class ChatFilter { All, Unread, Pinned }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatFilterChip(
+private fun ChatFilterChip(
     label: String,
     value: ChatFilter,
     current: ChatFilter,
