@@ -52,6 +52,7 @@ fun StatusViewerScreen(
     onReply: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var progress by remember { mutableFloatStateOf(0.35f) }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -151,7 +152,7 @@ fun StatusViewerScreen(
             ) {
                 androidx.compose.foundation.layout.Box(
                     modifier = Modifier
-                        .width(progress)
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
                         .height(4.dp)
                         .background(MaterialTheme.colorScheme.onSurface)
                         .clip(com.ava2lon.tapchat.ui.theme.TapChatShape.Full)
@@ -198,7 +199,7 @@ fun StatusViewerScreen(
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, "Check out this status update on TapChat")
                             }
-                            startActivity(Intent.createChooser(shareIntent, "Share status"))
+                            context.startActivity(Intent.createChooser(shareIntent, "Share status"))
                         }).size(20.dp)
                     )
                 }
