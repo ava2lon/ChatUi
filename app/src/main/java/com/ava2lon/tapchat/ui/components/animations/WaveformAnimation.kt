@@ -46,10 +46,7 @@ fun WaveformAnimation(
 ) {
     if (!visible) return
 
-    val states = (0 until barCount).map { index ->
-        var level by remember { mutableStateOf(0.3f) }
-        level
-    }
+    val states = remember(barCount) { List(barCount) { mutableStateOf(0.3f) } }
 
     LaunchedEffect(Unit) {
         withFrameNanos { frameTimeMillis ->
@@ -68,9 +65,9 @@ fun WaveformAnimation(
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
     ) {
         states.forEachIndexed { index, level ->
-            val animatedHeight = animateFloatAsState(
-                targetValue = level.value * 24.dp,
-                animationSpec = spring(dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy, stiffness = androidx.compose.animation.Spring.StiffnessMedium)
+            val animatedHeight = animateDpAsState(
+                targetValue = (level.value * 24).dp,
+                animationSpec = spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy, stiffness = androidx.compose.animation.Spring.StiffnessMedium)
             )
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
