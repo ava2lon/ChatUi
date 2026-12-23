@@ -200,7 +200,7 @@ fun NewGroupScreen(
                         }
                     }
                     if (participantsList.isNotEmpty()) {
-                            items(
+                            this.items(
                                 items = participantsList,
                                 key = { it.id }
                             ) { profile ->
