@@ -53,7 +53,7 @@ fun WaveformAnimation(
             val time = frameTimeMillis / 1_000_000_000.0
             states.forEachIndexed { index, state ->
                 val offset = index * 0.3
-                val level = (0.25 + 0.35 * Math.sin(time * 3.0 + offset).toFloat()).coerceIn(0f, 1f)
+                val level = (0.25 + 0.35 * Math.sin(time * 3.0 + offset)).coerceIn(0.0, 1.0).toFloat()
                 state.value = level
             }
         }
@@ -67,7 +67,7 @@ fun WaveformAnimation(
         states.forEachIndexed { index, level ->
             val animatedHeight = animateDpAsState(
                 targetValue = (level.value * 24).dp,
-                animationSpec = spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy, stiffness = androidx.compose.animation.Spring.StiffnessMedium)
+                animationSpec = spring(dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium)
             )
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
