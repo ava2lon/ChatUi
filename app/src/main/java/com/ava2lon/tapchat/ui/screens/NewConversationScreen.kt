@@ -159,8 +159,9 @@ fun NewConversationScreen(
                                 .height(56.dp)
                                 .padding(horizontal = 16.dp)
                                 .clickable {
-                                    val id = viewModel.createDirectConversation(profile.id)
-                                    if (id != null) onConversationCreated(id)
+                                    viewModel.createDirectConversation(profile.id) { id ->
+                                        if (id != null) onConversationCreated(id)
+                                    }
                                 }
                             , verticalAlignment = Alignment.CenterVertically
                         ) {
