@@ -193,7 +193,7 @@ fun ChatsScreen(
                                     pinned = conversation.id in pinnedIds,
                                     pinnedIds = pinnedIds,
                                     mutedIds = mutedIds,
-                                    onTogglePin = { togglePin(it.id) },
+                                    onTogglePin = { togglePin(it) },
                                     onClick = { onConversationClicked(conversation.id) },
                                     onArchive = { archive(conversation.id) },
                                     onMute = { toggleMute(conversation.id) },
