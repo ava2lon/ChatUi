@@ -1,5 +1,26 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.*
+import androidx.activity.compose.*
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
@@ -103,11 +124,12 @@ fun NewGroupScreen(
                     trailingAction = {
                         IconButton(
                             onClick = {
-                                val result = viewModel.createGroupConversation(
+                                viewModel.createGroupConversation(
                                     title = groupTitle,
                                     participantIds = participants.toList()
-                                )
-                                if (result != null) onGroupCreated(result)
+                                ) { result ->
+                                    if (result != null) onGroupCreated(result)
+                                }
                             },
                             enabled = groupTitle.isNotBlank() && participants.isNotEmpty()
                         ) {
@@ -231,11 +253,12 @@ fun NewGroupScreen(
 
                 Button(
                     onClick = {
-                        val result = viewModel.createGroupConversation(
+                        viewModel.createGroupConversation(
                             title = groupTitle,
                             participantIds = participants.toList()
-                        )
-                        if (result != null) onGroupCreated(result)
+                        ) { result ->
+                            if (result != null) onGroupCreated(result)
+                        }
                     },
                     enabled = groupTitle.isNotBlank() && participants.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
