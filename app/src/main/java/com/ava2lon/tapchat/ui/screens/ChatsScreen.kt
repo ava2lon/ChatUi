@@ -49,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -82,10 +81,7 @@ fun ChatsScreen(
     var mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val allConversations = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.conversations
-        else -> emptyList()
-    }
+    val allConversations = (state as? ChatsViewModel.ChatsUiState.Success)?.conversations.orEmpty()
     val conversations = if (searchQuery.isBlank()) allConversations else
         allConversations.filter { (it.title ?: "").lowercase().contains(searchQuery.lowercase()) ||
             (it.lastMessagePreview ?: "").lowercase().contains(searchQuery.lowercase()) }
