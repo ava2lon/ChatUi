@@ -109,7 +109,7 @@ object TapChatType {
 
     val bodyMedium = TextStyle(
         fontFamily = FontFamily(Font(BodyFamily)),
-        fontWeight = FontWeight.Regular,
+        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         letterSpacing = 0.2.sp,
         lineHeight = 1.5.em
@@ -117,7 +117,7 @@ object TapChatType {
 
     val bodySmall = TextStyle(
         fontFamily = FontFamily(Font(BodyFamily)),
-        fontWeight = FontWeight.Regular,
+        fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         letterSpacing = 0.2.sp,
         lineHeight = 1.4.em
