@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickContact = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                        contactLauncher.launch()
+                        contactLauncher.launch(null)
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 1005)
                     }
