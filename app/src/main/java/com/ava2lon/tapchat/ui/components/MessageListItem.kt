@@ -126,13 +126,13 @@ fun MessageListItem(
                         ) {
                             // Reply preview
                             if (!repliedTo.isNullOrBlank()) {
-                                ReplyPreview(text = repliedTo)
+                                MessageListReplyPreview(text = repliedTo)
                                 Spacer(Modifier.height(4.dp))
                             }
 
                             // Deleted message
                             if (isDeleted) {
-                                DeletedMessageIndicator()
+                                MessageListDeletedMessageIndicator()
                             } else {
                                 Text(
                                     text = message.body,
@@ -189,7 +189,7 @@ fun MessageListItem(
 
                     // Reactions chip row with pop animation
                     if (reactions.isNotEmpty()) {
-                        ReactionsChipRow(reactions = reactions)
+                        MessageListReactionsChipRow(reactions = reactions)
                     }
                 }
             }
@@ -201,7 +201,7 @@ fun MessageListItem(
  * Compact inline reply preview shown above a replied-to message bubble.
  */
 @Composable
-private fun ReplyPreview(text: String) {
+private fun MessageListReplyPreview(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -228,7 +228,7 @@ private fun ReplyPreview(text: String) {
  * Centered indicator shown when a message has been deleted.
  */
 @Composable
-private fun DeletedMessageIndicator() {
+private fun MessageListDeletedMessageIndicator() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -248,7 +248,7 @@ private fun DeletedMessageIndicator() {
  * Reaction pill row rendered beneath a message bubble with pop animation.
  */
 @Composable
-private fun ReactionsChipRow(reactions: List<MessageReaction>) {
+private fun MessageListReactionsChipRow(reactions: List<MessageReaction>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -260,7 +260,7 @@ private fun ReactionsChipRow(reactions: List<MessageReaction>) {
                 visible = true,
                 modifier = Modifier
             ) {
-                ReactionChip(
+                MessageListReactionChip(
                     emoji = reaction.emoji,
                     count = reaction.count,
                     me = reaction.me
@@ -275,7 +275,7 @@ private fun ReactionsChipRow(reactions: List<MessageReaction>) {
  * Single reaction chip with count and "me" highlight.
  */
 @Composable
-private fun ReactionChip(
+private fun MessageListReactionChip(
     emoji: String,
     count: Int,
     me: Boolean = false,
@@ -302,15 +302,6 @@ private fun ReactionChip(
         }
     }
 }
-
-/**
- * Model describing a single reaction on a message.
- */
-
-    val emoji: String,
-    val count: Int,
-    val me: Boolean = false
-)
 
 private fun formatTime(millis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
