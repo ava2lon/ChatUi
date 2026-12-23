@@ -14,6 +14,7 @@ import androidx.compose.material.icons.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.*
@@ -198,7 +199,7 @@ private fun ErrorChip(message: String) {
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = androidx.compose.foundation.layout.Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = message,
             style = TapChatType.bodySmall,
@@ -210,7 +211,7 @@ private fun ErrorChip(message: String) {
 
 @Composable
 private fun InfoChip(message: String) {
-    androidx.compose.material3.Row(
+    androidx.compose.foundation.layout.Row(
         modifier = androidx.compose.foundation.layout.Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
