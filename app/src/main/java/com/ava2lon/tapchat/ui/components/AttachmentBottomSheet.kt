@@ -67,7 +67,7 @@ fun AttachmentBottomSheet(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentSource(
                 icon = Icons.Default.Photo,
@@ -93,7 +93,7 @@ fun AttachmentBottomSheet(
         Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spaceBetween
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
         ) {
             AttachmentSource(
                 icon = Icons.Default.LocationOn,
@@ -119,7 +119,7 @@ private fun AttachmentSource(
 ) {
     Column(
         modifier = Modifier
-            .weight(1f)
+            .width(76.dp)
             .height(80.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
@@ -131,12 +131,9 @@ private fun AttachmentSource(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = TapChatShape.Large
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(22.dp)
-            )
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(
