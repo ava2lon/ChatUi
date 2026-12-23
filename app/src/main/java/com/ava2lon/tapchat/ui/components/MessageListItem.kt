@@ -126,7 +126,7 @@ fun MessageListItem(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
+                            if (!repliedTo.isNullOrBlank()) {
                                 ReplyPreview(text = repliedTo)
                                 Spacer(Modifier.height(4.dp))
                             }
@@ -136,7 +136,7 @@ fun MessageListItem(
                                 DeletedMessageIndicator()
                             } else {
                                 Text(
-                                    text = message.body,
+                                    text = message.body.orEmpty(),
                                     style = TapChatType.bodyMedium,
                                     color = textColor,
                                     modifier = Modifier
@@ -183,7 +183,7 @@ fun MessageListItem(
                                     color = statusColor,
                                     modifier = Modifier.padding(end = 4.dp)
                                 )
-                                MessageStatusIcon(status = status, isOutgoing = isOutgoing)
+                                MessageStatusIcon(status = status)
                             }
                         }
                     }
@@ -244,74 +244,6 @@ private fun DeletedMessageIndicator() {
         )
     }
 }
-
-/**
- * Reaction pill row rendered beneath a message bubble with pop animation.
- */
-@Composable
-fun ReactionsChipRow(reactions: List<MessageReaction>) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.Start
-    ) {
-        reactions.forEachIndexed { index, reaction ->
-            ReactionAnimation(
-                visible = true,
-                modifier = Modifier
-            ) {
-                ReactionChip(
-                    emoji = reaction.emoji,
-                    count = reaction.count,
-                    me = reaction.me
-                )
-            }
-            Spacer(Modifier.width(6.dp))
-        }
-    }
-}
-
-/**
- * Single reaction chip with count and "me" highlight.
- */
-@Composable
-fun ReactionChip(
-    emoji: String,
-    count: Int,
-    me: Boolean = false,
-    onClick: (() -> Unit)? = null
-) {
-    val bg = if (me) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
-    Box(
-        modifier = Modifier
-            .background(bg, TapChatShape.Full)
-            .clickable(enabled = onClick != null, onClick = onClick ?: {}),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = emoji, style = TapChatType.bodyMedium, modifier = Modifier.padding(end = 4.dp))
-            Text(
-                text = count.toString(),
-                style = TapChatType.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
-}
-
-/**
- * Model describing a single reaction on a message.
- */
-data class MessageReaction(
-    val emoji: String,
-    val count: Int,
-    val me: Boolean = false
-)
 
 private fun formatTime(millis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
