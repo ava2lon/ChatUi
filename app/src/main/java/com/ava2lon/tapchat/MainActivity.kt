@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import com.ava2lon.tapchat.data.remote.AuthRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.notifications.AudioRecorder
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
             val authViewModel = remember { AuthViewModel(authRepository) }
 
             // ---- Attachment pickers ----
+            var attachmentPickedValue by remember { mutableStateOf<Uri?>(null) }
             val imageOutputFile = remember { createTempFile("img", ".jpg") }
             val videoOutputFile = remember { createTempFile("vid", ".mp4") }
 
@@ -100,33 +104,13 @@ class MainActivity : ComponentActivity() {
                 }
 
             // Contact picker
-            val contactLauncher: ActivityResultLauncher<Intent> =
+            val contactLauncher =
                 rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
                     uri?.let { attachmentPickedValue = it }
                 }
 
             // Location picker via Google Maps / geo intent
             var locationPicked by remember { mutableStateOf<Uri?>(null) }
-
-            fun onAttachmentPicked(uri: Uri) {
-                attachmentPickedValue = uri
-            }
-
-            var attachmentPickedValue by remember { mutableStateOf<Uri?>(null) }
-
-            LaunchedEffect(attachmentPickedValue) {
-                attachmentPickedValue?.let { pickedUri ->
-                    attachmentPickedValue = null
-                    attachmentPickerApi.onAttachmentPicked(pickedUri)
-                }
-            }
-
-            LaunchedEffect(locationPicked) {
-                locationPicked?.let { pickedUri ->
-                    locationPicked = null
-                    attachmentPickerApi.onAttachmentPicked(pickedUri)
-                }
-            }
 
             val attachmentPickerApi = AttachmentPickerApi(
                 pickImage = {
@@ -149,7 +133,7 @@ class MainActivity : ComponentActivity() {
                     // Open Google Maps / geo intent to pick a location
                     val mapIntent = Intent(Intent.ACTION_VIEW).apply {
                         data = Uri.parse("geo:0,0?q=TapChat location")
-                        package = "com.google.android.apps.maps"
+                        setPackage("com.google.android.apps.maps")
                     }
                     if (mapIntent.resolveActivity(packageManager) != null) {
                         // We can't get a result back from maps directly; instead open a location chooser
@@ -174,7 +158,7 @@ class MainActivity : ComponentActivity() {
                 },
                 pickContact = {
                     if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                        contactLauncher.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI))
+                        contactLauncher.launch(null)
                     } else {
                         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 1005)
                     }
@@ -183,6 +167,20 @@ class MainActivity : ComponentActivity() {
                     attachmentPickedValue = uri
                 }
             )
+
+            LaunchedEffect(attachmentPickedValue) {
+                attachmentPickedValue?.let { pickedUri ->
+                    attachmentPickedValue = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
+
+            LaunchedEffect(locationPicked) {
+                locationPicked?.let { pickedUri ->
+                    locationPicked = null
+                    attachmentPickerApi.onAttachmentPicked(pickedUri)
+                }
+            }
 
             // ---- Voice recording ----
             var isRecording by remember { mutableStateOf(false) }
@@ -201,15 +199,16 @@ class MainActivity : ComponentActivity() {
                             arrayOf(Manifest.permission.RECORD_AUDIO),
                             1002
                         )
-                        return@startRecording false
+                        false
+                    } else {
+                        val success = audioRecorder.startRecording()
+                        if (success) {
+                            isRecording = true
+                            recordingStartTime = System.currentTimeMillis()
+                            recordedFile = null
+                        }
+                        success
                     }
-                    val success = audioRecorder.startRecording()
-                    if (success) {
-                        isRecording = true
-                        recordingStartTime = System.currentTimeMillis()
-                        recordedFile = null
-                    }
-                    success
                 },
                 stopRecording = {
                     val success = audioRecorder.stopRecording()

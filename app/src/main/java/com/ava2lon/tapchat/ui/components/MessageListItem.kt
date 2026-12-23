@@ -1,5 +1,26 @@
 package com.ava2lon.tapchat.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +93,7 @@ fun MessageListItem(
             modifier = Modifier.fillMaxWidth()
         ) {
             if (showSenderName && !isOutgoing && isGroup) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, bottom = 2.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 2.dp)) {
                     Text(
                         text = message.senderId.take(2).uppercase(),
                         style = TapChatType.labelSmall,
@@ -105,14 +125,14 @@ fun MessageListItem(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
-                                ReplyPreview(text = repliedTo)
+                            if (!repliedTo.isNullOrBlank()) {
+                                MessageListReplyPreview(text = repliedTo)
                                 Spacer(Modifier.height(4.dp))
                             }
 
                             // Deleted message
                             if (isDeleted) {
-                                DeletedMessageIndicator()
+                                MessageListDeletedMessageIndicator()
                             } else {
                                 Text(
                                     text = message.body,
@@ -162,14 +182,14 @@ fun MessageListItem(
                                     color = statusColor,
                                     modifier = Modifier.padding(end = 4.dp)
                                 )
-                                MessageStatusIcon(status = status, isOutgoing = isOutgoing)
+                                if (isOutgoing) MessageStatusIcon(status = status)
                             }
                         }
                     }
 
                     // Reactions chip row with pop animation
                     if (reactions.isNotEmpty()) {
-                        ReactionsChipRow(reactions = reactions)
+                        MessageListReactionsChipRow(reactions = reactions)
                     }
                 }
             }
@@ -181,7 +201,7 @@ fun MessageListItem(
  * Compact inline reply preview shown above a replied-to message bubble.
  */
 @Composable
-private fun ReplyPreview(text: String) {
+private fun MessageListReplyPreview(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -208,7 +228,7 @@ private fun ReplyPreview(text: String) {
  * Centered indicator shown when a message has been deleted.
  */
 @Composable
-private fun DeletedMessageIndicator() {
+private fun MessageListDeletedMessageIndicator() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -219,7 +239,7 @@ private fun DeletedMessageIndicator() {
             text = "This message was deleted",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
     }
 }
@@ -228,11 +248,11 @@ private fun DeletedMessageIndicator() {
  * Reaction pill row rendered beneath a message bubble with pop animation.
  */
 @Composable
-fun ReactionsChipRow(reactions: List<MessageReaction>) {
+private fun MessageListReactionsChipRow(reactions: List<MessageReaction>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.Start
     ) {
         reactions.forEachIndexed { index, reaction ->
@@ -240,7 +260,7 @@ fun ReactionsChipRow(reactions: List<MessageReaction>) {
                 visible = true,
                 modifier = Modifier
             ) {
-                ReactionChip(
+                MessageListReactionChip(
                     emoji = reaction.emoji,
                     count = reaction.count,
                     me = reaction.me
@@ -255,7 +275,7 @@ fun ReactionsChipRow(reactions: List<MessageReaction>) {
  * Single reaction chip with count and "me" highlight.
  */
 @Composable
-fun ReactionChip(
+private fun MessageListReactionChip(
     emoji: String,
     count: Int,
     me: Boolean = false,
@@ -282,15 +302,6 @@ fun ReactionChip(
         }
     }
 }
-
-/**
- * Model describing a single reaction on a message.
- */
-data class MessageReaction(
-    val emoji: String,
-    val count: Int,
-    val me: Boolean = false
-)
 
 private fun formatTime(millis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))

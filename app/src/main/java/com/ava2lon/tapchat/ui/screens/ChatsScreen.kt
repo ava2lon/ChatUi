@@ -1,5 +1,29 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,22 +35,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.PaddingValues
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,16 +74,13 @@ fun ChatsScreen(
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
+    var filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
 
-    val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val allConversations = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.conversations
-        else -> emptyList()
-    }
+    val allConversations = (state as? ChatsViewModel.ChatsUiState.Success)?.conversations.orEmpty()
     val conversations = if (searchQuery.isBlank()) allConversations else
         allConversations.filter { (it.title ?: "").lowercase().contains(searchQuery.lowercase()) ||
             (it.lastMessagePreview ?: "").lowercase().contains(searchQuery.lowercase()) }
@@ -146,10 +164,10 @@ fun ChatsScreen(
                                         pinned = true,
                                         pinnedIds = pinnedIds,
                                         mutedIds = mutedIds,
-                                        onTogglePin = { togglePin(it.id) },
+                                        onTogglePin = { togglePin(conversation.id) },
                                         onClick = { onConversationClicked(conversation.id) },
                                         onArchive = { archive(conversation.id) },
-                                        onMute = { toggleMute(it.id) },
+                                        onMute = { toggleMute(conversation.id) },
                                         onDelete = { delete(conversation.id) },
                                         onConversationClicked = onConversationClicked
                                     )
@@ -174,7 +192,7 @@ fun ChatsScreen(
                                     pinned = conversation.id in pinnedIds,
                                     pinnedIds = pinnedIds,
                                     mutedIds = mutedIds,
-                                    onTogglePin = { togglePin(it.id) },
+                                    onTogglePin = { togglePin(it) },
                                     onClick = { onConversationClicked(conversation.id) },
                                     onArchive = { archive(conversation.id) },
                                     onMute = { toggleMute(conversation.id) },
@@ -267,26 +285,24 @@ private fun formatTime(millis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
 }
 
-private enum class ChatFilter { All, Unread, Pinned }
+enum class ChatFilter { All, Unread, Pinned }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatFilterChip(
+private fun ChatFilterChip(
     label: String,
     value: ChatFilter,
     current: ChatFilter,
     onClick: (ChatFilter) -> Unit
 ) {
     val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
+    FilterChip(
         selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f)
+        onClick = { onClick(value) },
+        label = { Text(text = label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand.copy(alpha = 0.15f),
+            selectedLabelColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
         )
-    ) {
-        Text(text = label, color = if (selected) com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    )
 }

@@ -1,5 +1,26 @@
 package com.ava2lon.tapchat.ui.components
 
+import androidx.compose.foundation.text.KeyboardOptions
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +42,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
@@ -68,7 +88,7 @@ fun MessageInput(
                 onValueChange = onDraftChange,
                 modifier = Modifier
                     .weight(1f)
-                    .minHeight(44.dp)
+                    .heightIn(min = 44.dp)
                     .wrapContentHeight()
                     .padding(vertical = 4.dp),
                 placeholder = { Text("Type a message") },
@@ -79,9 +99,9 @@ fun MessageInput(
                     keyboardType = KeyboardType.Text,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Send
                 ),
-                colors = TextFieldDefaults(
-                    focusedLineColor = Brand,
-                    unfocusedLineColor = MaterialTheme.colorScheme.outlineVariant
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Brand,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                 )
             )
             Spacer(Modifier.width(8.dp))

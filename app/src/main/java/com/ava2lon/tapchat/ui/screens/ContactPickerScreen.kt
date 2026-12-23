@@ -1,5 +1,29 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+import androidx.compose.ui.text.input.*
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,14 +75,11 @@ fun ContactPickerScreen(
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
-    val searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
+    var searchType by remember { mutableStateOf<DiscoveryType>(DiscoveryType.Name) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val results = when (state) {
-        is ChatsViewModel.ChatsUiState.Success -> state.searchResults
-        else -> emptyList()
-    }
+    val results = (state as? ChatsViewModel.ChatsUiState.Success)?.searchResults.orEmpty()
     val isLoading = state is ChatsViewModel.ChatsUiState.Loading
     val error = (state as? ChatsViewModel.ChatsUiState.Error)?.error
 
@@ -118,7 +138,7 @@ fun ContactPickerScreen(
                 label = { Text(label) },
                 placeholder = { Text(hint) },
                 singleLine = true,
-                leadingIcon = { Icon(imageVector = Icons.Default.PersonSearch, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             )
         }
 
@@ -127,15 +147,15 @@ fun ContactPickerScreen(
             error != null -> ErrorState(message = error, onRetry = {})
             results.isEmpty() && query.isNotBlank() -> EmptyState(
                 title = "No contacts found",
-                description = "Try a different ${searchType.label.toLowerCase()}.",
+                description = "Try a different ${when (searchType) { DiscoveryType.Name -> "name"; DiscoveryType.Phone -> "phone number"; DiscoveryType.Username -> "username" }}.",
                 modifier = Modifier.fillMaxSize()
             )
             else -> {
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.lazy.PaddingValues(horizontal = 12.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp)
                 ) {
-                    androidx.compose.foundation.lazy.items(
+                    items(
                         items = results,
                         key = { it.id }
                     ) { profile ->

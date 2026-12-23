@@ -32,7 +32,7 @@ class ChatsViewModel(
     private val _uiState = MutableStateFlow<ChatsUiState>(ChatsUiState.Loading)
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
-    var searchQuery by mutableStateOf("")
+    private var currentSearchQuery by mutableStateOf("")
         private set
 
     private val conversationsFlow = dao.observeConversations(accountId)
@@ -42,7 +42,7 @@ class ChatsViewModel(
             conversationsFlow.collect { list ->
                 _uiState.value = ChatsUiState.Success(
                     conversations = list,
-                    query = searchQuery,
+                    query = currentSearchQuery,
                     error = null
                 )
             }
@@ -50,7 +50,7 @@ class ChatsViewModel(
     }
 
     fun setSearchQuery(query: String) {
-        searchQuery = query
+        currentSearchQuery = query
         searchProfiles(query)
     }
 
@@ -115,16 +115,16 @@ class ChatsViewModel(
         }
     }
 
-    fun createDirectConversation(otherUserId: String): String? {
-        return runCatching {
-            directoryRepository.createDirectConversation(otherUserId)
-        }.getOrNull()
+    fun createDirectConversation(otherUserId: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { directoryRepository.createDirectConversation(otherUserId) }.getOrNull())
+        }
     }
 
-    fun createGroupConversation(title: String, participantIds: List<String>): String? {
-        return runCatching {
-            directoryRepository.createGroupConversation(title, participantIds)
-        }.getOrNull()
+    fun createGroupConversation(title: String, participantIds: List<String>, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { directoryRepository.createGroupConversation(title, participantIds) }.getOrNull())
+        }
     }
 
     fun markConversationRead(conversationId: String) {

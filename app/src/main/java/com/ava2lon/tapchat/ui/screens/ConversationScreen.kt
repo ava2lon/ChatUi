@@ -1,5 +1,28 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+import androidx.compose.ui.text.input.*
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -14,21 +37,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.PaddingValues
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -64,6 +85,7 @@ import java.io.InputStream
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun ConversationScreen(
@@ -79,6 +101,7 @@ fun ConversationScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
     var draft by remember { mutableStateOf("") }
     var isVoiceRecording by remember { mutableStateOf(false) }
@@ -92,10 +115,7 @@ fun ConversationScreen(
     var isTyping by remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val messages = when (state) {
-        is ConversationViewModel.ConversationUiState.Success -> state.messages
-        else -> emptyList()
-    }
+    val messages = (state as? ConversationViewModel.ConversationUiState.Success)?.messages.orEmpty()
     val error = (state as? ConversationViewModel.ConversationUiState.Error)?.error
     val isLoading = state is ConversationViewModel.ConversationUiState.Loading
 
@@ -115,7 +135,7 @@ fun ConversationScreen(
             var sizeBytes: Long? = null
             try {
                 contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
-                    sizeBytes = fd.size
+                    sizeBytes = fd.statSize
                 }
             } catch (e: Exception) { }
             try {
@@ -144,67 +164,27 @@ fun ConversationScreen(
 
     ScreenFadeTransition {
         Column(modifier = modifier.fillMaxSize()) {
-            TopAppBar(
-                modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.TopAppBarDefaults.smallTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = 0.dp
-            ) {
-                androidx.compose.material3.IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-                }
-                androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Avatar(
-                        imageUrl = null,
-                        displayName = "Contact",
-                        size = 32.dp,
-                        online = true,
-                        onClick = { /* view profile */ }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Conversation",
-                            style = TapChatType.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "online",
-                            style = TapChatType.bodySmall,
-                            color = Online()
-                        )
+            com.ava2lon.tapchat.ui.components.TapChatAppBar(
+                title = "Conversation",
+                subtitle = "online",
+                leadingIcon = Icons.Default.ArrowBack,
+                onLeadingClick = onBack,
+                trailingAction = {
+                    androidx.compose.material3.IconButton(onClick = { }) {
+                        Icon(imageVector = Icons.Default.Search, contentDescription = "Search")
                     }
-                }
-                androidx.compose.foundation.layout.Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = { }).size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL).apply { data = Uri.parse("tel:") }
-                            if (intent.resolveActivity(context.packageManager) != null) {
-                                context.startActivity(intent)
-                            }
-                        }).size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL).apply { data = Uri.parse("tel:") }
-                            if (intent.resolveActivity(context.packageManager) != null) {
-                                context.startActivity(intent)
-                            }
-                        }).size(32.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Icon(imageVector = Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = { onGroupInfo?.invoke("Group", 0) }).size(32.dp))
-                }
-            }
+                    androidx.compose.material3.IconButton(onClick = {
+                        val intent = Intent(Intent.ACTION_DIAL).apply { data = Uri.parse("tel:") }
+                        if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
+                    }) {
+                        Icon(imageVector = Icons.Default.Call, contentDescription = "Call")
+                    }
+                    androidx.compose.material3.IconButton(onClick = { onGroupInfo?.invoke("Group", 0) }) {
+                        Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More")
+                    }
+                },
+                modifier = Modifier
+            )
 
             TypingIndicator(visible = isTyping)
 
@@ -219,7 +199,7 @@ fun ConversationScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> {
-                    val grouped = groupMessages(messages)
+                    val grouped = MessageGroup.groupMessages(messages)
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxSize(),
                         state = lazyListState,
@@ -260,7 +240,7 @@ fun ConversationScreen(
 
                     ScrollToLatestButton(
                         visible = scrollToLatestVisible,
-                        onClick = { lazyListState.scrollToItem(0) }
+                        onClick = { coroutineScope.launch { lazyListState.scrollToItem(0) } }
                     )
                 }
             }

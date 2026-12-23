@@ -1,5 +1,26 @@
 package com.ava2lon.tapchat.ui.components.animations
 
+import androidx.compose.animation.core.*
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -18,8 +39,8 @@ fun BottomSheetTransition(
     val y by animateFloatAsState(
         targetValue = if (visible) 0f else 60f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
         )
     )
     val alpha by animateFloatAsState(
@@ -29,8 +50,8 @@ fun BottomSheetTransition(
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.95f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
         )
     )
 
@@ -38,7 +59,7 @@ fun BottomSheetTransition(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .offset(y = y)
+                .offset(y = y.dp)
                 .alpha(alpha)
                 .scale(scale)
         ) {

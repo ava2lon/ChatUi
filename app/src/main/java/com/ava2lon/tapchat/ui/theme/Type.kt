@@ -1,10 +1,25 @@
 package com.ava2lon.tapchat.ui.theme
 
-import androidx.compose.foundation.text.FontFamily
-import androidx.compose.ui.text.Font
-import androidx.compose.ui.text.FontWeight
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
 
@@ -13,7 +28,7 @@ object TapChatType {
     private const val BodyFamily = "sans-serif"
 
     val displayLarge = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         letterSpacing = (-0.25).sp,
@@ -21,7 +36,7 @@ object TapChatType {
     )
 
     val displayMedium = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         letterSpacing = 0.sp,
@@ -29,7 +44,7 @@ object TapChatType {
     )
 
     val displaySmall = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         letterSpacing = (-0.25).sp,
@@ -37,7 +52,7 @@ object TapChatType {
     )
 
     val headlineLarge = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         letterSpacing = 0.sp,
@@ -45,7 +60,7 @@ object TapChatType {
     )
 
     val headlineMedium = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         letterSpacing = 0.sp,
@@ -53,7 +68,7 @@ object TapChatType {
     )
 
     val headlineSmall = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         letterSpacing = 0.sp,
@@ -61,7 +76,7 @@ object TapChatType {
     )
 
     val titleLarge = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         letterSpacing = 0.1.sp,
@@ -69,7 +84,7 @@ object TapChatType {
     )
 
     val titleMedium = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 18.sp,
         letterSpacing = 0.1.sp,
@@ -77,7 +92,7 @@ object TapChatType {
     )
 
     val titleSmall = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         letterSpacing = 0.1.sp,
@@ -85,31 +100,31 @@ object TapChatType {
     )
 
     val bodyLarge = TextStyle(
-        fontFamily = FontFamily(Font(BodyFamily)),
-        fontWeight = FontWeight.Regular,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         letterSpacing = 0.2.sp,
         lineHeight = 1.5.em
     )
 
     val bodyMedium = TextStyle(
-        fontFamily = FontFamily(Font(BodyFamily)),
-        fontWeight = FontWeight.Regular,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         letterSpacing = 0.2.sp,
         lineHeight = 1.5.em
     )
 
     val bodySmall = TextStyle(
-        fontFamily = FontFamily(Font(BodyFamily)),
-        fontWeight = FontWeight.Regular,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         letterSpacing = 0.2.sp,
         lineHeight = 1.4.em
     )
 
     val labelLarge = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         letterSpacing = 0.1.sp,
@@ -117,7 +132,7 @@ object TapChatType {
     )
 
     val labelMedium = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         letterSpacing = 0.1.sp,
@@ -125,7 +140,7 @@ object TapChatType {
     )
 
     val labelSmall = TextStyle(
-        fontFamily = FontFamily(Font(HeadingFamily)),
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
         fontSize = 10.sp,
         letterSpacing = 0.1.sp,

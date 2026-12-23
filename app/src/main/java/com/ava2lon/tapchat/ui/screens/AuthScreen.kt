@@ -1,5 +1,29 @@
 package com.ava2lon.tapchat.ui.screens
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+import androidx.compose.ui.text.input.*
+
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -22,11 +46,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -53,11 +75,9 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     if (state is AuthViewModel.AuthUiState.Loading) isLoading = true
-    if (state is AuthViewModel.AuthUiState.Error) error = state.message
-    if (state is AuthViewModel.AuthUiState.Message) message = state.message
-    if (state is AuthViewModel.AuthUiState.SignedIn) {
-        onAuthenticated(state.accountId)
-    }
+    (state as? AuthViewModel.AuthUiState.Error)?.let { error = it.message }
+    (state as? AuthViewModel.AuthUiState.Message)?.let { message = it.message }
+    (state as? AuthViewModel.AuthUiState.SignedIn)?.let { onAuthenticated(it.accountId) }
 
     val actionLabel = if (isSignUp) "Create account" else "Sign in"
     val toggleLabel = if (isSignUp) "Already have an account? Sign in" else "Don't have an account? Sign up"
@@ -101,7 +121,7 @@ fun AuthScreen(
                     onValueChange = { email = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Email address") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.EmailAddress),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
@@ -111,10 +131,10 @@ fun AuthScreen(
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Password") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    visualTransformation = PasswordVisualTransformation.default
+                    visualTransformation = PasswordVisualTransformation()
                 )
                 Spacer(Modifier.height(12.dp))
                 if (isSignUp) {
@@ -123,10 +143,10 @@ fun AuthScreen(
                         onValueChange = { email = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Confirm password") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
                         leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        visualTransformation = PasswordVisualTransformation.default
+                        visualTransformation = PasswordVisualTransformation()
                     )
                     Spacer(Modifier.height(12.dp))
                 }
@@ -166,8 +186,8 @@ fun AuthScreen(
 
 @Composable
 private fun ErrorChip(message: String) {
-    androidx.compose.material3.Row(
-        modifier = androidx.compose.foundation.layout.Modifier
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -178,7 +198,7 @@ private fun ErrorChip(message: String) {
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = androidx.compose.foundation.layout.Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = message,
             style = TapChatType.bodySmall,
@@ -190,8 +210,8 @@ private fun ErrorChip(message: String) {
 
 @Composable
 private fun InfoChip(message: String) {
-    androidx.compose.material3.Row(
-        modifier = androidx.compose.foundation.layout.Modifier
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -202,7 +222,7 @@ private fun InfoChip(message: String) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = androidx.compose.foundation.layout.Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = message,
             style = TapChatType.bodySmall,

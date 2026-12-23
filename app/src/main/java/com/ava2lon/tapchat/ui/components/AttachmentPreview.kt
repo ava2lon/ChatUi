@@ -1,5 +1,24 @@
 package com.ava2lon.tapchat.ui.components
 
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,7 +79,7 @@ fun AttachmentPreview(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (attachment.type == AttachmentContent.Type.Image) Color.White else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(20.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.width(10.dp))
