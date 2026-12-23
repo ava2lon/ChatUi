@@ -68,7 +68,7 @@ fun NewConversationScreen(
     Column(modifier = modifier.fillMaxSize()) {
         TapChatAppBar(
             title = "New conversation",
-            leadingIcon = Icons.Default.ArrowBack,
+            leadingIcon = Icons.Filled.ArrowBack,
             onLeadingClick = onBack,
             modifier = Modifier
         )
@@ -120,7 +120,7 @@ fun NewConversationScreen(
                 label = { Text(label) },
                 placeholder = { Text(hint) },
                 singleLine = true,
-                leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             )
         }
 
