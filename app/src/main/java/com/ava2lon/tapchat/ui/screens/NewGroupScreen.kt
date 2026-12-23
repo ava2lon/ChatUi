@@ -175,9 +175,7 @@ fun NewGroupScreen(
                                 .fillMaxWidth()
                                 .height(56.dp)
                                 .clickable(onClick = {
-                                    pickContactLauncher.launch(
-                                        Intent(Intent.ACTION_PICK, android.provider.ContactsContract.Contacts.CONTENT_URI)
-                                    )
+                                    pickContactLauncher.launch(null)
                                 }),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -202,7 +200,6 @@ fun NewGroupScreen(
                         }
                     }
                     if (participantsList.isNotEmpty()) {
-                        item {
                             items(
                                 items = participantsList,
                                 key = { it.id }
@@ -235,7 +232,6 @@ fun NewGroupScreen(
                                     )
                                 }
                             }
-                        }
                     } else {
                         item {
                             EmptyState(
@@ -247,7 +243,7 @@ fun NewGroupScreen(
                     }
                 }
 
-                androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
 
                 Button(
                     onClick = {
