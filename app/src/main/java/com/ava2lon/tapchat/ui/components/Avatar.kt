@@ -60,13 +60,14 @@ fun Avatar(
             color = bgColor,
             shape = TapChatShape.Avatar,
             content = {
-            if (imageUrl.isNullOrBlank()) {
+                if (imageUrl.isNullOrBlank()) {
                 Text(
                     text = initial,
                     style = TapChatType.titleMedium,
                     color = textColor,
                     modifier = Modifier.align(Alignment.Center)
                 )
+                }
             }
         )
         if (online) {
