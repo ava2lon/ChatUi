@@ -249,7 +249,7 @@ private fun DeletedMessageIndicator() {
  * Reaction pill row rendered beneath a message bubble with pop animation.
  */
 @Composable
-fun ReactionsChipRow(reactions: List<MessageReaction>) {
+private fun ReactionsChipRow(reactions: List<MessageReaction>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -276,7 +276,7 @@ fun ReactionsChipRow(reactions: List<MessageReaction>) {
  * Single reaction chip with count and "me" highlight.
  */
 @Composable
-fun ReactionChip(
+private fun ReactionChip(
     emoji: String,
     count: Int,
     me: Boolean = false,
@@ -307,7 +307,7 @@ fun ReactionChip(
 /**
  * Model describing a single reaction on a message.
  */
-data class MessageReaction(
+private data class MessageReaction(
     val emoji: String,
     val count: Int,
     val me: Boolean = false
