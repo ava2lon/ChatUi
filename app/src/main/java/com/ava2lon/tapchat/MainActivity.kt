@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                     // Open Google Maps / geo intent to pick a location
                     val mapIntent = Intent(Intent.ACTION_VIEW).apply {
                         data = Uri.parse("geo:0,0?q=TapChat location")
-                        package = "com.google.android.apps.maps"
+                        setPackage("com.google.android.apps.maps")
                     }
                     if (mapIntent.resolveActivity(packageManager) != null) {
                         // We can't get a result back from maps directly; instead open a location chooser
@@ -205,15 +205,15 @@ class MainActivity : ComponentActivity() {
                             arrayOf(Manifest.permission.RECORD_AUDIO),
                             1002
                         )
-                        return@startRecording false
+                    } else {
+                        val success = audioRecorder.startRecording()
+                        if (success) {
+                            isRecording = true
+                            recordingStartTime = System.currentTimeMillis()
+                            recordedFile = null
+                        }
+                        success
                     }
-                    val success = audioRecorder.startRecording()
-                    if (success) {
-                        isRecording = true
-                        recordingStartTime = System.currentTimeMillis()
-                        recordedFile = null
-                    }
-                    success
                 },
                 stopRecording = {
                     val success = audioRecorder.stopRecording()
