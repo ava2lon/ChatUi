@@ -30,7 +30,7 @@ enum class Tab(
 ) {
     Chats("chats", "Chats", Icons.Default.Chat, Icons.Default.Chat),
     Status("status", "Status", Icons.Default.CameraAlt, Icons.Default.CameraAlt),
-    Communities("communities", "Communities", Icons.Default.People, Icons.Default.PeopleAlt1),
+    Communities("communities", "Communities", Icons.Default.People, Icons.Default.Groups),
     Calls("calls", "Calls", Icons.Default.Call, Icons.Default.Call),
     Settings("settings", "Settings", Icons.Default.Settings, Icons.Default.Settings);
 
