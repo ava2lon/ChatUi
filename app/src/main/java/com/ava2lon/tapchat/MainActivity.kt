@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
                 }
 
             // Contact picker
-            val contactLauncher: ActivityResultLauncher<Intent> =
+            val contactLauncher =
                 rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
                     uri?.let { attachmentPickedValue = it }
                 }
