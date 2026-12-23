@@ -103,7 +103,7 @@ fun MessageBubble(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
+                            if (!repliedTo.isNullOrBlank()) {
                                 ReplyPreview(text = repliedTo)
                                 Spacer(Modifier.height(4.dp))
                             }
