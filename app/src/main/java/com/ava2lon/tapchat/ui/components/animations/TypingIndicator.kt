@@ -53,7 +53,7 @@ fun TypingIndicator(
 
     LaunchedEffect(Unit) {
         withFrameNanos { frameTimeMillis ->
-            val t = (frameTimeMillis / 1_000_000_000.0 % 1.4)
+            val t = (frameTimeMillis / 1_000_000_000f % 1.4f)
             dot1 = animateBounce(t - 0.0f)
             dot2 = animateBounce(t - 0.45f)
             dot3 = animateBounce(t - 0.9f)
@@ -85,7 +85,7 @@ private fun animateBounce(phase: Float): Float {
 private fun TypingDot(scale: Float, color: Color) {
     val animatedScale = animateFloatAsState(
         targetValue = scale,
-        animationSpec = tween(durationMillis = 200, easing = androidx.compose.animation.FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = 200, easing = androidx.compose.animation.core.FastOutSlowInEasing)
     )
     Surface(
         modifier = Modifier.size(8.dp),
