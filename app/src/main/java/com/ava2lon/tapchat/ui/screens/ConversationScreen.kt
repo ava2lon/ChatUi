@@ -51,7 +51,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -115,10 +114,7 @@ fun ConversationScreen(
     var isTyping by remember { mutableStateOf(false) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val messages = when (state) {
-        is ConversationViewModel.ConversationUiState.Success -> state.messages
-        else -> emptyList()
-    }
+    val messages = (state as? ConversationViewModel.ConversationUiState.Success)?.messages.orEmpty()
     val error = (state as? ConversationViewModel.ConversationUiState.Error)?.error
     val isLoading = state is ConversationViewModel.ConversationUiState.Loading
 
@@ -242,7 +238,7 @@ fun ConversationScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> {
-                    val grouped = groupMessages(messages)
+                    val grouped = MessageGroup.groupMessages(messages)
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxSize(),
                         state = lazyListState,
