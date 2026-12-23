@@ -93,7 +93,7 @@ fun MessageListItem(
             modifier = Modifier.fillMaxWidth()
         ) {
             if (showSenderName && !isOutgoing && isGroup) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, bottom = 2.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 2.dp)) {
                     Text(
                         text = message.senderId.take(2).uppercase(),
                         style = TapChatType.labelSmall,
@@ -252,7 +252,7 @@ private fun MessageListReactionsChipRow(reactions: List<MessageReaction>) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.Start
     ) {
         reactions.forEachIndexed { index, reaction ->
