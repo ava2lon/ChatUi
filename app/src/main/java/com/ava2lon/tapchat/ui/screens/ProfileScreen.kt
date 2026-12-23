@@ -185,7 +185,7 @@ fun ProfileScreen(
                     }
                 }
 
-                androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.foundation.Modifier.weight(1f))
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
