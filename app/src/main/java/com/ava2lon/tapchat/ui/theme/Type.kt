@@ -19,11 +19,7 @@ import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 
-import androidx.compose.foundation.text.FontFamily
-import androidx.compose.ui.text.Font
-import androidx.compose.ui.text.FontWeight
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
 
@@ -105,7 +101,7 @@ object TapChatType {
 
     val bodyLarge = TextStyle(
         fontFamily = FontFamily(Font(BodyFamily)),
-        fontWeight = FontWeight.Regular,
+        fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         letterSpacing = 0.2.sp,
         lineHeight = 1.5.em
