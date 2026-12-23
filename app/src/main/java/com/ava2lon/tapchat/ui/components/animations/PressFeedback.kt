@@ -3,18 +3,12 @@ package com.ava2lon.tapchat.ui.components.animations
 import androidx.compose.animation.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
-/**
- * Wrapper that adds scale press feedback to any clickable element.
- * When pressed, the content scales down slightly (0.95x) and springs back.
- */
 @Composable
 fun PressFeedback(
     onClick: () -> Unit,
@@ -29,8 +23,8 @@ fun PressFeedback(
     val scale by animateFloatAsState(
         targetValue = if (isPressed) scalePressed else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioHighBouncy,
-            stiffness = Spring.StiffnessHigh
+            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.Spring.StiffnessHigh
         )
     )
 
@@ -47,9 +41,6 @@ fun PressFeedback(
     }
 }
 
-/**
- * Simple scale modifier for use inside clickable elements without wrapping.
- */
 @Composable
 fun PressScale(
     enabled: Boolean = true,
@@ -63,8 +54,8 @@ fun PressScale(
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.95f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioHighBouncy,
-            stiffness = Spring.StiffnessHigh
+            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.Spring.StiffnessHigh
         )
     )
 

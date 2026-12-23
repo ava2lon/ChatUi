@@ -17,11 +17,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Chip
 import androidx.compose.material3.ChipDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,22 +37,13 @@ import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.components.ErrorState
 import com.ava2lon.tapchat.ui.theme.TapChatType
-import com.ava2lon.tapchat.ui.components.animations.PressFeedback
-import com.ava2lon.tapchat.ui.components.animations.ScreenFadeTransition
 import com.ava2lon.tapchat.ui.viewmodel.ChatsViewModel
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material3.Divider
 
-/**
- * Conversation list screen. Reads from Room via ChatsViewModel (local-first)
- * and supports searching the directory to start new conversations.
- *
- * Pinned/archived states are tracked as UI state here. Persisting them to the
- * backend requires additional schema/RPC support that is not yet present, so
- * they are documented as a missing backend requirement rather than faked.
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatsScreen(
     accountId: String,
@@ -64,9 +55,7 @@ fun ChatsScreen(
     var searchQuery by remember { mutableStateOf("") }
     val filter by remember { mutableStateOf<ChatFilter>(ChatFilter.All) }
 
-    // UI-only pinned conversation ids (not yet persisted to backend).
     val pinnedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    // UI-only muted conversation ids
     val mutedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,8 +73,7 @@ fun ChatsScreen(
     val unpinned = conversations.filter { it.id !in pinnedIds }
     val unread = unpinned.filter { it.unreadCount > 0 }
 
-    ScreenFadeTransition {
-        Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().height(72.dp)
@@ -108,7 +96,6 @@ fun ChatsScreen(
             }
         }
 
-        // Filter chips
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
@@ -142,7 +129,6 @@ fun ChatsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 12.dp)
                 ) {
-                    // Pinned section
                     if (filter == ChatFilter.All || filter == ChatFilter.Pinned) {
                         if (pinned.isNotEmpty()) {
                             item {
@@ -155,27 +141,23 @@ fun ChatsScreen(
                             }
                             pinned.forEach { conversation ->
                                 item {
-                                    PressFeedback(
+                                    PressChatRow(
+                                        conversation = conversation,
+                                        pinned = true,
+                                        pinnedIds = pinnedIds,
+                                        mutedIds = mutedIds,
+                                        onTogglePin = { togglePin(it.id) },
                                         onClick = { onConversationClicked(conversation.id) },
-                                        modifier = Modifier
-                                    ) {
-                                        ChatRow(
-                                            conversation = conversation,
-                                            pinned = true,
-                                            pinnedIds = pinnedIds,
-                                            mutedIds = mutedIds,
-                                            onTogglePin = { togglePin(it.id) },
-                                            onArchive = { archive(conversation.id) },
-                                            onMute = { toggleMute(conversation.id) },
-                                            onDelete = { delete(conversation.id) }
-                                        )
-                                    }
+                                        onArchive = { archive(conversation.id) },
+                                        onMute = { toggleMute(it.id) },
+                                        onDelete = { delete(conversation.id) },
+                                        onConversationClicked = onConversationClicked
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // Unread section (when not filtering to pinned)
                     if (filter == ChatFilter.All && unread.isNotEmpty()) {
                         item {
                             Text(
@@ -187,7 +169,7 @@ fun ChatsScreen(
                         }
                         unread.forEach { conversation ->
                             item {
-                                ChatRow(
+                                PressChatRow(
                                     conversation = conversation,
                                     pinned = conversation.id in pinnedIds,
                                     pinnedIds = pinnedIds,
@@ -195,14 +177,14 @@ fun ChatsScreen(
                                     onTogglePin = { togglePin(it.id) },
                                     onClick = { onConversationClicked(conversation.id) },
                                     onArchive = { archive(conversation.id) },
-                                    onMute = { toggleMute(it.id) },
-                                    onDelete = { delete(conversation.id) }
+                                    onMute = { toggleMute(conversation.id) },
+                                    onDelete = { delete(conversation.id) },
+                                    onConversationClicked = onConversationClicked
                                 )
                             }
                         }
                     }
 
-                    // Main list
                     val shown = when (filter) {
                         ChatFilter.All -> unpinned.filter { it.unreadCount == 0 }
                         ChatFilter.Unread -> unread
@@ -210,7 +192,7 @@ fun ChatsScreen(
                     }
                     shown.forEach { conversation ->
                         item {
-                            ChatRow(
+                            PressChatRow(
                                 conversation = conversation,
                                 pinned = conversation.id in pinnedIds,
                                 pinnedIds = pinnedIds,
@@ -219,7 +201,8 @@ fun ChatsScreen(
                                 onClick = { onConversationClicked(conversation.id) },
                                 onArchive = { archive(conversation.id) },
                                 onMute = { toggleMute(conversation.id) },
-                                onDelete = { delete(conversation.id) }
+                                onDelete = { delete(conversation.id) },
+                                onConversationClicked = onConversationClicked
                             )
                         }
                     }
@@ -229,17 +212,15 @@ fun ChatsScreen(
 
         FloatingActionButton(
             onClick = onNewConversation,
-            backgroundColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand,
             containerColor = com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
         ) {
             Icon(imageVector = Icons.Default.Edit, contentDescription = "New message", tint = Color.White)
         }
     }
-    }
 }
 
 @Composable
-fun ChatRow(
+fun PressChatRow(
     conversation: ConversationEntity,
     pinned: Boolean,
     pinnedIds: Set<String>,
@@ -249,29 +230,35 @@ fun ChatRow(
     onArchive: (String) -> Unit,
     onMute: () -> Unit,
     onDelete: (String) -> Unit,
+    onConversationClicked: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val time = formatTime(conversation.updatedAt)
     val avatarUrl: String? = null
     val online = false
+    val muted = conversation.id in mutedIds
 
-    ChatItem(
-        title = conversation.title ?: "Conversation",
-        preview = conversation.lastMessagePreview,
-        time = time,
-        avatarUrl = avatarUrl,
-        unreadCount = conversation.unreadCount,
-        pinned = pinned,
-        muted = conversation.id in mutedIds,
-        online = online,
-        selected = false,
+    com.ava2lon.tapchat.ui.components.animations.PressFeedback(
         onClick = onClick,
-        modifier = modifier
-    )
+        modifier = Modifier
+    ) {
+        com.ava2lon.tapchat.ui.components.ChatItem(
+            title = conversation.title ?: "Conversation",
+            preview = conversation.lastMessagePreview,
+            time = time,
+            avatarUrl = avatarUrl,
+            unreadCount = conversation.unreadCount,
+            pinned = pinned,
+            muted = muted,
+            online = online,
+            selected = false,
+            onClick = onClick,
+            modifier = modifier
+        )
+    }
 }
 
 private fun togglePin(id: String) { }
-
 private fun toggleMute(id: String) { }
 private fun archive(id: String) { }
 private fun delete(id: String) { }

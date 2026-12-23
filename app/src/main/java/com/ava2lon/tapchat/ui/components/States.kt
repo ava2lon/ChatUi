@@ -1,6 +1,4 @@
 package com.ava2lon.tapchat.ui.components
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.padding
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,20 +15,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.ava2lon.tapchat.ui.theme.TapChatType
-import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
+import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatShape
+import com.ava2lon.tapchat.ui.theme.TapChatType
 
-/**
- * Consistent empty, loading and error states used across the app so the
- * experience never feels unfinished.
- */
 @Composable
 fun EmptyState(
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.Inbox,
@@ -103,5 +95,46 @@ fun ErrorState(
         Text(text = message, style = TapChatType.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         TextButton(onClick = onRetry) { Text("Try again") }
+    }
+}
+
+@Composable
+fun AppBar(
+    title: String,
+    subtitle: String? = null,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onLeadingClick: (() -> Unit)? = null,
+    trailingAction: @Composable (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
+        ) {
+            leadingIcon?.let { icon ->
+                IconButton(
+                    onClick = { onLeadingClick?.invoke() },
+                    enabled = onLeadingClick != null
+                ) {
+                    Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = TapChatType.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                subtitle?.let {
+                    Text(text = it, style = TapChatType.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            trailingAction?.invoke()
+        }
     }
 }

@@ -1,9 +1,10 @@
 package com.ava2lon.tapchat.ui.navigation
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,15 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
-import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 
-/**
- * WhatsApp-style bottom navigation with active-state tint and a subtle
- * elevation separation from content. Each tab includes a content description
- * for accessibility.
- */
 @Composable
 fun TapChatBottomNavigation(
     selectedTab: Tab,
@@ -36,7 +31,7 @@ fun TapChatBottomNavigation(
         modifier = modifier
             .fillMaxSize()
             .height(80.dp)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = 6.dp, horizontal = 4.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
         Row(
@@ -57,18 +52,19 @@ fun TapChatBottomNavigation(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        val activeIcon = tab.activeIcon ?: tab.icon
                         Icon(
-                            imageVector = tab.icon,
+                            imageVector = activeIcon,
                             contentDescription = null,
-                            tint = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (selected) TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
                         )
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = tab.label,
                             style = TapChatType.labelSmall,
-                            color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp)
+                            color = if (selected) TapChatPalette.Brand else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 2.dp)
                         )
                     }
                 }

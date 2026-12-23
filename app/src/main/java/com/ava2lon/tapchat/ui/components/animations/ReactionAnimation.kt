@@ -5,14 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 
-/**
- * Reaction chip scale-pop animation. When a reaction is added, the chip scales
- * up and settles (WhatsApp/Telegram style).
- */
 @Composable
 fun ReactionAnimation(
     visible: Boolean = true,
@@ -23,16 +18,10 @@ fun ReactionAnimation(
     val scale by animateFloatAsState(
         targetValue = if (trigger) 1.2f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.Spring.StiffnessMedium
         )
     )
-
-    LaunchedEffect(trigger) {
-        if (trigger) {
-            // No-op; the spring handles the visual pop
-        }
-    }
 
     Box(
         modifier = modifier.scale(scale)
@@ -41,9 +30,6 @@ fun ReactionAnimation(
     }
 }
 
-/**
- * Reaction added toast-style floating animation. Emoji floats up and fades.
- */
 @Composable
 fun ReactionAddedFloat(
     visible: Boolean,
@@ -54,11 +40,11 @@ fun ReactionAddedFloat(
 
     val y by animateFloatAsState(
         targetValue = -40f,
-        animationSpec = tween(durationMillis = 600, easing = FastOutLinearInEasing)
+        animationSpec = tween(durationMillis = 600, easing = androidx.compose.animation.FastOutLinearInEasing)
     )
     val alpha by animateFloatAsState(
         targetValue = 0f,
-        animationSpec = tween(durationMillis = 600, easing = FastOutLinearInEasing)
+        animationSpec = tween(durationMillis = 600, easing = androidx.compose.animation.FastOutLinearInEasing)
     )
 
     Box(

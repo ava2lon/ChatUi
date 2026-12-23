@@ -20,20 +20,17 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.theme.TapChatType
-import com.ava2lon.tapchat.ui.components.TapChatAppBar
+import com.ava2lon.tapchat.ui.components.AppBar
 
-/**
- * Calls screen. Call history and quick voice/video call actions.
- */
 @Composable
 fun CallsScreen(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        TapChatAppBar(
+        AppBar(
             title = "Calls",
             trailingAction = {
-                IconButton(onClick = { /* new call - opens dialer */ }) {
+                IconButton(onClick = { /* new call */ }) {
                     Icon(
                         imageVector = Icons.Default.AddCall,
                         contentDescription = null,
@@ -44,7 +41,6 @@ fun CallsScreen(
             modifier = Modifier
         )
 
-        // Recent calls section header
         Text(
             text = "Recent",
             style = TapChatType.labelSmall,
@@ -58,7 +54,6 @@ fun CallsScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Quick actions
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)

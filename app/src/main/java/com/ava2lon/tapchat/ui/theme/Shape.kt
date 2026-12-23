@@ -3,10 +3,6 @@ package com.ava2lon.tapchat.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
-/**
- * Consistent, premium rounding across cards, bubbles, dialogs and inputs.
- * Larger containers use a softer radius; small interactive elements stay crisp.
- */
 object TapChatShape {
     val Full = RoundedCornerShape(28.dp)
     val Large = RoundedCornerShape(20.dp)
@@ -16,4 +12,5 @@ object TapChatShape {
     val Chip = RoundedCornerShape(10.dp)
     val Pill = RoundedCornerShape(20.dp)
     val BottomSheet = RoundedCornerShape(24.dp)
+    val Avatar = RoundedCornerShape(500.dp)
 }

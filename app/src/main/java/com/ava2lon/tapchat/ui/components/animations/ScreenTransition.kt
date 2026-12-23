@@ -6,16 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
-/**
- * Screen-level fade transition. Use when navigating between screens
- * to avoid abrupt appearance changes.
- */
 @Composable
 fun ScreenFadeTransition(
     content: @Composable () -> Unit,
     animationSpec: AnimationSpec<Float> = tween(
         durationMillis = 250,
-        easing = FastOutSlowInEasing
+        easing = androidx.compose.animation.FastOutSlowInEasing
     ),
     modifier: Modifier = Modifier
 ) {
@@ -31,17 +27,13 @@ fun ScreenFadeTransition(
     }
 }
 
-/**
- * Screen-level slide transition. Content slides up from the bottom.
- * Used for bottom-sheet style screens and modal overlays.
- */
 @Composable
 fun ScreenSlideTransition(
     visible: Boolean = true,
     content: @Composable () -> Unit,
     animationSpec: AnimationSpec<Float> = spring(
-        dampingRatio = Spring.DampingRatioHighBouncy,
-        stiffness = Spring.StiffnessMedium
+        dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
+        stiffness = androidx.compose.animation.Spring.StiffnessMedium
     ),
     modifier: Modifier = Modifier
 ) {
@@ -65,9 +57,6 @@ fun ScreenSlideTransition(
     }
 }
 
-/**
- * FAB scale interaction - scales down on press, springs back on release.
- */
 @Composable
 fun FabInteraction(
     onClick: () -> Unit,

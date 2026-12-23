@@ -1,17 +1,13 @@
 package com.ava2lon.tapchat.ui.screens
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 
 import androidx.compose.foundation.layout.Box
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,17 +17,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -40,11 +35,9 @@ import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.viewmodel.AuthViewModel
+import com.ava2lon.tapchat.ui.components.LoadingState
+import com.ava2lon.tapchat.ui.components.ErrorState
 
-/**
- * Sign in / sign up screen. Premium, centered card with clear validation and
- * password-reset path. Connects to AuthViewModel / Supabase Auth.
- */
 @Composable
 fun AuthScreen(
     viewModel: AuthViewModel,
@@ -56,7 +49,7 @@ fun AuthScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    val state = viewModel.uiState.collectAsStateWithLifecycle().value
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     var isLoading by remember { mutableStateOf(false) }
     if (state is AuthViewModel.AuthUiState.Loading) isLoading = true
@@ -85,7 +78,7 @@ fun AuthScreen(
                     modifier = Modifier.align(Alignment.Center).size(30.dp))
             }
             Spacer(Modifier.height(24.dp))
-            Text(text = "TapChat", style = com.ava2lon.tapchat.ui.theme.TapChatType.displaySmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = "TapChat", style = TapChatType.displaySmall, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(8.dp))
             Text(text = "Messaging that feels like home.", style = TapChatType.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(32.dp))
@@ -108,7 +101,7 @@ fun AuthScreen(
                     onValueChange = { email = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Email address") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.EmailAddress),
                     singleLine = true,
                     leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
@@ -118,32 +111,54 @@ fun AuthScreen(
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword),
                     singleLine = true,
-                    leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    visualTransformation = PasswordVisualTransformation.default
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween
-                ) {
-                    if (!isSignUp) {
-                        TextButton(onClick = { /* password reset */ }) { Text("Forgot password?") }
-                    }
+                if (isSignUp) {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Confirm password") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword),
+                        singleLine = true,
+                        leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        visualTransformation = PasswordVisualTransformation.default
+                    )
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = {
-                        if (isSignUp) viewModel.signUp(email, password) else viewModel.signIn(email, password)
+                        if (isSignUp) {
+                            viewModel.signUp(email, password)
+                        } else {
+                            viewModel.signIn(email, password)
+                        }
                     },
-                    enabled = !isLoading && email.isNotBlank() && password.isNotEmpty(),
+                    enabled = email.isNotBlank() && password.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isLoading) "Please wait…" else actionLabel)
+                    Text(if (isLoading) "Signing in..." else actionLabel)
                 }
-                Spacer(Modifier.height(16.dp))
-                TextButton(onClick = { isSignUp = !isSignUp }) { Text(toggleLabel) }
+                Spacer(Modifier.height(12.dp))
+                TextButton(
+                    onClick = {
+                        error = null
+                        message = null
+                        viewModel.sendPasswordReset(email)
+                    }
+                ) {
+                    Text("Forgot password?", style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.height(20.dp))
+                TextButton(
+                    onClick = { isSignUp = !isSignUp }
+                ) {
+                    Text(toggleLabel, style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
@@ -151,26 +166,48 @@ fun AuthScreen(
 
 @Composable
 private fun ErrorChip(message: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    androidx.compose.material3.Row(
+        modifier = androidx.compose.foundation.layout.Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        Icon(imageVector = Icons.Default.ErrorOutline, contentDescription = null,
-            tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text = message, style = TapChatType.labelSmall, color = MaterialTheme.colorScheme.error)
+        Icon(
+            imageVector = Icons.Default.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = androidx.compose.foundation.layout.Modifier.width(8.dp))
+        Text(
+            text = message,
+            style = TapChatType.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
 @Composable
 private fun InfoChip(message: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    androidx.compose.material3.Row(
+        modifier = androidx.compose.foundation.layout.Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        Icon(imageVector = Icons.Default.Info, contentDescription = null,
-            tint = Brand, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text = message, style = TapChatType.labelSmall, color = Brand)
+        Icon(
+            imageVector = Icons.Default.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = androidx.compose.foundation.layout.Modifier.width(8.dp))
+        Text(
+            text = message,
+            style = TapChatType.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

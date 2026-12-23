@@ -13,10 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Chip
-import androidx.compose.material3.ChipDefaults
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.components.Avatar
+import com.ava2lon.tapchat.ui.components.DiscoveryChip
+import com.ava2lon.tapchat.ui.components.DiscoveryType
 import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.components.ErrorState
@@ -203,39 +202,4 @@ fun ContactPickerScreen(
             }
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DiscoveryChip(
-    label: String,
-    value: DiscoveryType,
-    current: DiscoveryType,
-    onClick: (DiscoveryType) -> Unit
-) {
-    val selected = current == value
-    Chip(
-        onClick = { onClick(value) },
-        selected = selected,
-        modifier = Modifier,
-        colors = ChipDefaults.colors(
-            containerColor = if (selected) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = Brand.copy(alpha = 0.15f)
-        )
-    ) {
-        Text(text = label, color = if (selected) Brand else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-private enum class DiscoveryType {
-    Name,
-    Phone,
-    Username;
-
-    val label: String
-        get() = when (this) {
-            Name -> "Name"
-            Phone -> "Phone"
-            Username -> "Username"
-        }
 }

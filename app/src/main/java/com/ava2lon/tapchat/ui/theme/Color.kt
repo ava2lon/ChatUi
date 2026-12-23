@@ -3,44 +3,42 @@ package com.ava2lon.tapchat.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Premium design-system palette for TapChat.
- *
- * Inspired by WhatsApp's conversational simplicity and Telegram's refined
- * density, expressed through Material 3 dynamic color roles. All colors are
- * fixed brand values so the app looks identical on every device regardless of
- * wallpaper-based dynamic color.
+ * TapChat design system palette.
+ * Brand: WhatsApp-inspired teal-green (#075E54).
+ * Light and dark themes with fixed brand values for consistent look across devices.
  */
 object TapChatColor {
-    // Brand. A deep, premium teal-green that signals messaging trust.
-    val Brand = Color(0xFF00A884)
-    val BrandContainer = Color(0xCC00A884)
-    val BrandOnContainer = Color.Black
+    // Brand. WhatsApp-inspired teal-green.
+    val Brand = Color(0xFF075E54)
+    val BrandDark = Color(0xFF128C7E)
+    val BrandLight = Color(0xFFE7F4F3)
+    val BrandOnContainer = Color.White
 
     // Light theme
     object Light {
-        val Background = Color(0xFFF7F9F8)
+        val Background = Color(0xFFF0F2F2)
         val Surface = Color.White
         val SurfaceVariant = Color(0xFFE7EFEC)
         val SurfaceDim = Color(0xFFD7E2DF)
 
-        val OnBackground = Color(0xFF1C2B29)
-        val OnSurface = Color(0xFF1C2B29)
-        val OnSurfaceVariant = Color(0xFF425854)
+        val OnBackground = Color(0xFF0B1414)
+        val OnSurface = Color(0xFF0B1414)
+        val OnSurfaceVariant = Color(0xFF4A5A58)
 
         val Primary = Brand
-        val PrimaryContainer = Color(0xCCE7F5F0)
+        val PrimaryContainer = Color(0xFFCCF4F2)
         val OnPrimary = Color.White
-        val OnPrimaryContainer = Color(0xFF003B2E)
+        val OnPrimaryContainer = Color(0xFF00332E)
 
         val Secondary = Color(0xFF3D5A55)
         val SecondaryContainer = Color(0xFFD7E2DF)
         val OnSecondary = Color.White
-        val OnSecondaryContainer = Color(0xFF1C2B29)
+        val OnSecondaryContainer = Color(0xFF0B1414)
 
         val Tertiary = Color(0xFF456360)
         val TertiaryContainer = Color(0xFFD7E2DF)
         val OnTertiary = Color.White
-        val OnTertiaryContainer = Color(0xFF1C2B29)
+        val OnTertiaryContainer = Color(0xFF0B1414)
 
         val Error = Color(0xFFB3261E)
         val ErrorContainer = Color(0xFFF9DEDA)
@@ -67,12 +65,15 @@ object TapChatColor {
         val Online = Color(0xFF22C55E)
         val Offline = Color(0xFF94A3B8)
         val Typing = Secondary
+
+        // Placeholder / skeleton
+        val Shimmer = Color(0xFFE2E8E8)
     }
 
     // Dark theme
     object Dark {
-        val Background = Color(0xFF0B1110)
-        val Surface = Color(0xFF111817)
+        val Background = Color(0xFF0A1110)
+        val Surface = Color(0xFF0F1716)
         val SurfaceVariant = Color(0xFF1C2523)
         val SurfaceDim = Color(0xFF131B1A)
 
@@ -80,7 +81,7 @@ object TapChatColor {
         val OnSurface = Color(0xFFE7EFEC)
         val OnSurfaceVariant = Color(0xFF9FB8B2)
 
-        val Primary = Color(0xFF34D399)
+        val Primary = Color(0xFF128C7E)
         val PrimaryContainer = Color(0xFF004A37)
         val OnPrimary = Color.Black
         val OnPrimaryContainer = Color(0xFF9FF7E8)
@@ -118,5 +119,7 @@ object TapChatColor {
         val Online = Color(0xFF22C55E)
         val Offline = Color(0xFF64748B)
         val Typing = Secondary
+
+        val Shimmer = Color(0xFF2A3E3C)
     }
 }

@@ -7,10 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
-/**
- * Animated message appearance with fade + slide up.
- * Used when new messages animate into the conversation list.
- */
 @Composable
 fun MessageAppearanceAnimation(
     visible: Boolean = true,
@@ -23,7 +19,7 @@ fun MessageAppearanceAnimation(
         animationSpec = tween(
             durationMillis = 300,
             delayMillis = delayMillis,
-            easing = FastOutSlowInEasing
+            easing = androidx.compose.animation.FastOutSlowInEasing
         )
     )
     val slideY by animateFloatAsState(
@@ -31,7 +27,7 @@ fun MessageAppearanceAnimation(
         animationSpec = tween(
             durationMillis = 300,
             delayMillis = delayMillis,
-            easing = FastOutSlowInEasing
+            easing = androidx.compose.animation.FastOutSlowInEasing
         )
     )
 
@@ -44,10 +40,6 @@ fun MessageAppearanceAnimation(
     }
 }
 
-/**
- * Staggered message list animation - each message appears with increasing delay.
- * Call with index = position in list.
- */
 @Composable
 fun StaggeredMessageItem(
     index: Int,

@@ -1,8 +1,5 @@
 package com.ava2lon.tapchat.ui.components
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.text.style.TextOverflow
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,17 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
@@ -32,10 +27,6 @@ import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 
-/**
- * A single conversation row. Shows avatar, title, preview snippet, timestamp,
- * unread badge and pinned/muted status. Designed for dense list rendering.
- */
 @Composable
 fun ChatItem(
     title: String,
@@ -53,7 +44,7 @@ fun ChatItem(
     val itemModifier = Modifier
         .then(modifier)
         .fillMaxWidth()
-        .height(72.dp)
+        .height(76.dp)
         .padding(horizontal = 16.dp, vertical = 6.dp)
         .background(
             color = if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
@@ -69,9 +60,9 @@ fun ChatItem(
             Avatar(
                 imageUrl = avatarUrl,
                 displayName = title,
-                size = 44.dp,
+                size = 48.dp,
                 online = online,
-                selected = selected
+                modifier = Modifier
             )
 
             Spacer(Modifier.width(12.dp))
@@ -89,9 +80,9 @@ fun ChatItem(
                             text = title,
                             style = TapChatType.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier
-                                .width(160.dp)
+                                .width(150.dp)
                                 .wrapContentWidth()
                                 .padding(end = 4.dp)
                         )
@@ -135,51 +126,38 @@ fun ChatItem(
 
 @Composable
 private fun PinChip() {
-    Box(
-        modifier = Modifier
-            .size(16.dp)
-            .background(Brand, TapChatShape.Chip)
-            .padding(2.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Default.PushPin,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(10.dp)
-        )
-    }
+    Icon(
+        imageVector = Icons.Default.PushPin,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp)
+    )
 }
 
 @Composable
 private fun MuteChip() {
-    Box(
-        modifier = Modifier
-            .size(16.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant, TapChatShape.Chip)
-            .padding(2.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Default.NotificationsOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(10.dp)
-        )
-    }
+    Icon(
+        imageVector = Icons.Default.VolumeOff,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp)
+    )
 }
 
 @Composable
-private fun UnreadBadge(count: Int) {
-    val text = if (count > 99) "99+" else count.toString()
+fun UnreadBadge(count: Int) {
     Box(
         modifier = Modifier
-            .size(24.dp)
-            .background(Brand, CircleShape)
+            .background(Brand, TapChatShape.Full)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
-            text = text,
+            text = count.coerceAtMost(99).toString(),
             style = TapChatType.labelSmall,
             color = Color.White,
             modifier = Modifier.align(Alignment.Center)
         )
     }
 }
+
+private val Alignment = androidx.compose.ui.Alignment.Center

@@ -17,10 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 
-/**
- * Animated waveform visualization for voice recording.
- * Bars animate up/down to simulate audio levels.
- */
 @Composable
 fun WaveformAnimation(
     visible: Boolean = true,
@@ -53,7 +49,7 @@ fun WaveformAnimation(
         states.forEachIndexed { index, level ->
             val animatedHeight = animateFloatAsState(
                 targetValue = level.value * 24.dp,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioHighBouncy, stiffness = Spring.StiffnessMedium)
+                animationSpec = spring(dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy, stiffness = androidx.compose.animation.Spring.StiffnessMedium)
             )
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier

@@ -7,11 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.ava2lon.tapchat.ui.theme.TapChatShape
+import androidx.compose.material3.MaterialTheme
 
-/**
- * Bottom sheet slide-up transition. Content slides up from the bottom edge
- * with a slight scale and fade (Telegram/WhatsApp style).
- */
 @Composable
 fun BottomSheetTransition(
     visible: Boolean = true,
@@ -21,8 +18,8 @@ fun BottomSheetTransition(
     val y by animateFloatAsState(
         targetValue = if (visible) 0f else 60f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioHighBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.Spring.StiffnessMedium
         )
     )
     val alpha by animateFloatAsState(
@@ -32,8 +29,8 @@ fun BottomSheetTransition(
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.95f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioHighBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.Spring.DampingRatioHighBouncy,
+            stiffness = androidx.compose.animation.Spring.StiffnessMedium
         )
     )
 
@@ -50,9 +47,6 @@ fun BottomSheetTransition(
     }
 }
 
-/**
- * Dismissible overlay dim that fades in/out behind bottom sheets and dialogs.
- */
 @Composable
 fun SheetOverlayDim(
     visible: Boolean = true,
@@ -69,7 +63,7 @@ fun SheetOverlayDim(
             modifier = modifier
                 .fillMaxSize()
                 .alpha(alpha)
-                .background(androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
                 .clickable(onClick = onClick)
         )
     }

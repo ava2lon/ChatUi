@@ -19,10 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
 
-/**
- * Animated typing indicator with three bouncing dots (WhatsApp/Telegram style).
- * Shows when a contact is typing.
- */
 @Composable
 fun TypingIndicator(
     visible: Boolean = true,
@@ -68,7 +64,7 @@ private fun animateBounce(phase: Float): Float {
 private fun TypingDot(scale: Float, color: Color) {
     val animatedScale = animateFloatAsState(
         targetValue = scale,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+        animationSpec = tween(durationMillis = 200, easing = androidx.compose.animation.FastOutSlowInEasing)
     )
     Surface(
         modifier = Modifier.size(8.dp),

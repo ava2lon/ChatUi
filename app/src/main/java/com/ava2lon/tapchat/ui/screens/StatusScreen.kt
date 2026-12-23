@@ -1,0 +1,90 @@
+package com.ava2lon.tapchat.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.ava2lon.tapchat.ui.components.Avatar
+import com.ava2lon.tapchat.ui.components.EmptyState
+import com.ava2lon.tapchat.ui.theme.TapChatType
+import com.ava2lon.tapchat.ui.components.AppBar
+
+@Composable
+fun StatusScreen(
+    accountId: String,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        AppBar(
+            title = "Status",
+            subtitle = "Status updates from your contacts",
+            trailingAction = {
+                IconButton(onClick = { /* add status */ }) {
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
+            modifier = Modifier
+        )
+
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth().height(100.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Avatar(
+                    imageUrl = null,
+                    displayName = "You",
+                    size = 56.dp,
+                    online = true,
+                    onClick = { /* view own status */ }
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "My Status",
+                        style = TapChatType.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Tap to add a status update",
+                        style = TapChatType.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "Viewed updates",
+            style = TapChatType.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, top = 16.dp, bottom = 8.dp)
+        )
+
+        EmptyState(
+            title = "No updates yet",
+            description = "When your contacts post updates, they'll appear here.",
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}

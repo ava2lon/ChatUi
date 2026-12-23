@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -38,22 +37,23 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.data.local.MessageEntity
 import com.ava2lon.tapchat.ui.components.AttachmentBottomSheet
 import com.ava2lon.tapchat.ui.components.AttachmentContent
+import com.ava2lon.tapchat.ui.components.AttachmentPreview
 import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.components.DateSeparator
 import com.ava2lon.tapchat.ui.components.EmptyState
-import com.ava2lon.tapchat.ui.components.ErrorState
 import com.ava2lon.tapchat.ui.components.EmojiPicker
-import com.ava2lon.tapchat.ui.components.LoadingState
 import com.ava2lon.tapchat.ui.components.MessageActionSheet
-import com.ava2lon.tapchat.ui.components.MessageComposer
-import com.ava2lon.tapchat.ui.components.MessageListItem
+import com.ava2lon.tapchat.ui.components.ErrorState
+import com.ava2lon.tapchat.ui.components.LoadingState
+import com.ava2lon.tapchat.ui.components.MessageInput
+import com.ava2lon.tapchat.ui.components.MessageBubble
+import com.ava2lon.tapchat.ui.components.MessageStatus
 import com.ava2lon.tapchat.ui.components.ScrollToLatestButton
 import com.ava2lon.tapchat.ui.components.VoiceRecorder
 import com.ava2lon.tapchat.ui.components.animations.BottomSheetTransition
 import com.ava2lon.tapchat.ui.components.animations.MessageAppearanceAnimation
 import com.ava2lon.tapchat.ui.components.animations.ScreenFadeTransition
 import com.ava2lon.tapchat.ui.components.animations.TypingIndicator
-import com.ava2lon.tapchat.ui.components.animations.WaveformAnimation
 import com.ava2lon.tapchat.ui.navigation.AttachmentPickerApi
 import com.ava2lon.tapchat.ui.navigation.VoiceRecordingApi
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
@@ -65,19 +65,6 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Conversation screen. WhatsApp/Telegram-quality message list with branded
- * outgoing bubbles, surface incoming bubbles, delivery/read states, reply
- * previews, edited/deleted indicators, date separators, reactions and a
- * sticky composer that behaves correctly when the keyboard opens/closes.
- *
- * Animations:
- *   - Staggered message appearance (fade + slide up)
- *   - Animated typing indicator
- *   - Animated voice recording waveform
- *   - Bottom sheet slide-up for attachment picker
- *   - Screen fade transition on load
- */
 @Composable
 fun ConversationScreen(
     accountId: String,
@@ -119,7 +106,6 @@ fun ConversationScreen(
             }
     }
 
-    // Handle attachment picked from the system picker
     LaunchedEffect(attachmentResultUri) {
         attachmentResultUri?.let { uri ->
             attachmentResultUri = null
@@ -131,9 +117,7 @@ fun ConversationScreen(
                 contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
                     sizeBytes = fd.size
                 }
-            } catch (e: Exception) {
-                // size unknown
-            }
+            } catch (e: Exception) { }
             try {
                 val input: InputStream = contentResolver.openInputStream(uri) ?: return@LaunchedEffect
                 input.use {
@@ -145,14 +129,11 @@ fun ConversationScreen(
                         caption = ""
                     )
                 }
-            } catch (e: Exception) {
-                // attachment could not be queued; error shown via ViewModel state
-            }
+            } catch (e: Exception) { }
             showAttachmentSheet = false
         }
     }
 
-    // Sync voice recording state
     LaunchedEffect(voiceRecordingApi.isRecording) {
         if (voiceRecordingApi.isRecording && !isVoiceRecording) {
             isVoiceRecording = true
@@ -202,16 +183,11 @@ fun ConversationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clickable(onClick = {
-                            // Open message search for this conversation
-                        }).size(32.dp))
+                        modifier = Modifier.clickable(onClick = { }).size(32.dp))
                     Spacer(Modifier.width(12.dp))
                     Icon(imageVector = Icons.Default.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clickable(onClick = {
-                            // Start video call - open dialer
-                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                data = Uri.parse("tel:")
-                            }
+                            val intent = Intent(Intent.ACTION_DIAL).apply { data = Uri.parse("tel:") }
                             if (intent.resolveActivity(context.packageManager) != null) {
                                 context.startActivity(intent)
                             }
@@ -219,10 +195,7 @@ fun ConversationScreen(
                     Spacer(Modifier.width(12.dp))
                     Icon(imageVector = Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.clickable(onClick = {
-                            // Start voice call - open dialer
-                            val intent = Intent(Intent.ACTION_DIAL).apply {
-                                data = Uri.parse("tel:")
-                            }
+                            val intent = Intent(Intent.ACTION_DIAL).apply { data = Uri.parse("tel:") }
                             if (intent.resolveActivity(context.packageManager) != null) {
                                 context.startActivity(intent)
                             }
@@ -233,7 +206,6 @@ fun ConversationScreen(
                 }
             }
 
-            // Typing indicator
             TypingIndicator(visible = isTyping)
 
             when {
@@ -262,17 +234,20 @@ fun ConversationScreen(
                                 is MessageGroup.Message -> {
                                     val isFirstInGroup = item.positionInGroup == 0
                                     val isGroup = false
-                                    // Staggered appearance animation per message index
                                     MessageAppearanceAnimation(
                                         visible = true,
                                         delayMillis = (index * 40).coerceAtMost(400)
                                     ) {
-                                        MessageListItem(
-                                            message = item.message,
+                                        MessageBubble(
+                                            message = item.message.body,
                                             accountId = accountId,
-                                            isGroup = isGroup,
-                                            showSenderName = isFirstInGroup && isGroup,
+                                            senderId = item.message.senderId,
+                                            time = formatTime(item.message.createdAt),
                                             status = viewModel.statusFor(item.message.syncState),
+                                            isEdited = item.message.editedAt != null,
+                                            isDeleted = item.message.deletedAt != null,
+                                            repliedTo = null,
+                                            reactions = emptyList(),
                                             onLongClick = { showActionSheet = true },
                                             modifier = Modifier
                                                 .padding(vertical = if (isFirstInGroup) 0.dp else 2.dp)
@@ -290,7 +265,6 @@ fun ConversationScreen(
                 }
             }
 
-            // Staged attachment preview row
             stagedAttachment?.let { attachment ->
                 AttachmentPreview(
                     attachment = attachment,
@@ -319,15 +293,15 @@ fun ConversationScreen(
                     }
                 )
             } else {
-                MessageComposer(
+                MessageInput(
                     draft = draft,
                     onDraftChange = {
                         draft = it
-                        viewModel.setDraft(it)
+                        viewModel.updateDraft(it)
                     },
                     onSend = {
                         draft = ""
-                        viewModel.setDraft("")
+                        viewModel.updateDraft("")
                         viewModel.sendMessage()
                     },
                     onAttach = { showAttachmentSheet = true },
@@ -336,7 +310,6 @@ fun ConversationScreen(
                 )
             }
 
-            // Emoji picker overlay
             if (showEmojiPicker) {
                 EmojiPicker(
                     onEmojiSelected = { emoji ->
@@ -346,7 +319,6 @@ fun ConversationScreen(
                 )
             }
 
-            // Attachment bottom sheet overlay with slide-up transition
             BottomSheetTransition(
                 visible = showAttachmentSheet
             ) {
@@ -360,7 +332,6 @@ fun ConversationScreen(
                 )
             }
 
-            // Message long-press action sheet with slide-up transition
             BottomSheetTransition(
                 visible = showActionSheet
             ) {
@@ -369,9 +340,7 @@ fun ConversationScreen(
                     onCopy = { showActionSheet = false },
                     onForward = { showActionSheet = false },
                     onEdit = { showActionSheet = false },
-                    onDelete = {
-                        showActionSheet = false
-                    },
+                    onDelete = { showActionSheet = false },
                     onSelect = { showActionSheet = false }
                 )
             }
@@ -379,10 +348,6 @@ fun ConversationScreen(
     }
 }
 
-/**
- * Groups consecutive messages into date separators and message items so the
- * LazyColumn can render date dividers and collapse same-sender runs.
- */
 private sealed class MessageGroup {
     abstract val key: String
     data class Date(val date: String) : MessageGroup() {
@@ -429,4 +394,8 @@ private sealed class MessageGroup {
 
 private fun dateKey(millis: Long): String {
     return DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()).format(Date(millis))
+}
+
+private fun formatTime(millis: Long): String {
+    return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
 }

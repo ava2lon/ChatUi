@@ -20,19 +20,15 @@ import androidx.compose.ui.unit.dp
 import com.ava2lon.tapchat.ui.components.Avatar
 import com.ava2lon.tapchat.ui.components.EmptyState
 import com.ava2lon.tapchat.ui.theme.TapChatType
-import com.ava2lon.tapchat.ui.components.TapChatAppBar
+import com.ava2lon.tapchat.ui.components.AppBar
 
-/**
- * Communities screen. Telegram-style community and channel discovery.
- * Backed by the directory/group repositories in the data layer.
- */
 @Composable
 fun CommunitiesScreen(
     onCreateChannel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        TapChatAppBar(
+        AppBar(
             title = "Communities",
             subtitle = "Groups and channels",
             trailingAction = {
@@ -47,7 +43,6 @@ fun CommunitiesScreen(
             modifier = Modifier
         )
 
-        // Discover communities section
         Text(
             text = "Discover communities",
             style = TapChatType.labelSmall,
@@ -61,7 +56,6 @@ fun CommunitiesScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Create community action
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)

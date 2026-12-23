@@ -1,9 +1,5 @@
 package com.ava2lon.tapchat.ui.components
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,117 +17,139 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ava2lon.tapchat.ui.components.animations.PressFeedback
+import com.ava2lon.tapchat.ui.components.animations.ReactionAnimation
 import com.ava2lon.tapchat.ui.theme.TapChatPalette
 import com.ava2lon.tapchat.ui.theme.TapChatShape
 import com.ava2lon.tapchat.ui.theme.TapChatType
 import com.ava2lon.tapchat.ui.theme.TapChatPalette.Brand
-
 import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
-/**
- * A single message bubble with sender name, body, timestamp, delivery/read
- * status and optional reply context. Outgoing bubbles align right and brand-
- * colored; incoming align left on a surface bubble.
- */
 @Composable
 fun MessageBubble(
     message: String,
-    senderName: String? = null,
+    accountId: String,
+    senderId: String,
     time: String? = null,
-    isOutgoing: Boolean = false,
     status: MessageStatus = MessageStatus.Sent,
+    isEdited: Boolean = false,
+    isDeleted: Boolean = false,
     repliedTo: String? = null,
+    reactions: List<MessageReaction> = emptyList(),
     onLongClick: (() -> Unit)? = null,
+    onReply: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isOutgoing = senderId == accountId
     val bubbleColor = if (isOutgoing) Brand else TapChatPalette.IncomingBubble()
     val textColor = if (isOutgoing) TapChatPalette.TextOnBubble() else MaterialTheme.colorScheme.onSurface
-    val border = if (isOutgoing) null else TapChatPalette.IncomingBubbleBorder()
+    val statusColor = if (isOutgoing) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
 
-    val contentModifier = Modifier
-        .then(modifier)
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 4.dp)
-        .padding(
-            start = if (isOutgoing) 64.dp else 8.dp,
-            end = if (isOutgoing) 8.dp else 64.dp
-        )
-        .wrapContentWidth()
-
-    Box(modifier = contentModifier) {
-        Row(
-            modifier = Modifier
-                .width(IncomingBubbleMaxWidth)
-            ,
-            horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start
+    Box(
+        modifier = modifier
+            .then(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
+            Row(
                 modifier = Modifier
-                    .background(bubbleColor)
-                    .border(if (border == null) 0.dp else 0.5.dp, border ?: Color.Transparent, TapChatShape.Message)
-                    .clip(TapChatShape.Message)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = if (isOutgoing) Arrangement.End else Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                repliedTo?.let {
-                    ReplyPreview(text = it)
-                    Spacer(Modifier.height(4.dp))
-                }
-                Text(
-                    text = message,
-                    style = TapChatType.bodyMedium,
-                    color = textColor,
-                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 14.dp)
-                        .wrapContentWidth(),
-                    maxLines = 7,
-                    overflow = TextOverflow.Clip
-                )
-                if (senderName != null && !isOutgoing) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = senderName,
-                        style = TapChatType.labelSmall,
-                        color = TapChatPalette.Typing(),
-                        modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
-                    )
-                }
-                Row(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
-                        .wrapContentWidth()
+                        .weight(1f)
+                        .background(bubbleColor)
+                        .clip(TapChatShape.Message)
                 ) {
-                    if (time != null) {
-                        Text(
-                            text = time,
-                            style = TapChatType.labelSmall,
-                            color = if (isOutgoing) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
+                    PressFeedback(
+                        onClick = { /* tap to select */ },
+                        modifier = Modifier.fillMaxWidth().clip(TapChatShape.Message)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // Reply preview
+                            if (repliedTo.isNotBlank()) {
+                                ReplyPreview(text = repliedTo)
+                                Spacer(Modifier.height(4.dp))
+                            }
+
+                            if (isDeleted) {
+                                DeletedMessageIndicator()
+                            } else {
+                                Text(
+                                    text = message,
+                                    style = TapChatType.bodyMedium,
+                                    color = textColor,
+                                    modifier = Modifier
+                                        .padding(vertical = 10.dp, horizontal = 14.dp)
+                                        .wrapContentWidth(),
+                                    maxLines = 7,
+                                    overflow = TextOverflow.Clip
+                                )
+                            }
+
+                            if (isEdited) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "edited",
+                                    style = TapChatType.labelSmall.copy(fontSize = 10.sp),
+                                    color = if (isOutgoing) Color.White.copy(alpha = 0.7f) else TapChatPalette.Typing(),
+                                    modifier = Modifier.padding(bottom = 4.dp, start = 6.dp, end = 6.dp)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp, start = 8.dp, end = 8.dp)
+                                    .wrapContentWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                if (time != null) {
+                                    Text(
+                                        text = time,
+                                        style = TapChatType.labelSmall,
+                                        color = statusColor,
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    )
+                                }
+                                if (isOutgoing) {
+                                    MessageStatusIcon(status = status)
+                                }
+                            }
+                        }
                     }
-                    MessageStatusIcon(status = status, isOutgoing = isOutgoing)
+                }
+
+                if (reactions.isNotEmpty()) {
+                    ReactionsChipRow(reactions = reactions)
                 }
             }
         }
     }
 }
 
-private val IncomingBubbleMaxWidth = 260.dp
-
 @Composable
 private fun ReplyPreview(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp, horizontal = 10.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, TapChatShape.Small),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, TapChatShape.Small)
     ) {
         Icon(
             imageVector = Icons.Default.Reply,
@@ -141,19 +159,33 @@ private fun ReplyPreview(text: String) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = "Replying · $text",
+            text = text.take(60),
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
     }
 }
 
 @Composable
-fun MessageStatusIcon(status: MessageStatus, isOutgoing: Boolean) {
-    if (!isOutgoing) return
+private fun DeletedMessageIndicator() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp, horizontal = 14.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, TapChatShape.Message)
+    ) {
+        Text(
+            text = "This message was deleted",
+            style = TapChatType.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+    }
+}
+
+@Composable
+fun MessageStatusIcon(status: MessageStatus) {
     val (icon, tint) = when (status) {
         MessageStatus.Sent -> Pair(Icons.Default.Check, Color.White.copy(alpha = 0.8f))
         MessageStatus.Delivered -> Pair(Icons.Default.Check, Color.White)
@@ -173,6 +205,65 @@ enum class MessageStatus {
     Sending, Sent, Delivered, Read, Failed
 }
 
+@Composable
+fun ReactionsChipRow(reactions: List<MessageReaction>) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, top = 2.dp, bottom = 4.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start
+    ) {
+        reactions.forEachIndexed { index, reaction ->
+            ReactionAnimation(
+                visible = true,
+                modifier = Modifier
+            ) {
+                ReactionChip(
+                    emoji = reaction.emoji,
+                    count = reaction.count,
+                    me = reaction.me
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+        }
+    }
+}
+
+@Composable
+fun ReactionChip(
+    emoji: String,
+    count: Int,
+    me: Boolean = false,
+    onClick: (() -> Unit)? = null
+) {
+    val bg = if (me) Brand.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier = Modifier
+            .background(bg, TapChatShape.Full)
+            .clickable(enabled = onClick != null, onClick = onClick ?: {}),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = emoji, style = TapChatType.bodyMedium, modifier = Modifier.padding(end = 4.dp))
+            Text(
+                text = count.toString(),
+                style = TapChatType.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+data class MessageReaction(
+    val emoji: String,
+    val count: Int,
+    val me: Boolean = false
+)
+
 private fun formatTime(millis: Long): String {
-    return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(java.util.Date(millis))
+    return DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(millis))
 }
