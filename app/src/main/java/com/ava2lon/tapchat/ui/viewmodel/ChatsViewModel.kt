@@ -32,7 +32,7 @@ class ChatsViewModel(
     private val _uiState = MutableStateFlow<ChatsUiState>(ChatsUiState.Loading)
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
-    var searchQuery by mutableStateOf("")
+    private var currentSearchQuery by mutableStateOf("")
         private set
 
     private val conversationsFlow = dao.observeConversations(accountId)
@@ -42,7 +42,7 @@ class ChatsViewModel(
             conversationsFlow.collect { list ->
                 _uiState.value = ChatsUiState.Success(
                     conversations = list,
-                    query = searchQuery,
+                    query = currentSearchQuery,
                     error = null
                 )
             }
@@ -50,7 +50,7 @@ class ChatsViewModel(
     }
 
     fun setSearchQuery(query: String) {
-        searchQuery = query
+        currentSearchQuery = query
         searchProfiles(query)
     }
 
