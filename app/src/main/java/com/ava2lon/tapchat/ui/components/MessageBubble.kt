@@ -103,7 +103,7 @@ fun MessageBubble(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             // Reply preview
-                            if (repliedTo.isNotBlank()) {
+                            if (!repliedTo.isNullOrBlank()) {
                                 ReplyPreview(text = repliedTo)
                                 Spacer(Modifier.height(4.dp))
                             }
@@ -200,7 +200,7 @@ private fun DeletedMessageIndicator() {
             text = "This message was deleted",
             style = TapChatType.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
     }
 }
