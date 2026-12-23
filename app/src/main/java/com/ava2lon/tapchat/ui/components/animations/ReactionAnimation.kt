@@ -39,8 +39,8 @@ fun ReactionAnimation(
     val scale by animateFloatAsState(
         targetValue = if (trigger) 1.2f else 1f,
         animationSpec = spring(
-            dampingRatio = androidx.compose.animation.Spring.DampingRatioMediumBouncy,
-            stiffness = androidx.compose.animation.Spring.StiffnessMedium
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
         )
     )
 
@@ -61,16 +61,16 @@ fun ReactionAddedFloat(
 
     val y by animateFloatAsState(
         targetValue = -40f,
-        animationSpec = tween(durationMillis = 600, easing = androidx.compose.animation.FastOutLinearInEasing)
+        animationSpec = tween(durationMillis = 600, easing = androidx.compose.animation.core.FastOutLinearInEasing)
     )
     val alpha by animateFloatAsState(
         targetValue = 0f,
-        animationSpec = tween(durationMillis = 600, easing = androidx.compose.animation.FastOutLinearInEasing)
+        animationSpec = tween(durationMillis = 600, easing = androidx.compose.animation.core.FastOutLinearInEasing)
     )
 
     Box(
         modifier = modifier
-            .offset(y = y)
+            .offset(y = y.dp)
             .alpha(alpha)
     ) {
         androidx.compose.material3.Text(
