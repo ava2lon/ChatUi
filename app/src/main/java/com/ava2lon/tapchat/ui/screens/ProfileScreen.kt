@@ -100,7 +100,7 @@ fun ProfileScreen(
                 if (showSaveConfirmation) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer
