@@ -203,7 +203,7 @@ fun NewGroupScreen(
                     }
                     if (participantsList.isNotEmpty()) {
                         item {
-                            androidx.compose.foundation.lazy.items(
+                            items(
                                 items = participantsList,
                                 key = { it.id }
                             ) { profile ->
