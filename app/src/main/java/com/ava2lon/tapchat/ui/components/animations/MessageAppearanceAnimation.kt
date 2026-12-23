@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 @Composable
 fun MessageAppearanceAnimation(
     visible: Boolean = true,
-    delayMillis: Long = 0,
+    delayMillis: Int = 0,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -39,8 +39,8 @@ fun MessageAppearanceAnimation(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(
             durationMillis = 300,
-            delayMillis = delayMillis,
-            easing = androidx.compose.animation.FastOutSlowInEasing
+            delayMillis = delayMillis.toInt(),
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
         )
     )
     val slideY by animateFloatAsState(
@@ -48,14 +48,14 @@ fun MessageAppearanceAnimation(
         animationSpec = tween(
             durationMillis = 300,
             delayMillis = delayMillis,
-            easing = androidx.compose.animation.FastOutSlowInEasing
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
         )
     )
 
     Box(
         modifier = modifier
             .alpha(fade)
-            .offset(y = slideY)
+            .offset(y = slideY.dp)
     ) {
         content()
     }
