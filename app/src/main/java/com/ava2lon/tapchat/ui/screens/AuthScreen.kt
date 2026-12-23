@@ -46,11 +46,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.runtime.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -77,11 +75,9 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     if (state is AuthViewModel.AuthUiState.Loading) isLoading = true
-    if (state is AuthViewModel.AuthUiState.Error) error = state.message
-    if (state is AuthViewModel.AuthUiState.Message) message = state.message
-    if (state is AuthViewModel.AuthUiState.SignedIn) {
-        onAuthenticated(state.accountId)
-    }
+    (state as? AuthViewModel.AuthUiState.Error)?.let { error = it.message }
+    (state as? AuthViewModel.AuthUiState.Message)?.let { message = it.message }
+    (state as? AuthViewModel.AuthUiState.SignedIn)?.let { onAuthenticated(it.accountId) }
 
     val actionLabel = if (isSignUp) "Create account" else "Sign in"
     val toggleLabel = if (isSignUp) "Already have an account? Sign in" else "Don't have an account? Sign up"
@@ -125,7 +121,7 @@ fun AuthScreen(
                     onValueChange = { email = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Email address") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.EmailAddress),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 )
@@ -135,10 +131,10 @@ fun AuthScreen(
                     onValueChange = { password = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Password") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    visualTransformation = PasswordVisualTransformation.default
+                    visualTransformation = PasswordVisualTransformation()
                 )
                 Spacer(Modifier.height(12.dp))
                 if (isSignUp) {
