@@ -81,7 +81,7 @@ fun AttachmentPreview(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (attachment.type == AttachmentContent.Type.Image) Color.White else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.Center).size(20.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.width(10.dp))
