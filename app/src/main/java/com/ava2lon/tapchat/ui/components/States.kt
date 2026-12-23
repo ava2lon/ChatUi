@@ -64,7 +64,7 @@ fun EmptyState(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.size(64.dp).background(Brand, TapChatShape.Full)
+                modifier = Modifier.size(64.dp).background(TapChatPalette.Brand, TapChatShape.Full)
             ) {
                 Icon(imageVector = icon, contentDescription = null, tint = Color.White,
                     modifier = Modifier.align(Alignment.Center).size(28.dp))
