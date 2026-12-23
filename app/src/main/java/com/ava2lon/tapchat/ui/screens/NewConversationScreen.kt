@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -133,7 +134,7 @@ fun NewConversationScreen(
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    androidx.compose.foundation.lazy.items(items = results, key = { it.id }) { profile ->
+                    items(items = results, key = { it.id }) { profile ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
