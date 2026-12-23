@@ -111,7 +111,7 @@ private fun AttachmentAction(
 ) {
     Column(
         modifier = Modifier
-            .weight(1f)
+            .width(76.dp)
             .height(88.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
