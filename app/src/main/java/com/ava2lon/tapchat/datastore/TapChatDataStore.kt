@@ -1,57 +1,43 @@
 package com.ava2lon.tapchat.datastore
 
-import android.content.Context
-import androidx.datastore.preferences.core.editString
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.MutablePreferences
-import androidx.datastore.preferences.core.booleanPreferenceKey
-import androidx.datastore.preferences.core.stringPreferenceKey
-import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.CoroutineScope
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 class TapChatDataStore(
-    private val context: Context,
-    private val scope: CoroutineScope
+    private val dataStore: DataStore<Preferences>
 ) {
-    private val dataStore by lazy { context.createDataStore(name = "tapchat_preferences") }
+    private val themeKey = stringPreferencesKey(PreferenceKeys.THEME)
+    private val notificationsKey = booleanPreferencesKey(PreferenceKeys.NOTIFICATIONS_ENABLED)
+    private val readReceiptsKey = booleanPreferencesKey(PreferenceKeys.PRIVACY_READ_RECEIPTS)
+    private val lastDestinationKey = stringPreferencesKey(PreferenceKeys.LAST_NAV_DESTINATION)
 
-    val theme: Flow<String> = dataStore.data.map {
-        it[stringPreferenceKey(PreferenceKeys.THEME)] ?: "system"
+    val theme: Flow<String> = dataStore.data.map { it[themeKey] ?: "system" }
+    val notificationsEnabled: Flow<Boolean> = dataStore.data.map { it[notificationsKey] ?: true }
+    val readReceiptsEnabled: Flow<Boolean> = dataStore.data.map { it[readReceiptsKey] ?: true }
+    val lastNavDestination: Flow<String> = dataStore.data.map { it[lastDestinationKey] ?: "chats" }
+
+    suspend fun setTheme(value: String) {
+        require(value in setOf("light", "dark", "system")) { "Unsupported theme: $value" }
+        dataStore.edit { it[themeKey] = value }
     }
 
-    val notificationsEnabled: Flow<Boolean> = dataStore.data.map {
-        it[booleanPreferenceKey(PreferenceKeys.NOTIFICATIONS_ENABLED)] ?: true
+    suspend fun setNotificationsEnabled(value: Boolean) {
+        dataStore.edit { it[notificationsKey] = value }
     }
 
-    val readReceiptsEnabled: Flow<Boolean> = dataStore.data.map {
-        it[booleanPreferenceKey(PreferenceKeys.PRIVACY_READ_RECEIPTS)] ?: true
+    suspend fun setReadReceiptsEnabled(value: Boolean) {
+        dataStore.edit { it[readReceiptsKey] = value }
     }
 
-    val lastNavDestination: Flow<String> = dataStore.data.map {
-        it[stringPreferenceKey(PreferenceKeys.LAST_NAV_DESTINATION)] ?: "chats"
-    }
-
-    suspend fun setTheme(value: String) = update { it[stringPreferenceKey(PreferenceKeys.THEME)] = value }
-    suspend fun setNotificationsEnabled(value: Boolean) = update { it[booleanPreferenceKey(PreferenceKeys.NOTIFICATIONS_ENABLED)] = value }
-    suspend fun setReadReceiptsEnabled(value: Boolean) = update { it[booleanPreferenceKey(PreferenceKeys.PRIVACY_READ_RECEIPTS)] = value }
-    suspend fun setLastNavDestination(value: String) = update { it[stringPreferenceKey(PreferenceKeys.LAST_NAV_DESTINATION)] = value }
-
-    private suspend fun update(block: MutablePreferences.() -> Unit) {
-        dataStore.updateData { prefs ->
-            block(prefs)
-            prefs
+    suspend fun setLastNavDestination(value: String) {
+        require(value in setOf("chats", "updates", "communities", "calls", "settings")) {
+            "Unsupported navigation destination: $value"
         }
-    }
-
-    fun initializeLastNavDestination() {
-        scope.launch {
-            dataStore.data.first().let { prefs ->
-                if (prefs[stringPreferenceKey(PreferenceKeys.LAST_NAV_DESTINATION)] == null) {
-                    setLastNavDestination("chats")
-                }
-            }
-        }
+        dataStore.edit { it[lastDestinationKey] = value }
     }
 }
