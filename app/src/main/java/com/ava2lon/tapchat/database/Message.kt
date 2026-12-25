@@ -18,6 +18,12 @@ import java.util.UUID
             parentColumns = ["id"],
             childColumns = ["conversation_id"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = UserProfile::class,
+            parentColumns = ["user_id"],
+            childColumns = ["sender_id"],
+            onDelete = ForeignKey.RESTRICT
         )
     ]
 )
