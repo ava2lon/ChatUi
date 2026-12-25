@@ -39,8 +39,8 @@ fun ChatsScreenContent(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) { CircularProgressIndicator() }
-            uiState.errorMessage != null -> Text(
-                text = uiState.errorMessage ?: "Unable to load chats",
+            uiState.error != null -> Text(
+                text = uiState.error ?: "Unable to load chats",
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(16.dp)
             )
