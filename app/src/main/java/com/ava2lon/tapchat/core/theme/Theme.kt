@@ -4,12 +4,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
 object TapChatShapes {
-    val ExtraSmall = Shapes(small = 4.dp, medium = 8.dp, large = 12.dp)
-    val ExtraLarge = Shapes(small = 12.dp, medium = 16.dp, large = 28.dp)
-    val Full = Shapes(small = 100.dp, medium = 100.dp, large = 100.dp)
+    val ExtraSmall: Shape = RoundedCornerShape(4.dp)
+    val Small: Shape = RoundedCornerShape(8.dp)
+    val Medium: Shape = RoundedCornerShape(12.dp)
+    val Large: Shape = RoundedCornerShape(16.dp)
+    val ExtraLarge: Shape = RoundedCornerShape(28.dp)
+    val Full: Shape = RoundedCornerShape(50)
 }
 
 @Composable
@@ -22,9 +28,11 @@ fun TapChatTheme(
         colorScheme = colorScheme,
         typography = TapChatTypography.composeTypography,
         shapes = Shapes(
-            small = 8.dp,
-            medium = 12.dp,
-            large = 16.dp
+            extraSmall = RoundedCornerShape(4.dp),
+            small = RoundedCornerShape(8.dp),
+            medium = RoundedCornerShape(12.dp),
+            large = RoundedCornerShape(16.dp),
+            extraLarge = RoundedCornerShape(28.dp)
         ),
         content = content
     )
