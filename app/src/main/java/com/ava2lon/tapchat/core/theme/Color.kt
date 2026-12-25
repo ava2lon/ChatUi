@@ -16,7 +16,7 @@ object TapChatColors {
     val Error = Color(0xFFEF4444)
 }
 
-private val DarkColorScheme = darkColorScheme(
+val DarkColorScheme = darkColorScheme(
     primary = Color(0xFF0D6EFD),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFF1B3A6B),
@@ -35,7 +35,7 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = Color(0xFF17191D),
     onSurfaceVariant = Color(0xFFA8A8A8),
     outline = Color(0xFF2A2A2A),
-    onInverseSurface = Color(0xFF0A0B0D),
+    inverseOnSurface = Color(0xFF0A0B0D),
     inverseSurface = Color(0xFFEAEAEA),
     inversePrimary = Color(0xFF0D6EFD),
     error = Color(0xFFEF4444),
@@ -44,7 +44,7 @@ private val DarkColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFEF4444)
 )
 
-private val LightColorScheme = lightColorScheme(
+val LightColorScheme = lightColorScheme(
     primary = Color(0xFF0D6EFD),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFE7F0FF),
@@ -63,7 +63,7 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = Color(0xFFF2F3F5),
     onSurfaceVariant = Color(0xFF4A4A4A),
     outline = Color(0xFFE0E0E0),
-    onInverseSurface = Color(0xFFFFFFFF),
+    inverseOnSurface = Color(0xFFFFFFFF),
     inverseSurface = Color(0xFF1A1A1A),
     inversePrimary = Color(0xFF0D6EFD),
     error = Color(0xFFEF4444),
