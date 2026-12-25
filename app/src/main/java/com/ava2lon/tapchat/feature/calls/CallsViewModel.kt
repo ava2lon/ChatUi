@@ -6,10 +6,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-data class CallsScreenUiState(val callHistory: List<String> = emptyList())
-
 @HiltViewModel
 class CallsViewModel @Inject constructor() : ViewModel() {
-    private val mutableUiState = MutableStateFlow(CallsScreenUiState())
-    val uiState: StateFlow<CallsScreenUiState> = mutableUiState
+    val uiState: StateFlow<CallsScreenUiState> =
+        MutableStateFlow(CallsScreenUiState())
 }
