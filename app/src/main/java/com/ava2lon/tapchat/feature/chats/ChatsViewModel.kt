@@ -24,7 +24,7 @@ class ChatsViewModel @Inject constructor(
 ) : ViewModel() {
     private val query = MutableStateFlow("")
 
-    val uiState = combine(getConversations(), query) { conversations, searchQuery ->
+    val uiState = combine(getConversations.invoke(), query) { conversations, searchQuery ->
         val filtered = if (searchQuery.isBlank()) conversations else {
             conversations.filter { it.title.contains(searchQuery, ignoreCase = true) }
         }
