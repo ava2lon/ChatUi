@@ -24,7 +24,7 @@ fun UpdatesScreenContent(modifier: Modifier = Modifier) {
     ) {
         Text("My Status", style = MaterialTheme.typography.titleLarge)
         Text(
-            if (uiState.hasMyStatus) "Your status is available." else "Status publishing is planned for a future phase.",
+            if (uiState.myStatusAvailable) "Your status is available." else "Status publishing is planned for a future phase.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text("Recent updates", style = MaterialTheme.typography.titleMedium)
