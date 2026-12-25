@@ -12,18 +12,20 @@ import org.mockito.kotlin.whenever
 
 class GetConversationsTest {
     @Test
-    fun returnsConversationsFromRepository() = runBlocking {
-        val expected = listOf(
-            ConversationSummary(
-                conversationId = java.util.UUID.randomUUID(),
-                title = "Chat",
-                unreadCount = 0
+    fun returnsConversationsFromRepository() {
+        runBlocking {
+            val expected = listOf(
+                ConversationSummary(
+                    conversationId = java.util.UUID.randomUUID(),
+                    title = "Chat",
+                    unreadCount = 0
+                )
             )
-        )
-        val repository = mock<ConversationRepository>()
-        whenever(repository.getConversations()).thenReturn(flowOf(expected))
+            val repository = mock<ConversationRepository>()
+            whenever(repository.getConversations()).thenReturn(flowOf(expected))
 
-        val result = GetConversations(repository).invoke().first()
-        assertThat(result).containsExactlyElementsIn(expected)
+            val result = GetConversations(repository).invoke().first()
+            assertThat(result).containsExactlyElementsIn(expected)
+        }
     }
 }
