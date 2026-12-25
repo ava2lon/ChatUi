@@ -2,11 +2,13 @@ package com.ava2lon.tapchat.database
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
 @Entity(
     tableName = "attachment_metadata",
+    indices = [Index("message_id")],
     foreignKeys = [
         ForeignKey(
             entity = Message::class,
