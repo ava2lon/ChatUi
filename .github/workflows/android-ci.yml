@@ -28,7 +28,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Validate Gradle wrapper
-        uses: gradle-actions/wrapper-validation@v3
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
