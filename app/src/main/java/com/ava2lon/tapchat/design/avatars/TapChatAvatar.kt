@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -21,14 +22,13 @@ fun TapChatAvatar(
     onClick: (() -> Unit)? = null
 ) {
     val initial = text?.take(1)?.uppercase() ?: "?"
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .then(onClick?.let { clickable(onClick) } ?: Modifier),
-        contentAlignment = Alignment.Center
-    ) {
+    val avatarModifier = modifier
+        .size(size)
+        .clip(CircleShape)
+        .background(MaterialTheme.colorScheme.secondaryContainer)
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+
+    Box(modifier = avatarModifier, contentAlignment = Alignment.Center) {
         Text(
             text = initial,
             style = MaterialTheme.typography.labelLarge,
