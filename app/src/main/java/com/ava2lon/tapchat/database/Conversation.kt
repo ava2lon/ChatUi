@@ -1,7 +1,7 @@
 package com.ava2lon.tapchat.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
@@ -15,6 +15,6 @@ data class Conversation(
     val title: String? = null,
     val isGroup: Boolean = false,
     val avatarUrl: String? = null,
-    val updatedAt: Long = 0,
-    val createdAt: Long = 0
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = 0,
+    @ColumnInfo(name = "created_at") val createdAt: Long = 0
 )
