@@ -1,18 +1,15 @@
 package com.ava2lon.tapchat.feature.communities
 
-import androidx.hilt.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
+import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class CommunitiesScreenUiState(val communities: List<String> = emptyList())
 
 @HiltViewModel
 class CommunitiesViewModel @Inject constructor() : ViewModel() {
-    val uiState: StateFlow<CommunitiesScreenUiState> = stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = CommunitiesScreenUiState()
-    )
+    private val mutableUiState = MutableStateFlow(CommunitiesScreenUiState())
+    val uiState: StateFlow<CommunitiesScreenUiState> = mutableUiState
 }
