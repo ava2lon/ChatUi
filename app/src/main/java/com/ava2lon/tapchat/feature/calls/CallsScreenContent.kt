@@ -24,7 +24,7 @@ fun CallsScreenContent(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            if (uiState.callHistory.isEmpty()) "No call history" else "Calls",
+            if (uiState.calls.isEmpty()) "No call history" else "Calls",
             style = MaterialTheme.typography.titleLarge
         )
         Text(
