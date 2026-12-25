@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-data class SettingsScreenUiState(val theme: String = "system")
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     dataStore: TapChatDataStore
