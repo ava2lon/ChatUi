@@ -27,7 +27,7 @@ class ChatsViewModel @Inject constructor(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 0),
         initialValue = ChatsScreenUiState(isLoading = true)
     )
 
