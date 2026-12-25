@@ -1,50 +1,36 @@
 package com.ava2lon.tapchat.feature.communities
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.icons.default.Add
-import androidx.compose.material3.icons.default.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
-fun CommunitiesScreenContent(
-    modifier: Modifier = Modifier,
-    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp)
-) {
+fun CommunitiesScreenContent(modifier: Modifier = Modifier) {
     val viewModel = hiltViewModel<CommunitiesViewModel>()
     val uiState by viewModel.uiState.collectAsState()
-
-    Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentPadding = contentPadding,
-        floatingActionButton = {
-            FloatingActionButton(onClick = { /* create community - Phase 2 */ }) {
-                Icon(imageVector = Add, contentDescription = "New community")
-            }
-        },
-        topBar = {
-            TopAppBar(title = { Text(text = "Communities") },
-                actions = { androidx.compose.material3.IconButton(onClick = {}) { Icon(imageVector = Search, contentDescription = "Search") } })
-        }
-    ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (uiState.communities.isEmpty()) {
-                Text(text = "No communities yet", style = MaterialTheme.typography.titleLarge)
-                Text(text = "Create or join a community", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+    Column(
+        modifier = modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            if (uiState.communities.isEmpty()) "No communities yet" else "Communities",
+            style = MaterialTheme.typography.titleLarge
+        )
+        Text(
+            "Community creation and membership are planned for a future phase.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
