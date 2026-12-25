@@ -3,7 +3,6 @@ package com.ava2lon.tapchat.database
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import androidx.room.PrimaryKey
 import java.util.UUID
 
 @Entity(
@@ -16,11 +15,17 @@ import java.util.UUID
             parentColumns = ["id"],
             childColumns = ["conversation_id"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = UserProfile::class,
+            parentColumns = ["user_id"],
+            childColumns = ["user_id"],
+            onDelete = ForeignKey.CASCADE
         )
     ]
 )
 data class ConversationParticipant(
     val conversation_id: UUID,
     val user_id: UUID,
-    val joinedAt: Long = 0
+    val joined_at: Long = 0
 )
