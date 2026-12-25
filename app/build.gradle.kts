@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.androidx.room.gradle.plugin)
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 android {
     namespace = "com.ava2lon.tapchat"
     compileSdk = 35
