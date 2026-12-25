@@ -2,10 +2,14 @@ package com.ava2lon.tapchat.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Update
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,9 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -39,6 +45,7 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ChatsScreen.route
+    var overflowExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -48,9 +55,27 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
                 title = { Text("TapChat") },
                 actions = {
                     IconButton(onClick = {
-                        navController.navigate(SettingsScreen.route) { launchSingleTop = true }
+                        navController.navigate(ChatsScreen.route) { launchSingleTop = true }
                     }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        Icon(Icons.Filled.Search, contentDescription = "Search")
+                    }
+                    IconButton(onClick = {}, enabled = false) {
+                        Icon(Icons.Filled.CameraAlt, contentDescription = "Camera unavailable in Phase 1")
+                    }
+                    IconButton(onClick = { overflowExpanded = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+                    }
+                    DropdownMenu(
+                        expanded = overflowExpanded,
+                        onDismissRequest = { overflowExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Settings") },
+                            onClick = {
+                                overflowExpanded = false
+                                navController.navigate(SettingsScreen.route) { launchSingleTop = true }
+                            }
+                        )
                     }
                 }
             )
