@@ -1,15 +1,16 @@
 # TapChat
 
-TapChat is a production-quality Android messaging application foundation inspired by WhatsApp. This is Phase 1 of the implementation, focusing on the Android project foundation with working navigation, dependency injection, local persistence, application configuration, and automated CI.
+TapChat is a native Android messaging application foundation. Phase 1 delivers the Android application shell, Compose design system, navigation, dependency injection, Room persistence, DataStore preferences, and automated build/test workflows. Messaging, authentication, status publishing, communities, and calling are explicitly future-phase features; this foundation does not simulate successful network actions.
 
 ## Technology Stack
 
 | Component | Version |
-|-----------|---------|
-| Kotlin | 1.9.23 |
+|---|---:|
 | Android Gradle Plugin | 8.7.0 |
 | Gradle Wrapper | 8.9 |
-| Jetpack Compose | 2024.06.00 BOM |
+| Kotlin | 1.9.23 |
+| Compose BOM | 2024.09.00 |
+| Compose Compiler | 1.5.13 |
 | Material 3 | 1.3.0 |
 | Navigation Compose | 2.8.2 |
 | Hilt | 2.51.1 |
@@ -17,86 +18,79 @@ TapChat is a production-quality Android messaging application foundation inspire
 | DataStore | 1.1.1 |
 | WorkManager | 2.10.0 |
 | Coroutines | 1.9.0 |
-| Compile SDK | 35 |
-| Min SDK | 26 |
-| Target SDK | 35 |
-| JDK Toolchain | 17 |
+| Compile / Target SDK | 35 |
+| Minimum SDK | 26 |
+| Java toolchain | 17 |
+
+The Compose compiler version is aligned with Kotlin 1.9.23 according to the official Android compatibility table.
 
 ## Application ID
 
 `com.ava2lon.tapchat`
 
-## Project Architecture
+## Architecture
 
-The project follows MVVM architecture with unidirectional data flow, separated into UI, domain, and data layers:
+The application uses MVVM with unidirectional state flow and separates presentation, domain, and data responsibilities.
 
 ```
 app/src/main/java/com/ava2lon/tapchat/
-├── TapChatApplication.kt      # Hilt Application class
-├── MainActivity.kt            # Compose activity with navigation host
-├── core/
-│   └── theme/                 # Design system: Color, Type, Theme
-├── design/                    # Reusable UI components
-│   ├── avatars/TapChatAvatar.kt
-│   ├── badges/UnreadBadge.kt
-│   ├── buttons/TapChatButton.kt
-│   └── listitems/ChatListItem.kt
-├── navigation/                # Navigation Compose setup
-│   ├── Screen.kt              # Screen destinations (sealed interface)
-│   └── NavGraph.kt            # Bottom nav + NavHost wiring
-├── database/                  # Room local database
-│   ├── TapChatDatabase.kt
-│   ├── TypeConverters.kt      # UUID and Instant converters
-│   ├── entities: Conversation, ConversationParticipant, Message, UserProfile, AttachmentMetadata
-│   └── daos: ConversationDao, MessageDao, UserProfileDao, AttachmentMetadataDao, ConversationParticipantDao
-├── datastore/                 # DataStore preferences
-│   ├── PreferenceKeys.kt
-│   ├── TapChatDataStore.kt    # Typed preference accessors (theme, notifications, privacy, last nav)
-│   └── DataStoreModule.kt     # Hilt module
-├── di/                        # Hilt dependency injection modules
-│   ├── DatabaseModule.kt
-│   └── RepositoryModule.kt
+├── TapChatApplication.kt
+├── MainActivity.kt
+├── core/theme/             # TapChat colors, typography, shapes, light/dark theme
+├── design/                 # Reusable avatars, badges, buttons, chat list rows
+├── navigation/             # Typed destinations and Navigation Compose shell
+├── feature/
+│   ├── chats/              # Searchable Room-backed chat list and empty/loading states
+│   ├── updates/            # Status/updates foundation and honest empty state
+│   ├── communities/        # Community foundation and empty state
+│   ├── calls/              # Call history foundation and empty state
+│   └── settings/           # Settings entry points and preference-backed theme state
 ├── domain/
-│   ├── model/                 # Domain models (ConversationSummary, MessageModel, UserProfileModel)
-│   ├── repository/            # Repository interfaces
-│   └── usecase/               # Use cases (GetConversations)
+│   ├── model/
+│   ├── repository/         # Repository contracts
+│   └── usecase/
 ├── data/
-│   ├── local/                 # Local data sources (Room-based)
-│   ├── remote/                # Supabase integration boundary (configuration only)
-│   └── repository/            # Repository implementations
-└── feature/                   # Feature screens
-    ├── chats/                 # Chats screen (ViewModel, UiState, Compose)
-    ├── updates/               # Updates screen
-    ├── communities/           # Communities screen
-    ├── calls/                 # Calls screen
-    ├── settings/              # Settings screen
-    └── placeholder/           # Phase 2 placeholder screens
+│   ├── local/              # Room-backed data sources
+│   ├── remote/             # Supabase configuration boundary only
+│   └── repository/
+├── database/               # Room entities, DAOs, UUID/time converters
+├── datastore/              # Typed DataStore preferences
+└── di/                     # Hilt database and repository providers
 ```
 
-### Architecture Principles
+- ViewModels expose immutable `StateFlow` state.
+- Composables receive state and emit events through explicit callbacks.
+- Repositories isolate data sources.
+- Hilt constructor injection is used; no service locator or global mutable app state.
+- Room queries are bounded and entity relationships use foreign keys.
+- DataStore contains preferences only; it does not store credentials or private keys.
 
-- **ViewModels expose immutable UI state using StateFlow**
-- **UI events flow through explicit callbacks**
-- **Repositories isolate data sources**
-- **Constructor injection via Hilt**
-- **No global mutable state or service locators**
-- **Loading, empty, success, and error states handled**
-- **No business logic inside composables**
-- **No placeholder implementations disguised as completed features**
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Phase 1 screen scope
+
+| Area | Phase 1 status |
+|---|---|
+| Chats | Room-backed list, search field, loading and empty states |
+| Updates | Navigation and explicit empty state; status publishing is future work |
+| Communities | Navigation and explicit empty state; creation is future work |
+| Calls | Navigation and explicit empty state; calling is future work |
+| Settings | Reachable from overflow menu; settings entries are foundations/placeholders |
+| Authentication | Not implemented in Phase 1 |
+| Message send/receive | Not implemented in Phase 1 |
+| E2EE | Protocol selection and implementation are future security milestones |
+| Audio/video calls | Not implemented in Phase 1 |
+
+No sample conversations or fabricated users are presented as real account data. The disabled camera action and explicit empty states do not claim unavailable features work.
 
 ## Prerequisites
 
-- Android Studio (latest stable)
+- Android Studio (stable)
 - JDK 17
-- Android SDK with:
-  - Compile SDK 35
-  - Build Tools 35.0.1
-  - Android SDK Platform 35
+- Android SDK Platform 35 and Build Tools 35.0.1
 - Android Emulator or physical device (API 26+)
 
-## Build Instructions
-
-### Clone the repository
+## Build
 
 ```bash
 git clone https://github.com/ava2lon/ChatUi.git
@@ -104,122 +98,59 @@ cd ChatUi
 git checkout feat/tapchat-foundation
 ```
 
-### Configure local SDK
+Set `sdk.dir` in `local.properties` to your Android SDK path, then run:
 
-Create a `local.properties` file in the project root:
+```bash
+./gradlew clean
+./gradlew :app:compileDebugKotlin
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+./gradlew assembleDebug
+```
+
+The debug APK is generated at:
+
+`app/build/outputs/apk/debug/app-debug.apk`
+
+To run Compose instrumentation tests, start an API 35 emulator and run:
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
+## Supabase configuration
+
+Phase 1 defines a configuration boundary only. Authentication, schema, RLS policies, and Realtime integration are later phases.
+
+Optional local Gradle properties:
 
 ```properties
-sdk.dir=/path/to/Android/Sdk
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
-### Build the debug APK
+Do not commit production credentials. Never place service-role keys, secret keys, private keys, or production tokens in the Android application. CI does not require Supabase credentials.
 
-```bash
-./gradlew assembleDebug
-```
+## CI
 
-The debug APK will be generated at:
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
+`.github/workflows/android-ci.yml` runs on pushes to `main` and `feat/tapchat-foundation`, and pull requests targeting `main`.
 
-### Clean build
+The workflow:
+1. Checks out source and configures JDK 17 / Android SDK.
+2. Validates the Gradle wrapper.
+3. Compiles Kotlin.
+4. Runs unit tests.
+5. Runs Compose instrumentation tests on an API 35 x86_64 emulator.
+6. Runs Android lint.
+7. Assembles the debug APK.
+8. Uploads the APK artifact when all preceding steps pass.
 
-```bash
-./gradlew clean
-```
+## Known limitations
 
-### Compile Kotlin
-
-```bash
-./gradlew :app:compileDebugKotlin
-```
-
-## Test Commands
-
-### Run unit tests
-
-```bash
-./gradlew testDebugUnitTest
-```
-
-### Run lint
-
-```bash
-./gradlew lintDebug
-```
-
-### Full verification
-
-```bash
-./gradlew clean
-./gradlew testDebugUnitTest
-./gradlew lintDebug
-./gradlew assembleDebug
-```
-
-## Supabase Environment Configuration
-
-Supabase configuration is provided through build-time `buildConfigField` values in `app/build.gradle.kts`. The values are placeholders and must be replaced with your project's publishable credentials before connecting to Supabase.
-
-**Never commit:**
-- Supabase service-role keys
-- Secret keys
-- Private credentials
-- Production tokens
-
-Only a publishable (anon) key may be included in the Android client.
-
-Authentication and backend schema implementation belong to Phase 2 and Phase 3. Phase 1 establishes configuration and repository interfaces only.
-
-## CI Workflow
-
-The GitHub Actions workflow at `.github/workflows/android-ci.yml` runs on pushes to `main` and `feat/tapchat-foundation`, and on pull requests targeting `main`. It:
-
-1. Checks out the repository
-2. Sets up JDK 17
-3. Configures the Android SDK
-4. Validates the Gradle wrapper
-5. Caches Gradle dependencies
-6. Runs Kotlin compilation
-7. Runs unit tests
-8. Runs Android lint
-9. Assembles the debug APK
-10. Uploads the debug APK as a workflow artifact
-
-CI does not require production Supabase credentials.
-
-## Design System
-
-TapChat uses a custom design system built on Material 3:
-
-- **Light and dark themes** with TapChat-specific color tokens
-- **Typography scale** with display, headline, title, body, and label styles
-- **Spacing system** from 2dp to 64dp
-- **Shapes and elevations** for consistent visual hierarchy
-- **Reusable components**: buttons, cards, avatars, badges, list items
-- **Edge-to-edge layout** with transparent status/navigation bars
-- **Accessibility labels** and 48dp minimum touch targets
-
-## Screens
-
-| Screen | Status | Description |
-|--------|--------|-------------|
-| Chats | Implemented | Chat list with search, empty state, FAB |
-| Updates | Implemented | My Status, recent/viewed updates, creation entry |
-| Communities | Implemented | Community list, creation entry, empty state |
-| Calls | Implemented | Call history layout, new-call entry |
-| Settings | Implemented | Profile, Account, Privacy, Notifications, Storage, Help |
-| Chat Detail | Phase 2 | Conversation view (placeholder) |
-| Profile | Phase 2 | User profile settings (placeholder) |
-| Privacy | Phase 2 | Privacy settings (placeholder) |
-
-## Limitations
-
-- **Gradle/AAPT2 architecture**: This environment runs on aarch64 Android/Termux. AAPT2 is distributed as an x86-64 binary by Google and cannot run natively on aarch64 without x86-64 emulation and shared libraries. Full builds (resource processing, APK assembly) require an x86_64 build machine or emulation environment.
-- **Supabase integration**: Phase 1 provides configuration and repository interfaces only. Actual authentication and backend schema are Phase 2 and Phase 3.
-- **Messaging/calling**: No real-time messaging or calling functionality is implemented in Phase 1. These are Phase 2 and Phase 3 features.
-- **No fake data**: No fake conversations, users, messages, or calls are presented as real data. Empty states are shown where data would appear.
+- Supabase authentication and production backend integration are not part of Phase 1.
+- Real-time messaging, encrypted message handling, attachments, status publishing, communities, notifications, and calls are future phases.
+- No emulator/device installation test is claimed until the instrumented CI job succeeds.
+- Gradle dependency versions are pinned in the version catalog. Dependency lockfiles still require generation from a successful Gradle resolution/build.
 
 ## License
 
