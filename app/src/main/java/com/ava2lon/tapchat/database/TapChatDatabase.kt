@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
 
 @Database(
     entities = [
@@ -17,7 +16,7 @@ import androidx.room.TypeConverters
     version = 1,
     exportSchema = true
 )
-@TypeConverters(TypeConverters::class)
+@androidx.room.TypeConverters(TapChatTypeConverters::class)
 abstract class TapChatDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
     abstract fun conversationParticipantDao(): ConversationParticipantDao
