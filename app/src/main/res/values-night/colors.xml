@@ -1,0 +1,38 @@
+<resources>
+    <!-- TapChat brand color tokens (dark theme) -->
+    <color name="tapchat_brand">#0D6EFD</color>
+    <color name="tapchat_brand_container">#1B3A6B</color>
+    <color name="tapchat_brand_on">#FFFFFF</color>
+    <color name="tapchat_success">#10B981</color>
+    <color name="tapchat_warning">#F59E0B</color>
+    <color name="tapchat_error">#EF4444</color>
+    <color name="tapchat_text_on_brand">#FFFFFF</color>
+
+    <!-- Material 3 color roles (dark) -->
+    <color name="m3_surface">#0E1013</color>
+    <color name="m3_surface_container">#17191D</color>
+    <color name="m3_background">#0A0B0D</color>
+    <color name="m3_background_dark">#0A0B0D</color>
+    <color name="m3_on_surface">#EAEAEA</color>
+    <color name="m3_on_surface_variant">#A8A8A8</color>
+    <color name="m3_outline">#2A2A2A</color>
+    <color name="m3_outline_variant">#3A3A3A</color>
+    <color name="m3_inverse_surface">#EAEAEA</color>
+    <color name="m3_inverse_on_surface">#0A0B0D</color>
+    <color name="m3_inverse_primary">#0D6EFD</color>
+
+    <color name="m3_primary">#0D6EFD</color>
+    <color name="m3_on_primary">#FFFFFF</color>
+    <color name="m3_primary_container">#1B3A6B</color>
+    <color name="m3_on_primary_container">#0D6EFD</color>
+    <color name="m3_secondary">#8A8F98</color>
+    <color name="m3_on_secondary">#0A0B0D</color>
+    <color name="m3_secondary_container">#2A2D32</color>
+    <color name="m3_on_secondary_container">#8A8F98</color>
+    <color name="m3_tertiary">#8A86FF</color>
+    <color name="m3_on_tertiary">#0A0B0D</color>
+    <color name="m3_error">#EF4444</color>
+    <color name="m3_on_error">#FFFFFF</color>
+    <color name="m3_error_container">#4A1A1A</color>
+    <color name="m3_on_error_container">#EF4444</color>
+</resources>
