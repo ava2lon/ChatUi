@@ -1,18 +1,19 @@
 package com.ava2lon.tapchat.database
 
 import androidx.room.TypeConverter
+import java.time.Instant
 import java.util.UUID
 
-class TypeConverters {
+class TapChatTypeConverters {
     @TypeConverter
     fun uuidToString(uuid: UUID?): String? = uuid?.toString()
 
     @TypeConverter
-    fun stringToUuid(value: String?): UUID? = value?.let { UUID.fromString(it) }
+    fun stringToUuid(value: String?): UUID? = value?.let(UUID::fromString)
 
     @TypeConverter
-    fun millisToInstant(millis: Long?): java.time.Instant? = millis?.let { java.time.Instant.ofEpochMilli(it) }
+    fun instantToEpochMillis(value: Instant?): Long? = value?.toEpochMilli()
 
     @TypeConverter
-    fun instantToMillis(instant: java.time.Instant?): Long? = instant?.toEpochMilli()
+    fun epochMillisToInstant(value: Long?): Instant? = value?.let(Instant::ofEpochMilli)
 }
