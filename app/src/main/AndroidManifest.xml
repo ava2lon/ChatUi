@@ -1,49 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".TapChatApplication"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@theme/AppTheme"
-        android:windowSoftInputMode="adjustResize">
-
-        <provider
-            tools:replace="android:authorities"
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="com.ava2lon.tapchat.androidx-startup"
-            android:exported="false">
-            <meta-data
-                android:name="androidx.work.WorkManagerInitializer"
-                android:value="androidx.startup" />
-        </provider>
+        android:label="@string/app_name"
+        android:theme="@style/Theme.TapChat">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:theme="@theme/AppTheme"
-            android:windowSoftInputMode="adjustResize">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <meta-data
-            android:name="com.ava2lon.tapchat.SUPABASE_URL"
-            android:value="@string/supabase_url" />
-        <meta-data
-            android:name="com.ava2lon.tapchat.SUPABASE_ANON_KEY"
-            android:value="@string/supabase_anon_key" />
-
     </application>
 </manifest>
