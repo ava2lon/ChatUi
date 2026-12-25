@@ -4,9 +4,8 @@ import com.ava2lon.tapchat.BuildConfig
 
 object SupabaseConfig {
     val url: String = BuildConfig.SUPABASE_URL
-    val anonKey: String = BuildConfig.SUPABASE_ANON_KEY
+    val publishableKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
 
     fun isConfigured(): Boolean =
-        url.isNotEmpty() && url != "https://placeholder.supabase.co" &&
-        anonKey.isNotEmpty() && anonKey != "placeholder-anon-key"
+        url.startsWith("https://") && publishableKey.isNotBlank()
 }
