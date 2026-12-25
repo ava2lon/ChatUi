@@ -18,12 +18,16 @@ fun UnreadBadge(count: Int, modifier: Modifier = Modifier) {
     if (count <= 0) return
     val label = if (count > 99) "99+" else count.toString()
     Box(
-        modifier = modifier.size(24.dp).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.error)
-            .align(Alignment.TopEnd),
+        modifier = modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.error),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-            color = MaterialTheme.colorScheme.onError)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = MaterialTheme.colorScheme.onError
+        )
     }
 }
