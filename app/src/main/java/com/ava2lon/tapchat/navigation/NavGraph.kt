@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Update
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +18,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,6 +32,7 @@ import com.ava2lon.tapchat.feature.updates.UpdatesScreenContent
 
 private val mainScreens = listOf(ChatsScreen, UpdatesScreen, CommunitiesScreen, CallsScreen)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TapChatNavGraph(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
@@ -54,9 +57,8 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
         bottomBar = {
             NavigationBar {
                 mainScreens.forEach { screen ->
-                    val selected = currentRoute == screen.route
                     NavigationBarItem(
-                        selected = selected,
+                        selected = currentRoute == screen.route,
                         onClick = {
                             navController.navigate(screen.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
