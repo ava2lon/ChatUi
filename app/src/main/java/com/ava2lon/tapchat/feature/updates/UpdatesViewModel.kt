@@ -1,18 +1,15 @@
 package com.ava2lon.tapchat.feature.updates
 
-import androidx.hilt.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
+import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class UpdatesScreenUiState(val hasMyStatus: Boolean = false)
 
 @HiltViewModel
 class UpdatesViewModel @Inject constructor() : ViewModel() {
-    val uiState: StateFlow<UpdatesScreenUiState> = stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = UpdatesScreenUiState()
-    )
+    private val mutableUiState = MutableStateFlow(UpdatesScreenUiState())
+    val uiState: StateFlow<UpdatesScreenUiState> = mutableUiState
 }
