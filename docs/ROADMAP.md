@@ -8,11 +8,11 @@ This roadmap is ordered by dependency. Each phase is a reviewable, CI-tested pul
 - [ ] Agree and pin the audited E2EE protocol/library before handling real message content.
 
 ## Phase 1 — Android foundation
-- [ ] Establish Gradle wrapper, settings, version catalog and Android application module.
-- [ ] Configure Kotlin, Compose, Material 3, Navigation, Hilt, Room, DataStore and WorkManager.
-- [ ] Add app theme, design tokens, adaptive layouts and navigation shell.
-- [ ] Add CI for formatting/static checks, unit tests and debug APK assembly.
-- [ ] Verify a clean checkout builds in CI.
+- [x] Establish Gradle wrapper, settings, version catalog and Android application module.
+- [x] Configure Kotlin, Compose, Material 3, Navigation, Hilt, Room, DataStore and WorkManager.
+- [x] Add app theme, design tokens, and the main navigation shell with explicit Phase 1 empty states.
+- [x] Add CI for Kotlin compilation, unit tests, Compose instrumentation tests, lint and debug APK assembly.
+- [ ] Verify a clean checkout builds in CI and archive the successful APK artifact.
 
 ## Phase 2 — Identity and device model
 - [ ] Supabase Auth phone OTP integration.
