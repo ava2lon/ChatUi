@@ -1,18 +1,15 @@
 package com.ava2lon.tapchat.feature.calls
 
-import androidx.hilt.lifecycle.HiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
+import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class CallsScreenUiState(val callHistory: List<String> = emptyList())
 
 @HiltViewModel
 class CallsViewModel @Inject constructor() : ViewModel() {
-    val uiState: StateFlow<CallsScreenUiState> = stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = CallsScreenUiState()
-    )
+    private val mutableUiState = MutableStateFlow(CallsScreenUiState())
+    val uiState: StateFlow<CallsScreenUiState> = mutableUiState
 }
