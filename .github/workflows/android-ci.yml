@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# Push and pull_request events for the same branch must not boot two emulators
+# concurrently. The pull request head branch and push ref normalize to one key.
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
