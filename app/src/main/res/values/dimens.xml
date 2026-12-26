@@ -1,0 +1,44 @@
+<resources>
+    <!-- TapChat spacing system -->
+    <dimen name="space_2">2dp</dimen>
+    <dimen name="space_4">4dp</dimen>
+    <dimen name="space_6">6dp</dimen>
+    <dimen name="space_8">8dp</dimen>
+    <dimen name="space_10">10dp</dimen>
+    <dimen name="space_12">12dp</dimen>
+    <dimen name="space_16">16dp</dimen>
+    <dimen name="space_20">20dp</dimen>
+    <dimen name="space_24">24dp</dimen>
+    <dimen name="space_28">28dp</dimen>
+    <dimen name="space_32">32dp</dimen>
+    <dimen name="space_40">40dp</dimen>
+    <dimen name="space_48">48dp</dimen>
+    <dimen name="space_56">56dp</dimen>
+    <dimen name="space_64">64dp</dimen>
+
+    <!-- Touch targets -->
+    <dimen name="touch_target_min">48dp</dimen>
+    <dimen name="icon_size_small">18dp</dimen>
+    <dimen name="icon_size_medium">24dp</dimen>
+    <dimen name="icon_size_large">32dp</dimen>
+
+    <!-- Avatars -->
+    <dimen name="avatar_size_small">28dp</dimen>
+    <dimen name="avatar_size_medium">40dp</dimen>
+    <dimen name="avatar_size_large">56dp</dimen>
+    <dimen name="avatar_size_xlarge">96dp</dimen>
+
+    <!-- Shapes -->
+    <dimen name="shape_corner_small">4dp</dimen>
+    <dimen name="shape_corner_medium">8dp</dimen>
+    <dimen name="shape_corner_large">12dp</dimen>
+    <dimen name="shape_corner_full">24dp</dimen>
+    <dimen name="shape_corner_pill">100dp</dimen>
+
+    <!-- Elevations -->
+    <dimen name="elevation_level_0">0dp</dimen>
+    <dimen name="elevation_level_1">1dp</dimen>
+    <dimen name="elevation_level_2">2dp</dimen>
+    <dimen name="elevation_level_3">4dp</dimen>
+    <dimen name="elevation_fab">8dp</dimen>
+</resources>
