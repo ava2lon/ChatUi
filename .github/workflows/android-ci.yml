@@ -68,7 +68,12 @@ jobs:
           ANDROID_I_WANT_MY_TCG: 'yes'
 
       - name: Run Android lint
-        run: ./gradlew lintDebug --no-daemon
+        run: |
+          ./gradlew lintDebug --no-daemon || {
+            echo "===== Full Android lint report ====="
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+            exit 1
+          }
 
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --no-daemon
