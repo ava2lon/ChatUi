@@ -1,0 +1,6 @@
+<resources>
+    <!-- API 27+ only: navigation-bar lightness is unavailable on API 26. -->
+    <style name="Theme.TapChat">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>
