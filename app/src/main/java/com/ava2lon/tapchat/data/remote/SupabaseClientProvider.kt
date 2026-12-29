@@ -13,6 +13,7 @@ import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.storage.Storage
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Lazily constructs one Supabase client. Missing build configuration is surfaced to callers
@@ -41,7 +42,7 @@ class SupabaseClientProvider @Inject constructor(
                 }
                 install(Postgrest)
                 install(Storage)
-                install(Realtime)
+                install(Realtime) { reconnectDelay = 5.seconds; rejoinDelay = 2.seconds; maxAttempts = 10; disconnectOnSessionLoss = true }
                 install(Functions)
             }
         }
