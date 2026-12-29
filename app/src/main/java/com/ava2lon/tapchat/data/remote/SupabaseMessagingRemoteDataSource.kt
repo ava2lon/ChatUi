@@ -35,6 +35,14 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
   }).decodeList<MessageRpcDto>()
   return rows.singleOrNull()?.toRemote() ?: error("Message RPC did not return exactly one persisted row.")
  }
+ override suspend fun acknowledgeDelivered(messageIds:List<UUID>) {
+  if(messageIds.isEmpty()) return
+  require(messageIds.size<=100) { "Receipt batch cannot exceed 100 messages." }
+  val client=provider.client?:throw BackendUnavailableException()
+  client.postgrest.rpc("acknowledge_messages_delivered",buildJsonObject {
+   put("p_message_ids",kotlinx.serialization.json.buildJsonArray{messageIds.forEach{add(it.toString())}})
+  })
+ }
  override suspend fun fetchLatestMessages(conversationId:UUID,limit:Int):List<RemoteMessage> {
   require(limit in 1..100) { "Message page size must be between 1 and 100." }
   val client=provider.client?:throw BackendUnavailableException()
