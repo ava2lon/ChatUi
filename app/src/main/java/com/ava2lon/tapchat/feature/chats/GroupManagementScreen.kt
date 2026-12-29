@@ -39,13 +39,20 @@ fun GroupManagementScreenContent(
             Text("Group management")
             TextButton(onClick = { confirmLeave = true }, enabled = !state.isBusy) { Text("Leave group") }
         }
-        OutlinedTextField(value = state.title, onValueChange = viewModel::onTitleChanged, modifier = Modifier.fillMaxWidth(), label = { Text("Group name") }, singleLine = true)
-        OutlinedTextField(value = state.description, onValueChange = viewModel::onDescriptionChanged, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, maxLines = 3)
-        Button(onClick = viewModel::saveMetadata, enabled = !state.isBusy && state.title.isNotBlank()) { Text("Save group information") }
-        Divider()
-        Text("Add a member using their TapChat user ID")
-        OutlinedTextField(value = state.newMemberId, onValueChange = viewModel::onNewMemberIdChanged, modifier = Modifier.fillMaxWidth(), label = { Text("User UUID") }, singleLine = true)
-        Button(onClick = viewModel::addMember, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Add member") }
+        if (state.myRole == "owner" || state.myRole == "admin") {
+            OutlinedTextField(value = state.title, onValueChange = viewModel::onTitleChanged, modifier = Modifier.fillMaxWidth(), label = { Text("Group name") }, singleLine = true)
+            OutlinedTextField(value = state.description, onValueChange = viewModel::onDescriptionChanged, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, maxLines = 3)
+            Button(onClick = viewModel::saveMetadata, enabled = !state.isBusy && state.title.isNotBlank()) { Text("Save group information") }
+            Divider()
+            Text("Add a member using their TapChat user ID")
+            OutlinedTextField(value = state.newMemberId, onValueChange = viewModel::onNewMemberIdChanged, modifier = Modifier.fillMaxWidth(), label = { Text("User UUID") }, singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = viewModel::addMember, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Add member") }
+                if (state.myRole == "owner") {
+                    TextButton(onClick = viewModel::transferOwnership, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Transfer ownership") }
+                }
+            }
+        }
         state.error?.let { Text(it) }
         state.notice?.let { Text(it) }
         if (state.isLoading) {
@@ -58,10 +65,13 @@ fun GroupManagementScreenContent(
                         Text(member.displayName?.takeIf(String::isNotBlank) ?: member.username ?: member.userId)
                         Text("@" + (member.username ?: "no username") + " · " + member.role)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (member.role != "owner") {
+                            if (state.myRole == "owner" && member.role != "owner") {
                                 TextButton(onClick = { viewModel.setAdmin(member.userId, member.role != "admin") }, enabled = !state.isBusy) {
                                     Text(if (member.role == "admin") "Remove admin" else "Make admin")
                                 }
+                            }
+                            if ((state.myRole == "owner" && member.role != "owner") ||
+                                (state.myRole == "admin" && member.role == "member")) {
                                 TextButton(onClick = { viewModel.removeMember(member.userId) }, enabled = !state.isBusy) { Text("Remove") }
                             }
                         }
