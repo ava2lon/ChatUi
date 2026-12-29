@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(59);
+select plan(61);
 
 -- Schema, grants and RLS capability checks.
 select has_table('public','user_settings','settings table exists');
@@ -85,6 +85,27 @@ values(
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 set local role authenticated;
 select public.set_my_username('phase2usertwo');
+reset role;
+update auth.users set phone='+15555550124',phone_confirmed_at=now()
+where id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select public.set_my_phone_discoverable(true);
+select is(public.get_my_phone_discoverable(),true,'target can explicitly opt in after phone verification');
+reset role;
+delete from public.user_blocks
+where blocker_id='10000000-0000-4000-8000-000000000001'
+  and blocked_id='10000000-0000-4000-8000-000000000002';
+set local role service_role;
+select is((select count(*) from public.lookup_phone_discovery(
+  '10000000-0000-4000-8000-000000000001','+15555550124')),1::bigint,'trusted exact phone lookup returns an opted-in target');
+reset role;
+insert into public.user_blocks(blocker_id,blocked_id)
+values('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
+set local role service_role;
+select is((select count(*) from public.lookup_phone_discovery(
+  '10000000-0000-4000-8000-000000000001','+15555550124')),0::bigint,'trusted phone lookup hides blocked targets');
+reset role;
+set local role authenticated;
 select is((select count(*) from public.user_settings),1::bigint,'user two sees only own settings');
 select is((select count(*) from public.user_devices),0::bigint,'user two cannot read user one devices');
 select is((select count(*) from public.user_blocks),0::bigint,'user two cannot read user one blocks');
