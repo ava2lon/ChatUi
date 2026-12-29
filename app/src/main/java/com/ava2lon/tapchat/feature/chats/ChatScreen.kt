@@ -15,6 +15,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +29,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -41,6 +46,9 @@ import java.util.Date
 fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit={},viewModel:ChatViewModel= hiltViewModel()){
  val state by viewModel.uiState.collectAsState()
  val listState=rememberLazyListState()
+ var editingMessage by remember { mutableStateOf<MessageModel?>(null) }
+ var editText by remember { mutableStateOf("") }
+ var confirmDelete by remember { mutableStateOf<MessageModel?>(null) }
  LaunchedEffect(state.messages.lastOrNull()?.messageId){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
  Column(modifier.fillMaxSize()){
   if(state.isGroup) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
@@ -62,7 +70,20 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
     if(state.isLoadingOlder)CircularProgressIndicator() else Text("Load older messages")
    }
    LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    items(state.messages,key={it.messageId.toString()}){message->MessageBubble(message)}
+    items(state.messages,key={it.messageId.toString()}){message->
+     Column(Modifier.fillMaxWidth()) {
+      MessageBubble(message)
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.direction==MessageDirection.Sent)Arrangement.End else Arrangement.Start) {
+       TextButton(onClick={viewModel.reactToMessage(message.messageId,"👍")}) { Text("👍") }
+       TextButton(onClick={viewModel.reactToMessage(message.messageId,"❤️")}) { Text("❤️") }
+       TextButton(onClick={viewModel.reactToMessage(message.messageId,"😂")}) { Text("😂") }
+       TextButton(onClick={confirmDelete=message}) { Text("Delete") }
+       if(message.direction==MessageDirection.Sent && message.deletedAt==null) {
+        TextButton(onClick={editingMessage=message;editText=message.body}) { Text("Edit") }
+       }
+      }
+     }
+    }
    }
   }
   if(state.isOtherUserTyping)Text("Someone is typing…",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp))
@@ -78,6 +99,34 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
    }
   }
  }
+
+ if (editingMessage != null) {
+  AlertDialog(
+   onDismissRequest={editingMessage=null},
+   title={Text("Edit message")},
+   text={OutlinedTextField(value=editText,onValueChange={editText=it},modifier=Modifier.fillMaxWidth(),maxLines=5)},
+   confirmButton={Button(onClick={
+    val target=editingMessage
+    if(target!=null && editText.isNotBlank()) viewModel.editMessage(target.messageId,editText.trim())
+    editingMessage=null
+   },enabled=editText.isNotBlank() && editText.length<=10000){Text("Save")}},
+   dismissButton={TextButton(onClick={editingMessage=null}){Text("Cancel")}}
+  )
+ }
+ confirmDelete?.let { target ->
+  AlertDialog(
+   onDismissRequest={confirmDelete=null},
+   title={Text("Delete message?")},
+   text={Text(if(target.direction==MessageDirection.Sent) "Delete this message for everyone? This action cannot be undone." else "Remove this message from your chat?")},
+   confirmButton={TextButton(onClick={
+    if(target.direction==MessageDirection.Sent) viewModel.deleteMessageForEveryone(target.messageId)
+    else viewModel.deleteMessageForMe(target.messageId)
+    confirmDelete=null
+   }){Text("Delete")}},
+   dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}}
+  )
+ }
+
 }
 @Composable
 private fun MessageBubble(message:MessageModel){
