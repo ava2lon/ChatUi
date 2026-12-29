@@ -47,6 +47,27 @@ $;
 revoke all on function private.is_active_conversation_member(uuid) from public,anon;
 grant execute on function private.is_active_conversation_member(uuid) to authenticated;
 
+-- Preserve the Phase 2 helper contracts while making every legacy RPC honor active membership.
+create or replace function private.is_conversation_member(p_conversation_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $
+ select private.is_active_conversation_member(p_conversation_id);
+$;
+create or replace function private.require_group_admin(p_conversation_id uuid)
+returns uuid language plpgsql stable security definer set search_path=''
+as $
+declare v_user_id uuid:=auth.uid();
+begin
+ if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not exists(select 1 from public.conversations c join public.conversation_members cm on cm.conversation_id=c.id
+  where c.id=p_conversation_id and c.kind='group' and cm.user_id=v_user_id
+   and cm.is_active and cm.role in ('owner','admin')) then
+  raise exception 'Group administrator permission required' using errcode='42501';
+ end if;
+ return v_user_id;
+end;
+$;
+
 alter table public.message_receipts enable row level security;
 alter table public.message_reactions enable row level security;
 alter table public.message_user_deletions enable row level security;
