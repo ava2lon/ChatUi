@@ -136,7 +136,7 @@ end $$;
 revoke all on function public.acknowledge_message_delivery(uuid) from public,anon;
 grant execute on function public.acknowledge_message_delivery(uuid) to authenticated;
 
-create or replace function public.mark_conversation_read(p_conversation_id uuid) returns integer language plpgsql security definer set search_path='' as $$
+create or replace function public.mark_conversation_read_v2(p_conversation_id uuid) returns integer language plpgsql security definer set search_path='' as $$
 declare v_me uuid:=auth.uid(); v_enabled boolean:=true; v_count integer:=0; v_cursor timestamptz;
 begin
  if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
@@ -152,8 +152,8 @@ begin
  update public.conversation_members set last_read_at=now() where conversation_id=p_conversation_id and user_id=v_me and is_active;
  return v_count;
 end $$;
-revoke all on function public.mark_conversation_read(uuid) from public,anon;
-grant execute on function public.mark_conversation_read(uuid) to authenticated;
+revoke all on function public.mark_conversation_read_v2(uuid) from public,anon;
+grant execute on function public.mark_conversation_read_v2(uuid) to authenticated;
 
 create or replace function public.edit_message(p_message_id uuid,p_body text) returns public.messages language plpgsql security definer set search_path='' as $$
 declare v_me uuid:=auth.uid(); v_row public.messages%rowtype;
