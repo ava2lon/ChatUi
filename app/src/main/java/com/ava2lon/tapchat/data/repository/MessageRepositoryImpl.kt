@@ -12,6 +12,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider):MessageRepository{
  override fun getMessages(conversationId:String):Flow<List<MessageModel>> = runCatching{UUID.fromString(conversationId)}.fold(local::getMessages){flowOf(emptyList())}
+ override suspend fun syncLatestMessages(conversationId:String){
+  val id=UUID.fromString(conversationId)
+  val client=provider.client?:return
+  val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:return
+  val rows=remote.fetchLatestMessages(id,50)
+  local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt)})
+ }
  override suspend fun sendMessage(conversationId:String,body:String){sendMessage(conversationId,body,UUID.randomUUID())}
  override suspend fun sendMessage(conversationId:String,body:String,clientMessageId:UUID,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):UUID{
   val conversation=UUID.fromString(conversationId);require(body.isNotBlank()&&body.length<=10000){"Message must contain 1 to 10000 characters."}
