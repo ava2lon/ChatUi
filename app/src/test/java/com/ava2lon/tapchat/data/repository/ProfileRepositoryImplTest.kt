@@ -164,6 +164,7 @@ class ProfileRepositoryImplTest {
     private class FakeProfileRemote : ProfileRemoteDataSource {
         var profile: ProfileDto? = null
         var failProfileRead = false
+        var failProfileReadAfterAvatarUpdate = false
         var searchResults: List<ProfileSearchDto> = emptyList()
         var lastUsername: String? = null
         var newAvatarPath: String = ""
