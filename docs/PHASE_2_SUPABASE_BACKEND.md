@@ -19,7 +19,7 @@ Existing resources that must be preserved:
 - Existing Realtime publication members: `conversation_members`, `messages`, `statuses`.
 - Existing deployed Edge Function `tapchat-push` (version 3). It uses a server-side shared webhook secret and service-role credential. It was not modified.
 
-The existing `profiles` table has `id`, `username`, `display_name`, `avatar_path`, `created_at`, and `updated_at`. It does not contain phone numbers. A read-only data check found 2 existing profile rows and **both have `username IS NULL`**. The migration preserves these records and leaves username selection to the account owners; it does not invent usernames. One existing device push-token record was found. No existing data was changed.
+The existing `profiles` table has `id`, `username`, `display_name`, `avatar_path`, `created_at`, and `updated_at`. It does not contain phone numbers. A read-only data check found 2 existing profile rows and **both have `username IS NULL`**. The migration preserves these records and leaves username selection to the account owners; it does not invent usernames. One existing device push-token record was found. Existing Auth users, profile rows and the legacy push-token row were preserved; the migration added settings/private-contact rows and backfilled the new device registry.
 
 Three historical production migration names still have no verified matching SQL source in the inspected repository history. The live schema was inspected directly and the complete Phase 2 migration was rehearsed inside a transaction on production; post-rehearsal checks passed and the transaction was rolled back before the approved deployment. The 30 pre-existing migration records were preserved.
 
@@ -100,18 +100,18 @@ The phone-discovery Edge Function expects Supabase-managed runtime values `SUPAB
 ## 4. Testing and CI
 
 - Android CI: Kotlin compilation, unit tests, instrumented UI tests, lint, debug APK assembly and artifact upload.
-- Supabase SQL CI: disposable local Supabase stack, disposable Phase 1 schema fixture, prepared migration application, pgTAP policy/ownership tests, Deno type check.
+- Supabase SQL CI: disposable local Supabase stack, disposable Phase 1 schema fixture, production-applied migration, pgTAP policy/ownership tests, Deno type check.
 - Room tests cover profile cache fields and persistence after database reopen.
 - Validation tests cover username and profile image input.
 - Realtime coordinator has a session lifecycle test.
 
-Supabase SQL CI passed its disposable local pgTAP and Deno checks. The migration also passed a transaction-scoped rehearsal against the actual production schema before deployment. Android compilation and unit tests passed, but instrumented UI tests failed on run `52526418286`; lint, APK assembly and artifact upload were skipped. Android is not yet build-verified.
+Supabase SQL CI passed disposable local pgTAP and Deno checks on the previous branch head; it is rerunning after the migration filename was aligned to the deployed remote version. The migration passed a transaction-scoped rehearsal against the actual production schema before deployment. Android compilation and unit tests passed, but instrumented UI tests failed on run `52526418286`; lint, APK assembly and artifact upload were skipped. Android is not yet build-verified.
 
 ## 5. Deployment and production verification status
 
 | Area | Status |
 |---|---|
-| Existing Supabase project inspection | Complete, read-only |
+| Existing Supabase project inspection | Complete; initial inspection read-only |
 | Migration SQL | Deployed; remote version `20261229131919` |
 | RLS and policy SQL | Deployed; pgTAP passed on disposable fixture; production transaction rehearsal passed |
 | Phone discovery Edge Function | Deployed and active, version 1, JWT verification enabled |
@@ -119,22 +119,20 @@ Supabase SQL CI passed its disposable local pgTAP and Deno checks. The migration
 | Profile read/update | Implemented in code; not remotely verified |
 | Username uniqueness/search | SQL and Android code prepared; remote behavior not verified |
 | Profile image bucket/upload | Private bucket and policies deployed; client upload not yet remotely verified |
-| Room profile cache | Implemented; Android unit-test job in progress on current head |
+| Room profile cache | Implemented; unit tests passed on prior head; latest Android CI pending |
 | Realtime settings subscription | Implemented; live reconnect not yet verified |
-| Existing production data/resources | Untouched; 2 profile rows currently have no username |
+| Existing production data/resources | Existing Auth/profile/push-token rows preserved; 2 profiles still have no username |
 | Production migration history | 30 existing records preserved; 3 legacy migration names still lack verified source-file matches |
 | Isolated Supabase development branch | Not created, per user's decision; production transaction rehearsal used instead |
 
 The Supabase Security Advisor also reports leaked-password protection is disabled. Existing unrelated policy/index advisories were observed; they are not silently changed by this phase. Verify and address the Auth setting in the dashboard before enabling production registration.
 
-## 6. Hard stop conditions
+## 6. Remaining acceptance conditions
 
-Do not deploy or modify production until:
-
-1. The 30 historical migration records are reconciled with a reproducible local schema baseline.
-2. The additive migration is tested against an isolated clone of the actual TapChat schema.
-3. Auth email provider, SMTP, verification and redirect settings are verified.
-4. Android CI and database CI pass on the final branch head.
-5. The user explicitly approves any production migration or Edge Function deployment.
+1. Resolve the Android instrumented UI test failure and obtain a full passing Android CI run on the latest branch head.
+2. Verify Auth email provider, SMTP, confirmation and redirect settings, then test registration/login/password reset with a test account.
+3. Verify profile CRUD, username search, profile-image upload and Realtime reconnect using an authenticated test account.
+4. Enable leaked-password protection before opening production registration.
+5. Reconcile the three unmatched historical migration source names for reproducible fresh-environment setup.
 
 Phase 3 is out of scope. PRs remain open and unmerged unless the user explicitly approves a merge.
