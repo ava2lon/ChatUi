@@ -36,6 +36,7 @@ class ChatViewModel @Inject constructor(
     private val otherUserTyping = MutableStateFlow(false)
     private val otherUserOnline = MutableStateFlow(false)
     private val isGroup = MutableStateFlow(false)
+    private val reactions = MutableStateFlow<Map<UUID, Map<String, Int>>>(emptyMap())
     private var typingStopJob: Job? = null
     private var typingExpiryJob: Job? = null
     private var typingActive = false
@@ -43,6 +44,12 @@ class ChatViewModel @Inject constructor(
 
     init {
         syncScheduler.enqueue()
+        viewModelScope.launch {
+            messages.collect { items ->
+                runCatching { repository.getReactions(items.map { it.messageId }) }
+                    .onSuccess { reactions.value = it }
+            }
+        }
         viewModelScope.launch {
             conversationRepository.getConversation(conversationId).collect { conversation ->
                 isGroup.value = conversation?.isGroup == true
@@ -106,15 +113,16 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private val coreUiState = combine(messages, draft, sending, error, loadingOlder) {
-            items, text, isSending, messageError, isLoadingOlder ->
+    private val coreUiState = combine(messages, draft, sending, error, loadingOlder, reactions) {
+            items, text, isSending, messageError, isLoadingOlder, reactionCounts ->
         ChatScreenUiState(
             conversationId = conversationId,
             messages = items,
             draft = text,
             isSending = isSending,
             error = messageError,
-            isLoadingOlder = isLoadingOlder
+            isLoadingOlder = isLoadingOlder,
+            reactions = reactionCounts
         )
     }
 
@@ -207,6 +215,7 @@ class ChatViewModel @Inject constructor(
     fun reactToMessage(messageId: UUID, reaction: String) {
         viewModelScope.launch {
             runCatching { repository.setReaction(messageId, reaction) }
+                .onSuccess { reactions.value = repository.getReactions(uiState.value.messages.map { it.messageId }) }
                 .onFailure { error.value = it.message ?: "Reaction could not be added." }
         }
     }
