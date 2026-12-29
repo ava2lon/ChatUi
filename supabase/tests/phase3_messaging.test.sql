@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(25);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -15,6 +15,9 @@ select has_function('public','acknowledge_message_delivery',array['uuid'],'deliv
 select has_function('public','acknowledge_messages_delivered',array['uuid[]'],'batch delivery RPC exists');
 select has_function('public','get_message_receipt_status',array['uuid[]'],'receipt status RPC exists');
 select has_function('public','mark_conversation_read_v2',array['uuid'],'read RPC exists');
+select has_function('public','broadcast_typing_status',array['uuid','boolean'],'server-attributed typing RPC exists');
+select ok(not has_function_privilege('anon','public.broadcast_typing_status(uuid,boolean)','EXECUTE'),'anonymous users cannot send typing events');
+select ok(has_function_privilege('authenticated','public.broadcast_typing_status(uuid,boolean)','EXECUTE'),'authenticated users can send typing events');
 select has_function('public','set_group_member_admin',array['uuid','uuid','boolean'],'group administrator RPC exists');
 select has_function('public','update_group_metadata',array['uuid','text','text','text'],'group metadata RPC exists');
 select has_function('public','remove_message_reaction',array['uuid','text'],'reaction removal RPC exists');
