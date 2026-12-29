@@ -39,7 +39,7 @@ class GroupManagementViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             repository.getConversation(conversationId).collect { conversation ->
-                if (conversation != null) _uiState.value = _uiState.value.copy(title = conversation.title)
+                if (conversation != null) _uiState.value = _uiState.value.copy(title = conversation.title, description = conversation.description.orEmpty())
             }
         }
         refresh()
