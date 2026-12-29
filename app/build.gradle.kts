@@ -62,6 +62,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric fetches Android runtime jars outside Gradle's dependency resolver.
+            // Use Maven Central's canonical hostname rather than the legacy repo1 alias.
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+        }
     }
 }
 
