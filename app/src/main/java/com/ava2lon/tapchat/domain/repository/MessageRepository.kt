@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 interface MessageRepository{
  fun getMessages(conversationId:String):Flow<List<MessageModel>>
+ suspend fun syncLatestMessages(conversationId:String)
  suspend fun sendMessage(conversationId:String,body:String)
  suspend fun sendMessage(conversationId:String,body:String,clientMessageId:UUID,replyToMessageId:UUID?=null,forwardedFromMessageId:UUID?=null):UUID
 }
