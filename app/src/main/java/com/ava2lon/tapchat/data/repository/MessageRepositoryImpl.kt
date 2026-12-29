@@ -67,6 +67,10 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   remote.deleteMessageForMe(messageId)
   local.deleteById(messageId)
  }
+ override suspend fun getReactions(messageIds:List<UUID>):Map<UUID,Map<String,Int>> {
+  if(messageIds.isEmpty()) return emptyMap()
+  return remote.fetchReactions(messageIds.distinct().take(100)).groupBy { it.messageId }.mapValues { (_,rows) -> rows.groupingBy { it.reaction }.eachCount() }
+ }
  override suspend fun setReaction(messageId:UUID,reaction:String) = remote.setReaction(messageId,reaction)
  override suspend fun removeReaction(messageId:UUID,reaction:String) = remote.removeReaction(messageId,reaction)
  private suspend fun localConversationId(messageId:UUID):UUID? = local.getConversationId(messageId)
