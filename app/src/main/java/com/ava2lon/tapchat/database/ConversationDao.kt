@@ -20,6 +20,9 @@ interface ConversationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(conversations: List<Conversation>)
 
+    @Query("UPDATE conversations SET title = :title, description = :description, avatarUrl = :avatarUrl, updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateGroupMetadata(id: java.util.UUID, title: String, description: String?, avatarUrl: String?, updatedAt: Long)
+
     @Query("UPDATE conversations SET updated_at = :updatedAt WHERE id = :id")
     suspend fun updateTimestamp(id: java.util.UUID, updatedAt: Long)
 }
