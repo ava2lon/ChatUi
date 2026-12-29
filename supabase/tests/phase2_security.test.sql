@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(23);
+select plan(24);
 
 select has_table('public','user_settings','settings table exists');
 select has_table('public','user_devices','device table exists');
@@ -22,6 +22,7 @@ select ok(has_table_privilege('authenticated','public.user_devices','SELECT'),'d
 select ok(has_column_privilege('authenticated','public.user_blocks','blocked_id','INSERT'),'block insert limited to target column');
 select ok(not has_table_privilege('authenticated','public.user_reports','UPDATE'),'report status cannot be updated by reporter');
 select ok(has_function_privilege('authenticated','public.set_my_username(text)','EXECUTE'),'user can set own username');
+select ok(has_function_privilege('authenticated','public.get_my_phone_discoverable()','EXECUTE'),'user can read their own phone discovery preference');
 select ok(not has_function_privilege('authenticated','public.lookup_phone_discovery(uuid,text)','EXECUTE'),'client cannot call phone lookup');
 select ok(has_function_privilege('service_role','public.lookup_phone_discovery(uuid,text)','EXECUTE'),'trusted server can call phone lookup');
 select ok(exists(select 1 from storage.buckets where id='profile-images' and public=false and file_size_limit=5242880),'profile image bucket is private and size limited');

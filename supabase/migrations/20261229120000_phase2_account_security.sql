@@ -270,6 +270,17 @@ begin
 end;
 $function$;
 
+create or replace function public.get_my_phone_discoverable()
+returns boolean language plpgsql stable security definer set search_path=''
+as $function$
+declare v_enabled boolean;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+  select phone_discoverable into v_enabled from private.profile_contacts where user_id=auth.uid();
+  return coalesce(v_enabled,false);
+end;
+$function$;
+
 create or replace function public.set_my_phone_discoverable(p_enabled boolean)
 returns void language plpgsql security definer set search_path=''
 as $function$
@@ -372,6 +383,8 @@ revoke all on function public.get_profile_presence(uuid) from public,anon;
 grant execute on function public.get_profile_presence(uuid) to authenticated;
 revoke all on function public.update_my_presence(boolean) from public,anon;
 grant execute on function public.update_my_presence(boolean) to authenticated;
+revoke all on function public.get_my_phone_discoverable() from public,anon;
+grant execute on function public.get_my_phone_discoverable() to authenticated;
 revoke all on function public.set_my_phone_discoverable(boolean) from public,anon;
 grant execute on function public.set_my_phone_discoverable(boolean) to authenticated;
 revoke all on function public.register_user_device(uuid,text,text,text) from public,anon;
