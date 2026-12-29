@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,11 +38,14 @@ import com.ava2lon.tapchat.domain.model.MessageStatus
 import java.text.DateFormat
 import java.util.Date
 @Composable
-fun ChatScreenContent(modifier:Modifier=Modifier,viewModel:ChatViewModel= hiltViewModel()){
+fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit={},viewModel:ChatViewModel= hiltViewModel()){
  val state by viewModel.uiState.collectAsState()
  val listState=rememberLazyListState()
  LaunchedEffect(state.messages.lastOrNull()?.messageId){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
  Column(modifier.fillMaxSize()){
+  if(state.isGroup) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
+   TextButton(onClick=onGroupManagementClick) { Text("Group info and members") }
+  }
   if(state.isOtherUserOnline)Text(
    "Online in this chat",
    color=MaterialTheme.colorScheme.primary,
