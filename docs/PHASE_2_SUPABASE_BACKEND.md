@@ -122,7 +122,7 @@ CI results are tracked on the branch and must pass on the final head before the 
 | Room profile cache | Implemented; Android unit-test job in progress on current head |
 | Realtime settings subscription | Implemented; live reconnect not yet verified |
 | Existing production data/resources | Untouched; 2 profile rows currently have no username |
-| Production migration history parity | Blocked: 29 remote records have no local source files |
+| Production migration history parity | Blocked: 30 remote records have no local source files |
 | Isolated Supabase development branch | Not created; estimated branch compute cost is USD 0.01344/hour; awaiting approval |
 
 The Supabase Security Advisor also reports leaked-password protection is disabled. Existing unrelated policy/index advisories were observed; they are not silently changed by this phase. Verify and address the Auth setting in the dashboard before enabling production registration.
@@ -131,7 +131,7 @@ The Supabase Security Advisor also reports leaked-password protection is disable
 
 Do not deploy or modify production until:
 
-1. The 29 historical migration records are reconciled with a reproducible local schema baseline.
+1. The 30 historical migration records are reconciled with a reproducible local schema baseline.
 2. The additive migration is tested against an isolated clone of the actual TapChat schema.
 3. Auth email provider, SMTP, verification and redirect settings are verified.
 4. Android CI and database CI pass on the final branch head.
