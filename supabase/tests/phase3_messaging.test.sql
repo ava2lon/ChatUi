@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(20);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
