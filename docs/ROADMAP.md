@@ -12,17 +12,21 @@ This roadmap is ordered by dependency. Each phase is a reviewable, CI-tested pul
 - [x] Configure Kotlin, Compose, Material 3, Navigation, Hilt, Room, DataStore and WorkManager.
 - [x] Add app theme, design tokens, and the main navigation shell with explicit Phase 1 empty states.
 - [x] Add CI for Kotlin compilation, unit tests, Compose instrumentation tests, lint and debug APK assembly.
-- [x] Verify the branch head builds in GitHub Actions: Kotlin compilation, unit tests, instrumented UI tests, lint and debug APK assembly all pass.
-- [x] Archive the successful debug APK as the `tapchat-debug-apk` CI artifact (run `52366380223`).
+- [x] Verify the Phase 1 branch head in GitHub Actions and archive its debug APK artifact (run `52366380223`).
 
-## Phase 2 — Identity and device model
-- [ ] Supabase Auth phone OTP integration.
-- [ ] Profile and device registration.
-- [ ] Session persistence, sign-out and account deletion foundations.
-- [ ] Contact discovery with explicit consent and privacy-preserving matching.
+## Phase 2 — Identity, profile and device foundation
+- [x] Supabase email Auth registration, sign-in, password recovery/update, sign-out and session-state foundation.
+- [x] Android Keystore-backed encrypted session and PKCE verifier persistence.
+- [x] Profile repository, profile editing, Room cache and username validation.
+- [x] Device registration foundation and push-token registry backfill.
+- [x] Contact discovery foundation: username/display-name search and opt-in exact phone discovery.
+- [x] Privacy settings, block/report data model, private profile-image storage and account-settings Realtime foundation.
+- [ ] Live authenticated end-to-end verification of Auth, profile CRUD, image upload and Realtime reconnect.
+- [ ] Enable leaked-password protection before opening production registration.
+- [ ] Complete final Android CI gate on the latest feature-branch commit.
 
 ## Phase 3 — Secure messaging foundation
-- [ ] Integrate selected audited E2EE protocol.
+- [ ] Select and integrate an audited E2EE protocol/library.
 - [ ] Device identity, prekey publication and session establishment.
 - [ ] Room conversation/message schema and encrypted local persistence.
 - [ ] Supabase schema, RLS, idempotent message submission and encrypted envelopes.
