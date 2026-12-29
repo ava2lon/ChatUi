@@ -80,7 +80,7 @@ create table if not exists private.profile_contacts(
   phone_number text,
   phone_discoverable boolean not null default false,
   updated_at timestamptz not null default now(),
-  check(phone_number is null or phone_number ~ '^\\+[1-9][0-9]{7,14}$')
+  check(phone_number is null or phone_number ~ '^\+[1-9][0-9]{7,14}$')
 );
 create index if not exists profile_contacts_discoverable_phone_idx on private.profile_contacts(phone_number)
   where phone_number is not null and phone_discoverable=true;
@@ -169,7 +169,7 @@ create trigger tapchat_profile_contacts_touch_updated_at before update on privat
 -- Add defaults for existing Auth users; leave their usernames unset for user choice.
 insert into public.user_settings(user_id) select id from auth.users on conflict do nothing;
 insert into private.profile_contacts(user_id,phone_number)
-select id,case when phone_confirmed_at is not null and phone ~ '^\\+[1-9][0-9]{7,14}$' then phone else null end
+select id,case when phone_confirmed_at is not null and phone ~ '^\+[1-9][0-9]{7,14}$' then phone else null end
 from auth.users on conflict do nothing;
 
 -- Preserve tapchat-push's existing token source and keep both device registries in sync.
@@ -198,7 +198,7 @@ create or replace function private.tapchat_sync_verified_phone()
 returns trigger language plpgsql security definer set search_path=''
 as $function$
 begin
-  if new.phone is not null and new.phone_confirmed_at is not null and new.phone ~ '^\\+[1-9][0-9]{7,14}$' then
+  if new.phone is not null and new.phone_confirmed_at is not null and new.phone ~ '^\+[1-9][0-9]{7,14}$' then
     insert into private.profile_contacts(user_id,phone_number) values(new.id,new.phone)
     on conflict(user_id) do update set phone_number=excluded.phone_number,phone_discoverable=false,updated_at=now();
   else
@@ -328,7 +328,7 @@ language plpgsql security definer set search_path=''
 as $function$
 declare v_count integer;
 begin
-  if p_requester_id is null or p_phone_e164 is null or p_phone_e164 !~ '^\\+[1-9][0-9]{7,14}$' then return; end if;
+  if p_requester_id is null or p_phone_e164 is null or p_phone_e164 !~ '^\+[1-9][0-9]{7,14}$' then return; end if;
   insert into private.phone_discovery_limits(user_id,window_started_at,request_count)
   values(p_requester_id,now(),1)
   on conflict(user_id) do update set
@@ -394,24 +394,24 @@ begin
   end if;
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_images_read_visible') then
     create policy profile_images_read_visible on storage.objects for select to authenticated
-      using(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$'
+      using(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\.(jpg|jpeg|png|webp)$'
         and public.can_view_profile_image((storage.foldername(name))[1]));
   end if;
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_images_insert_owner') then
     create policy profile_images_insert_owner on storage.objects for insert to authenticated
-      with check(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$'
+      with check(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\.(jpg|jpeg|png|webp)$'
         and (storage.foldername(name))[1]=(select auth.uid())::text);
   end if;
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_images_update_owner') then
     create policy profile_images_update_owner on storage.objects for update to authenticated
-      using(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$'
+      using(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\.(jpg|jpeg|png|webp)$'
         and (storage.foldername(name))[1]=(select auth.uid())::text)
-      with check(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$'
+      with check(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\.(jpg|jpeg|png|webp)$'
         and (storage.foldername(name))[1]=(select auth.uid())::text);
   end if;
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='profile_images_delete_owner') then
     create policy profile_images_delete_owner on storage.objects for delete to authenticated
-      using(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|jpeg|png|webp)$'
+      using(bucket_id='profile-images' and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\.(jpg|jpeg|png|webp)$'
         and (storage.foldername(name))[1]=(select auth.uid())::text);
   end if;
 end $$;
