@@ -8,11 +8,13 @@
 
 ## Existing project inspection
 
-Initial inspection confirmed an active, healthy TapChat project with 30 pre-existing migration records (latest `20261222133018`); the Phase 2 migration has since been applied as record `20261229131919`, existing profiles/conversations/messages/status tables, a deployed `tapchat-push` function, private `chat-attachments` and `status-media` buckets, and Realtime publication membership for `conversation_members`, `messages`, and `statuses`.
+The production project is active and healthy. Before Phase 2 it had 30 migration records (latest `20261222133018`); the Phase 2 account-security migration is now applied as `20261229131919`, bringing the ledger to 31 records. Existing profiles, conversations, messages, status tables, `tapchat-push`, private `chat-attachments` and `status-media` buckets, and Realtime publication members for `conversation_members`, `messages`, and `statuses` were preserved.
 
-Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration therefore preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. The case-insensitive unique index applies to non-null usernames. One existing device push-token row exists. Existing Auth users, profile rows and the legacy push-token row were preserved; Phase 2 added account settings/private contacts and backfilled the new device registry.
+Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. One existing device push-token row was found. Existing Auth users, profile rows and the legacy push-token row were preserved; Phase 2 added account settings/private contacts and backfilled the new device registry.
 
-**Production deployment:** the Phase 2 account-security migration is deployed as remote version `20261229131919`. The complete migration was first rehearsed inside a transaction against the actual production schema, checked, and rolled back; the approved deployment then succeeded. All 30 prior migration records were preserved. Three historical migration names still lack verified matching SQL source files in the inspected repository history, which must be resolved for reproducible fresh-environment builds.
+**Production deployment:** the additive Phase 2 migration was rehearsed inside a transaction against the actual production schema, validated, and rolled back before the approved deployment. The production migration ledger now contains 31 records. The `tapchat-phone-discovery` Edge Function is active at version 1 with gateway JWT verification enabled. The existing `tapchat-push` function remains active at version 3 and was not replaced.
+
+Three historical production migration names still lack verified matching SQL source files in the inspected repository history. This is a reproducibility issue for fresh-environment setup; do not replay reconstructed historical migrations against production. The production schema remains the authoritative baseline. No paid Supabase development branch was created, per the user's decision.
 
 ## Implementation branch contents
 
@@ -26,7 +28,7 @@ Read-only data checks found **2 existing profile rows and both currently have `u
 - Authenticated Realtime user-settings subscription with reconnect lifecycle and deduplication.
 - Additive SQL migration, pgTAP tests, phone-discovery Edge Function and Supabase SQL CI.
 
-## Toolchain selected for compatibility
+## Toolchain
 
 | Component | Version |
 |---|---:|
@@ -39,19 +41,20 @@ Read-only data checks found **2 existing profile rows and both currently have `u
 | Compile SDK | 36 |
 | Java | 17 |
 
-The versions above reflect the current feature-branch version catalog and Gradle wrapper. AGP 9 built-in Kotlin and KSP are used; KAPT is not applied. The build uses AGP 9 built-in Kotlin with KSP for Hilt and Room; the latest branch CI has passed Kotlin compilation. Android Kotlin compilation and unit tests passed, but instrumented UI tests failed on run `52526418286`; lint and APK packaging were skipped. The complete toolchain remains pending final verification.
+These versions match the current feature-branch version catalog and Gradle wrapper. AGP 9 built-in Kotlin and KSP are used; KAPT is not applied.
 
-## CI strategy
+## CI strategy and current gate
 
-Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assembly and artifact upload. Supabase SQL CI uses a disposable local stack, a disposable Phase 1 schema fixture, the prepared migration, pgTAP tests and Deno type-checking. Local CI uses a disposable fixture. In addition, the Phase 2 migration passed a transaction-scoped rehearsal against the actual production schema before deployment.
+Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assembly and artifact upload. Supabase SQL CI uses a disposable local stack, a disposable Phase 1 schema fixture, the Phase 2 migration, pgTAP tests and Deno type-checking. The SQL workflow passed on commit `904ef7e`; it is rerunning after CI workflow and documentation corrections.
 
-## Remaining blockers and approval gates
+Kotlin compilation and unit tests passed on commit `904ef7e`. The instrumented UI job did not complete: the GitHub runner had a `/dev/kvm` device but the runner user lacked permission, forcing slow TCG software emulation. The workflow now grants access to `/dev/kvm` and uses hardware acceleration; this fix must pass before Android can be called build-verified.
 
-1. Reconcile all 30 remote migration records with a reproducible schema baseline.
-2. Test the additive migration against an isolated clone of the actual TapChat schema.
-3. Verify Supabase email provider, SMTP, confirmation and redirect settings in the dashboard.
-4. Address the Security Advisor finding that leaked-password protection is disabled before production registration.
-5. Confirm final Android and database CI success on the latest branch SHA.
-6. Only after isolated verification, request explicit approval for production migration and Edge Function deployment.
+## Remaining acceptance gates
 
-No Supabase development branch has been created, per the user's decision. Production Phase 2 migration `20261229131919` and Edge Function `tapchat-phone-discovery` v1 are deployed. Existing `tapchat-push`, chat/status data and media buckets were preserved. Auth settings were not changed. Phase 3 is out of scope.
+1. Obtain a full passing Android CI run on the latest feature-branch head, including instrumented UI tests, lint and debug APK artifact upload.
+2. Verify Supabase email provider, SMTP, confirmation and redirect settings, then test registration/login/password reset with a dedicated test account.
+3. Verify profile CRUD, username search, profile-image upload and Realtime reconnect using an authenticated test account.
+4. Enable leaked-password protection before opening production registration. Auth settings were not changed during Phase 2 deployment.
+5. Reconcile the three historical migration names that lack verified matching SQL sources for reproducible fresh-environment setup.
+
+Phase 2 production database migration and the phone-discovery Edge Function are deployed. Phase 3 is out of scope. PR #10 remains open and unmerged unless the user explicitly approves a merge.
