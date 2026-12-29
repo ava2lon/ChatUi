@@ -8,9 +8,9 @@
 
 ## Existing project inspection
 
-Read-only inspection confirmed an active, healthy TapChat project with 30 applied migration records (latest `20261222133018`), existing profiles/conversations/messages/status tables, a deployed `tapchat-push` function, private `chat-attachments` and `status-media` buckets, and Realtime publication membership for `conversation_members`, `messages`, and `statuses`.
+Initial inspection confirmed an active, healthy TapChat project with 30 pre-existing migration records (latest `20261222133018`); the Phase 2 migration has since been applied as record `20261229131919`, existing profiles/conversations/messages/status tables, a deployed `tapchat-push` function, private `chat-attachments` and `status-media` buckets, and Realtime publication membership for `conversation_members`, `messages`, and `statuses`.
 
-Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration therefore preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. The case-insensitive unique index applies to non-null usernames. One existing device push-token row exists. No production data or resources were modified.
+Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration therefore preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. The case-insensitive unique index applies to non-null usernames. One existing device push-token row exists. Existing Auth users, profile rows and the legacy push-token row were preserved; Phase 2 added account settings/private contacts and backfilled the new device registry.
 
 **Production deployment:** the Phase 2 account-security migration is deployed as remote version `20261229131919`. The complete migration was first rehearsed inside a transaction against the actual production schema, checked, and rolled back; the approved deployment then succeeded. All 30 prior migration records were preserved. Three historical migration names still lack verified matching SQL source files in the inspected repository history, which must be resolved for reproducible fresh-environment builds.
 
@@ -54,4 +54,4 @@ Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assemb
 5. Confirm final Android and database CI success on the latest branch SHA.
 6. Only after isolated verification, request explicit approval for production migration and Edge Function deployment.
 
-No Supabase development branch has been created. The branch-cost estimate requires confirmation of the organization before it can be requested. Production Phase 2 migration `20261229131919` and Edge Function `tapchat-phone-discovery` v1 are deployed. Existing `tapchat-push`, chat/status data and media buckets were preserved. Auth settings were not changed. Phase 3 is out of scope.
+No Supabase development branch has been created, per the user's decision. Production Phase 2 migration `20261229131919` and Edge Function `tapchat-phone-discovery` v1 are deployed. Existing `tapchat-push`, chat/status data and media buckets were preserved. Auth settings were not changed. Phase 3 is out of scope.
