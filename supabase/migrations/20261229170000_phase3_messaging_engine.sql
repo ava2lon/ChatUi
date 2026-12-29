@@ -232,7 +232,7 @@ begin
  delete from public.message_reactions where message_id=p_message_id and user_id=auth.uid() and reaction=p_reaction;
 end $$;
 revoke all on function public.remove_message_reaction(uuid,text) from public,anon;
-grant execute on function public.remove_message_reaction(uuid) to authenticated;
+grant execute on function public.remove_message_reaction(uuid,text) to authenticated;
 
 create or replace function public.set_conversation_settings(p_conversation_id uuid,p_muted_until timestamptz,p_archived boolean,p_pinned boolean,p_notifications_enabled boolean default true) returns void language plpgsql security definer set search_path='' as $$
 begin
