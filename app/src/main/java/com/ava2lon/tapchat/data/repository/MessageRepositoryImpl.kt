@@ -51,6 +51,23 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
    local.updateStatus(status.messageId,value)
   }
  }
+ override suspend fun editMessage(messageId:UUID,body:String) {
+  require(body.isNotBlank() && body.length<=10000) { "Message must contain 1 to 10000 characters." }
+  remote.editMessage(messageId,body)
+  val conversationId = localConversationId(messageId)
+  if (conversationId != null) syncLatestMessages(conversationId.toString())
+ }
+ override suspend fun deleteMessageForEveryone(messageId:UUID) {
+  remote.deleteMessageForEveryone(messageId)
+  local.deleteById(messageId)
+ }
+ override suspend fun deleteMessageForMe(messageId:UUID) {
+  remote.deleteMessageForMe(messageId)
+  local.deleteById(messageId)
+ }
+ override suspend fun setReaction(messageId:UUID,reaction:String) = remote.setReaction(messageId,reaction)
+ override suspend fun removeReaction(messageId:UUID,reaction:String) = remote.removeReaction(messageId,reaction)
+ private suspend fun localConversationId(messageId:UUID):UUID? = local.getConversationId(messageId)
  override suspend fun sendMessage(conversationId:String,body:String){sendMessage(conversationId,body,UUID.randomUUID())}
  override suspend fun sendMessage(conversationId:String,body:String,clientMessageId:UUID,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):UUID{
   val conversation=UUID.fromString(conversationId);require(body.isNotBlank()&&body.length<=10000){"Message must contain 1 to 10000 characters."}
