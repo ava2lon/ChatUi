@@ -22,8 +22,8 @@ abstract class TapChatDatabase : RoomDatabase() {
     companion object {
         const val DATABASE_NAME = "tapchat.db"
         val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL("ALTER TABLE user_profiles ADD COLUMN username TEXT")
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN username TEXT")
                 database.execSQL("ALTER TABLE user_profiles ADD COLUMN avatar_path TEXT")
                 database.execSQL("ALTER TABLE user_profiles ADD COLUMN about TEXT")
                 database.execSQL("ALTER TABLE user_profiles ADD COLUMN last_seen_at INTEGER")

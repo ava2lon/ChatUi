@@ -41,8 +41,9 @@ class SupabaseRealtimeManager @Inject constructor(
     )
     override val invalidations: SharedFlow<RealtimeInvalidation> = mutableInvalidations.asSharedFlow()
 
-    override suspend fun start(userId: UUID) = mutex.withLock {
-        if (activeUserId == userId && channel != null) return
+    override suspend fun start(userId: UUID) {
+        mutex.withLock {
+        if (activeUserId == userId && channel != null) return@withLock
         stopLocked()
         val client = clientProvider.client ?: throw BackendUnavailableException()
         val next = client.realtime.channel("tapchat:user:$userId")
@@ -70,6 +71,7 @@ class SupabaseRealtimeManager @Inject constructor(
         } catch (error: Exception) {
             mutableConnectionState.value = RealtimeConnectionState.FAILED
             throw error
+        }
         }
     }
 

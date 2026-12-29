@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -97,11 +97,11 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
                         icon = {
                             Icon(
                                 imageVector = when (screen) {
-                                    ChatsScreen -> Icons.Filled.Chat
+                                    ChatsScreen -> Icons.AutoMirrored.Filled.Chat
                                     UpdatesScreen -> Icons.Filled.Update
                                     CommunitiesScreen -> Icons.Filled.Groups
                                     CallsScreen -> Icons.Filled.Call
-                                    else -> Icons.Filled.Chat
+                                    else -> Icons.AutoMirrored.Filled.Chat
                                 },
                                 contentDescription = screen.title
                             )
