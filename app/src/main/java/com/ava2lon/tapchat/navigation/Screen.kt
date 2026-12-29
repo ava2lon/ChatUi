@@ -13,3 +13,5 @@ object ChatDetailScreen : Screen { override val route = "chat/{conversationId}";
 object ProfileScreen : Screen { override val route = "settings/profile"; override val title = "Profile" }
 object PrivacyScreen : Screen { override val route = "settings/privacy"; override val title = "Privacy" }
 object ProfileSearchScreen : Screen { override val route = "people/search"; override val title = "Find people" }
+
+object GroupManagementScreen : Screen { override val route = "chat/{conversationId}/group"; override val title = "Group management" }
