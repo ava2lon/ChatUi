@@ -58,8 +58,10 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   if (conversationId != null) syncLatestMessages(conversationId.toString())
  }
  override suspend fun deleteMessageForEveryone(messageId:UUID) {
+  val conversationId = local.getConversationId(messageId)
   remote.deleteMessageForEveryone(messageId)
   local.deleteById(messageId)
+  if (conversationId != null) syncLatestMessages(conversationId.toString())
  }
  override suspend fun deleteMessageForMe(messageId:UUID) {
   remote.deleteMessageForMe(messageId)
