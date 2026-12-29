@@ -32,7 +32,7 @@ data class ProfileUiState(
     val isSaving: Boolean = false,
     val error: String? = null,
     val message: String? = null,
-    val phoneDiscoverable: Boolean = false,
+    val phoneDiscoverable: Boolean? = null,
     val searchQuery: String = "",
     val searchMode: ProfileSearchMode = ProfileSearchMode.USERNAME,
     val searchResults: List<PublicProfileModel> = emptyList(),
@@ -121,6 +121,8 @@ class ProfileViewModel @Inject constructor(
             }
         }
     }
+
+    fun showError(message: String) { mutableState.update { it.copy(error = message, message = null) } }
 
     fun setUsername(value: String) = save {
         profileRepository.setUsername(requireUserId(), value)

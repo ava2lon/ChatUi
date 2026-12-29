@@ -1,6 +1,8 @@
 package com.ava2lon.tapchat.feature.profile
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,11 +48,13 @@ fun ProfileScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltV
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            val bytes = runCatching { readImageBytes(context, uri) }
+                .onFailure { viewModel.showError(it.message ?: "Unable to read the selected image.") }
+                .getOrNull()
             if (bytes != null) viewModel.uploadAvatar(bytes)
         }
     }
-    val privacy = state.privacySettings ?: PrivacySettingsModel()
+    val privacy = state.privacySettings
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
         TextButton(onClick=onBack) { Text("Back") }
         Text("Your profile", style=MaterialTheme.typography.headlineSmall)
@@ -69,17 +73,26 @@ fun ProfileScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltV
                 if(state.isSaving) CircularProgressIndicator() else Text("Save profile")
             }
             Text("Privacy",style=MaterialTheme.typography.titleMedium)
-            PrivacySwitch("Read receipts",privacy.readReceiptsEnabled,{viewModel.updatePrivacySettings(privacy.copy(readReceiptsEnabled=it))},!state.isSaving)
-            PrivacySwitch("Show last seen",privacy.lastSeenVisible,{viewModel.updatePrivacySettings(privacy.copy(lastSeenVisible=it))},!state.isSaving)
-            PrivacySwitch("Show profile photo",privacy.profilePhotoVisible,{viewModel.updatePrivacySettings(privacy.copy(profilePhotoVisible=it))},!state.isSaving)
-            PrivacySwitch("Show online status",privacy.onlineVisible,{viewModel.updatePrivacySettings(privacy.copy(onlineVisible=it))},!state.isSaving)
-            PrivacySwitch("Notifications enabled",privacy.notificationsEnabled,{viewModel.updatePrivacySettings(privacy.copy(notificationsEnabled=it))},!state.isSaving)
+            if (privacy == null) {
+                Text("Privacy settings have not loaded. They are not assumed or overwritten.")
+                TextButton(onClick=viewModel::refreshProfile,enabled=!state.isLoading) { Text("Retry settings") }
+            } else {
+                PrivacySwitch("Read receipts",privacy.readReceiptsEnabled,{viewModel.updatePrivacySettings(privacy.copy(readReceiptsEnabled=it))},!state.isSaving)
+                PrivacySwitch("Show last seen",privacy.lastSeenVisible,{viewModel.updatePrivacySettings(privacy.copy(lastSeenVisible=it))},!state.isSaving)
+                PrivacySwitch("Show profile photo",privacy.profilePhotoVisible,{viewModel.updatePrivacySettings(privacy.copy(profilePhotoVisible=it))},!state.isSaving)
+                PrivacySwitch("Show online status",privacy.onlineVisible,{viewModel.updatePrivacySettings(privacy.copy(onlineVisible=it))},!state.isSaving)
+                PrivacySwitch("Notifications enabled",privacy.notificationsEnabled,{viewModel.updatePrivacySettings(privacy.copy(notificationsEnabled=it))},!state.isSaving)
+            }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("Phone-number discovery")
                     Text("Allow exact E.164 phone-number matches. Your number is never returned.",style=MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked=state.phoneDiscoverable,onCheckedChange=viewModel::setPhoneDiscoverable,enabled=!state.isSaving)
+                if (state.phoneDiscoverable == null) {
+                    Text("Not loaded")
+                } else {
+                    Switch(checked=state.phoneDiscoverable,onCheckedChange=viewModel::setPhoneDiscoverable,enabled=!state.isSaving)
+                }
             }
             state.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
             state.message?.let { Text(it,color=MaterialTheme.colorScheme.primary) }
@@ -131,5 +144,24 @@ fun ProfileSearchScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel =
             }
         }
         if(state.searchHasMore) Button(onClick=viewModel::loadMoreSearchResults,enabled=!state.isSearching) { Text("Load more") }
+    }
+}
+
+private const val MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024
+
+private fun readImageBytes(context: android.content.Context, uri: android.net.Uri): ByteArray {
+    val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Unable to open selected image.")
+    input.use { stream ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > MAX_PROFILE_IMAGE_BYTES) throw IllegalArgumentException("Profile photos must be 5 MiB or smaller.")
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 }
