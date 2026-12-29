@@ -13,6 +13,7 @@ import com.ava2lon.tapchat.domain.validation.ProfileImageValidator
 import com.ava2lon.tapchat.domain.validation.UsernameValidator
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -66,12 +67,26 @@ class ProfileRepositoryImpl @Inject constructor(
         val newPath = remote.uploadAvatar(userId.toString(), bytes, image.mimeType, image.extension)
         try {
             remote.updateAvatarPath(userId.toString(), newPath)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             // A transport error can arrive after Postgres committed the new path. Only
             // delete the upload when a follow-up read positively confirms it is unused.
-            val persistedPath = runCatching { remote.getProfile(userId.toString())?.avatarPath }.getOrNull()
+            val persistedPath = try {
+                remote.getProfile(userId.toString())?.avatarPath
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (persistedPath != null && persistedPath != newPath) {
-                runCatching { remote.deleteAvatar(newPath) }
+                try {
+                    remote.deleteAvatar(newPath)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Best-effort cleanup; the original persistence error is authoritative.
+                }
             }
             throw error
         }
@@ -82,8 +97,22 @@ class ProfileRepositoryImpl @Inject constructor(
         userProfileDao.getById(userId)?.let { cached ->
             userProfileDao.insert(cached.copy(avatar_path = newPath, updated_at = System.currentTimeMillis()))
         }
-        runCatching { refreshMyProfile(userId) }
-        if (oldPath != null && oldPath != newPath) runCatching { remote.deleteAvatar(oldPath) }
+        try {
+            refreshMyProfile(userId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The remote update was already verified; retain the updated local cache.
+        }
+        if (oldPath != null && oldPath != newPath) {
+            try {
+                remote.deleteAvatar(oldPath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Old-object cleanup is best-effort after the new path is committed.
+            }
+        }
         return newPath
     }
 
