@@ -41,6 +41,12 @@ create table if not exists public.conversation_settings(
  notification_preferences jsonb not null default '{"messages":true,"mentions":true}'::jsonb check(jsonb_typeof(notification_preferences)='object'),
  updated_at timestamptz not null default now(), primary key(conversation_id,user_id));
 create index if not exists conversation_settings_user_pinned_idx on public.conversation_settings(user_id,pinned_at desc,archived_at);
+create or replace function private.is_active_conversation_member(p_id uuid) returns boolean language sql stable security definer set search_path='' as $
+ select auth.uid() is not null and exists(select 1 from public.conversation_members cm where cm.conversation_id=p_id and cm.user_id=auth.uid() and cm.is_active);
+$;
+revoke all on function private.is_active_conversation_member(uuid) from public,anon;
+grant execute on function private.is_active_conversation_member(uuid) to authenticated;
+
 alter table public.message_receipts enable row level security;
 alter table public.message_reactions enable row level security;
 alter table public.message_user_deletions enable row level security;
