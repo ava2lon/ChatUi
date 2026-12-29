@@ -26,7 +26,8 @@ class ConversationLocalDataSource(
                     lastMessagePreview = null,
                     lastMessageAt = c.updatedAt,
                     unreadCount = 0,
-                    isGroup = c.isGroup
+                    isGroup = c.isGroup,
+                    description = c.description
                 )
             }
         }
