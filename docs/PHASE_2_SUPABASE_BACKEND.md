@@ -11,7 +11,7 @@ The connected project is active and healthy. Inspection was read-only.
 
 Existing resources that must be preserved:
 
-- 29 applied migration records; latest recorded version `20261222133018`.
+- 30 applied migration records; latest recorded version `20261222133018`.
 - Existing tables for profiles, conversations, members, messages, device push tokens, statuses, status views/audience/mutes/replies/reactions.
 - Existing Auth trigger `on_auth_user_created` calling `public.handle_new_user()`.
 - Existing profile search RPC `public.search_profiles(text, integer)`.

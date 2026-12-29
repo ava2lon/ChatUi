@@ -8,11 +8,11 @@
 
 ## Existing project inspection
 
-Read-only inspection confirmed an active, healthy TapChat project with 29 applied migration records (latest `20261222133018`), existing profiles/conversations/messages/status tables, a deployed `tapchat-push` function, private `chat-attachments` and `status-media` buckets, and Realtime publication membership for `conversation_members`, `messages`, and `statuses`.
+Read-only inspection confirmed an active, healthy TapChat project with 30 applied migration records (latest `20261222133018`), existing profiles/conversations/messages/status tables, a deployed `tapchat-push` function, private `chat-attachments` and `status-media` buckets, and Realtime publication membership for `conversation_members`, `messages`, and `statuses`.
 
 Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration therefore preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. The case-insensitive unique index applies to non-null usernames. One existing device push-token row exists. No production data or resources were modified.
 
-**Deployment blocker:** the 29 remote migration records have no matching SQL source files in this repository. A reproducible baseline must be reconstructed/reconciled before any production `db push`. The new migration is explicitly prepared-only.
+**Deployment blocker:** the 30 remote migration records have no matching SQL source files in this repository. A reproducible baseline must be reconstructed/reconciled before any production `db push`. The new migration is explicitly prepared-only.
 
 ## Implementation branch contents
 
@@ -30,16 +30,16 @@ Read-only data checks found **2 existing profile rows and both currently have `u
 
 | Component | Version |
 |---|---:|
-| Android Gradle Plugin | 8.13.0 |
-| Gradle | 8.14.1 |
-| Kotlin / Compose compiler plugin | 2.3.21 |
-| Hilt | 2.57.1 |
-| Supabase Kotlin SDK | 3.6.0 |
-| Ktor | 3.4.3 |
+| Android Gradle Plugin | 9.0.0 |
+| Gradle | 9.1.0 |
+| Kotlin / Compose compiler plugin | 2.4.0 |
+| Hilt | 2.61 |
+| Supabase Kotlin SDK | 3.8.0 |
+| Ktor | 3.5.1 |
 | Compile SDK | 36 |
 | Java | 17 |
 
-The versions above reflect the current feature-branch version catalog and Gradle wrapper. The build uses AGP 9 built-in Kotlin with KSP for Hilt and Room; the latest branch CI has passed Kotlin compilation. Full Android CI is still in progress on the latest branch SHA, so the complete toolchain remains pending final verification.
+The versions above reflect the current feature-branch version catalog and Gradle wrapper. AGP 9 built-in Kotlin and KSP are used; KAPT is not applied. The build uses AGP 9 built-in Kotlin with KSP for Hilt and Room; the latest branch CI has passed Kotlin compilation. Full Android CI is still in progress on the latest branch SHA, so the complete toolchain remains pending final verification.
 
 ## CI strategy
 
@@ -47,7 +47,7 @@ Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assemb
 
 ## Remaining blockers and approval gates
 
-1. Reconcile all 29 remote migration records with a reproducible schema baseline.
+1. Reconcile all 30 remote migration records with a reproducible schema baseline.
 2. Test the additive migration against an isolated clone of the actual TapChat schema.
 3. Verify Supabase email provider, SMTP, confirmation and redirect settings in the dashboard.
 4. Address the Security Advisor finding that leaked-password protection is disabled before production registration.
