@@ -183,6 +183,34 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun editMessage(messageId: UUID, body: String) {
+        viewModelScope.launch {
+            runCatching { repository.editMessage(messageId, body) }
+                .onFailure { error.value = it.message ?: "Message could not be edited." }
+        }
+    }
+
+    fun deleteMessageForEveryone(messageId: UUID) {
+        viewModelScope.launch {
+            runCatching { repository.deleteMessageForEveryone(messageId) }
+                .onFailure { error.value = it.message ?: "Message could not be deleted." }
+        }
+    }
+
+    fun deleteMessageForMe(messageId: UUID) {
+        viewModelScope.launch {
+            runCatching { repository.deleteMessageForMe(messageId) }
+                .onFailure { error.value = it.message ?: "Message could not be deleted." }
+        }
+    }
+
+    fun reactToMessage(messageId: UUID, reaction: String) {
+        viewModelScope.launch {
+            runCatching { repository.setReaction(messageId, reaction) }
+                .onFailure { error.value = it.message ?: "Reaction could not be added." }
+        }
+    }
+
     fun send() {
         val body = draft.value.trim()
         if (body.isEmpty() || sending.value) return
