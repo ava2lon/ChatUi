@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 data class GroupManagementUiState(
@@ -57,12 +58,15 @@ class GroupManagementViewModel @Inject constructor(
     fun refresh() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            runCatching { repository.getGroupMembers(conversationId) }
-                .onSuccess {
-                    val role = it.firstOrNull { member -> member.userId == myUserId }?.role
-                    _uiState.value = _uiState.value.copy(members = it, myRole = role, isLoading = false)
-                }
-                .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.message ?: "Could not load group members.") }
+            try {
+                val members = repository.getGroupMembers(conversationId)
+                val role = members.firstOrNull { member -> member.userId == myUserId }?.role
+                _uiState.value = _uiState.value.copy(members = members, myRole = role, isLoading = false)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false, error = exception.message ?: "Could not load group members.")
+            }
         }
     }
 
@@ -75,17 +79,20 @@ class GroupManagementViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             delay(300)
             _uiState.value = _uiState.value.copy(isSearching = true)
-            runCatching { profileRepository.searchProfiles(value.trim(), 20, 0) }
-                .onSuccess { results ->
-                    _uiState.value = _uiState.value.copy(
-                        searchResults = results.filterNot { candidate ->
-                            candidate.userId.toString() == myUserId ||
-                                _uiState.value.members.any { it.userId == candidate.userId.toString() }
-                        },
-                        isSearching = false
-                    )
-                }
-                .onFailure { _uiState.value = _uiState.value.copy(isSearching = false, error = it.message ?: "Member search failed.") }
+            try {
+                val results = profileRepository.searchProfiles(value.trim(), 20, 0)
+                _uiState.value = _uiState.value.copy(
+                    searchResults = results.filterNot { candidate ->
+                        candidate.userId.toString() == myUserId ||
+                            _uiState.value.members.any { it.userId == candidate.userId.toString() }
+                    },
+                    isSearching = false
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(isSearching = false, error = exception.message ?: "Member search failed.")
+            }
         }
     }
 
@@ -93,14 +100,15 @@ class GroupManagementViewModel @Inject constructor(
         if (_uiState.value.isBusy) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isBusy = true, error = null, notice = null)
-            runCatching { block() }
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(isBusy = false, notice = success)
-                    refresh()
-                }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(isBusy = false, error = it.message ?: "Group action failed.")
-                }
+            try {
+                block()
+                _uiState.value = _uiState.value.copy(isBusy = false, notice = success)
+                refresh()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(isBusy = false, error = exception.message ?: "Group action failed.")
+            }
         }
     }
 
