@@ -70,7 +70,7 @@ Implemented code includes:
 - Profile repository and remote data source; profile reads are cached in Room.
 - Username normalization/validation; database uniqueness remains authoritative.
 - Profile editing, image upload, phone-discovery consent and privacy preference UI.
-- Username/display-name discovery with debounce and bounded pagination; exact phone lookup is delegated to the JWT-verified Edge Function.
+- Username/display-name discovery with debounce, bounded pagination and a 60-request/hour server limit; exact phone lookup is delegated to the JWT-verified Edge Function.
 - Profile image validation (JPEG/PNG/WebP signatures, maximum 5 MiB) and short-lived signed URL API.
 
 ### Realtime foundation

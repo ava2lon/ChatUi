@@ -90,6 +90,12 @@ create table if not exists private.phone_discovery_limits(
   window_started_at timestamptz not null default now(),
   request_count integer not null default 0 check(request_count>=0)
 );
+create table if not exists private.profile_search_limits(
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  window_started_at timestamptz not null default now(),
+  request_count integer not null default 0 check(request_count>=0),
+  updated_at timestamptz not null default now()
+);
 
 alter table public.user_settings enable row level security;
 alter table public.user_devices enable row level security;
@@ -97,6 +103,8 @@ alter table public.user_blocks enable row level security;
 alter table public.user_reports enable row level security;
 alter table private.profile_contacts enable row level security;
 alter table private.phone_discovery_limits enable row level security;
+alter table private.profile_search_limits enable row level security;
+revoke all on table private.profile_search_limits from public,anon,authenticated;
 
 -- The current profiles SELECT policy is broad. Column grants prevent future presence
 -- fields from becoming readable through SELECT * while preserving existing RPC columns.
@@ -232,27 +240,51 @@ $function$;
 
 create or replace function public.search_profiles_page(p_query text,p_limit integer default 20,p_offset integer default 0)
 returns table(profile_id uuid,username text,display_name text,avatar_path text,about text)
-language sql stable security definer set search_path=''
+language plpgsql volatile security definer set search_path=''
 as $function$
+declare
+  v_query text := trim(coalesce(p_query,''));
+  v_count integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+  if length(v_query) not between 2 and 32 then return; end if;
+
+  insert into private.profile_search_limits(user_id,window_started_at,request_count,updated_at)
+  values(auth.uid(),now(),1,now())
+  on conflict(user_id) do update set
+    request_count=case
+      when private.profile_search_limits.window_started_at < now()-interval '1 hour' then 1
+      else private.profile_search_limits.request_count+1 end,
+    window_started_at=case
+      when private.profile_search_limits.window_started_at < now()-interval '1 hour' then now()
+      else private.profile_search_limits.window_started_at end,
+    updated_at=now()
+  returning request_count into v_count;
+  if v_count > 60 then
+    raise exception 'Profile search rate limit exceeded' using errcode='P0001';
+  end if;
+
+  return query
   select p.id,p.username,p.display_name,
     case when p.id=auth.uid() or coalesce(s.profile_photo_visibility,'everyone')='everyone' then p.avatar_path else null end,
     p.about
   from public.profiles p left join public.user_settings s on s.user_id=p.id
-  where auth.uid() is not null and p.id<>auth.uid()
-    and length(trim(coalesce(p_query,''))) between 2 and 32
-    and (lower(coalesce(p.username,'')) like lower(trim(p_query))||'%' or lower(p.display_name) like '%'||lower(trim(p_query))||'%')
+  where p.id<>auth.uid()
+    and (left(lower(coalesce(p.username,'')),length(v_query))=lower(v_query)
+      or position(lower(v_query) in lower(p.display_name))>0)
     and not exists(select 1 from public.user_blocks b
       where (b.blocker_id=auth.uid() and b.blocked_id=p.id) or (b.blocker_id=p.id and b.blocked_id=auth.uid()))
-  order by case when lower(coalesce(p.username,''))=lower(trim(p_query)) then 0 else 1 end,p.display_name,p.id
+  order by case when lower(coalesce(p.username,''))=lower(v_query) then 0 else 1 end,p.display_name,p.id
   limit greatest(1,least(coalesce(p_limit,20),50))
   offset greatest(0,least(coalesce(p_offset,0),10000));
+end;
 $function$;
 
 -- Keep the existing RPC signature for older clients, but route it through the
 -- new block-aware, privacy-aware search implementation.
 create or replace function public.search_profiles(p_query text,p_limit integer default 25)
 returns table(id uuid,username text,display_name text,avatar_path text)
-language sql stable set search_path=''
+language sql volatile set search_path=''
 as $function$
   select r.profile_id,r.username,r.display_name,r.avatar_path
   from public.search_profiles_page(p_query,p_limit,0) r;

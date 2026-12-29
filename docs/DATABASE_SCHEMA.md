@@ -70,7 +70,7 @@ Per-user hourly request window and counter. Only the trusted lookup function can
 ## RPCs
 
 - `set_my_username`: authenticated self-service, normalized username; database unique index is final authority.
-- `search_profiles_page`: authenticated, bounded/paginated username and display-name search; filters blocks and profile-photo visibility.
+- `search_profiles_page`: authenticated, bounded/paginated username and display-name search; filters blocks and profile-photo visibility; rate-limited to 60 requests per user per hour.
 - `search_profiles`: existing RPC signature retained as a wrapper to the privacy-aware search.
 - `get_profile_presence` / `update_my_presence`: presence is returned through a controlled RPC, not direct column grants; blocks are respected.
 - `get_my_phone_discoverable` / `set_my_phone_discoverable`: self-only preference; enabling requires a verified phone.

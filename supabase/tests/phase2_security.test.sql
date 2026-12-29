@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(53);
+select plan(57);
 
 -- Schema, grants and RLS capability checks.
 select has_table('public','user_settings','settings table exists');
@@ -9,11 +9,13 @@ select has_table('public','user_devices','device table exists');
 select has_table('public','user_blocks','blocks table exists');
 select has_table('public','user_reports','reports table exists');
 select has_table('private','profile_contacts','private phone table exists');
+select has_table('private','profile_search_limits','private search rate limit table exists');
 select has_column('public','profiles','about','about field exists');
 select has_column('public','profiles','last_seen_at','presence timestamp exists');
 select has_column('public','profiles','is_online','online field exists');
 select ok(not exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='phone_number'),'phone is not in public profiles');
 select ok(not has_table_privilege('authenticated','private.profile_contacts','SELECT'),'authenticated cannot read private phone table');
+select ok(not has_table_privilege('authenticated','private.profile_search_limits','SELECT'),'authenticated cannot read search counters');
 select ok(not has_column_privilege('authenticated','public.profiles','last_seen_at','SELECT'),'last seen is not directly readable');
 select ok(not has_column_privilege('authenticated','public.profiles','is_online','SELECT'),'online state is not directly readable');
 select ok(has_column_privilege('authenticated','public.profiles','about','SELECT'),'public about is readable');
@@ -51,6 +53,8 @@ insert into public.user_blocks(blocked_id) values('10000000-0000-4000-8000-00000
 select is((select count(*) from public.user_blocks),1::bigint,'user one can create own block');
 select is((select count(*) from public.search_profiles_page('phase2usertwo',20,0)),0::bigint,'new search hides blocked profile');
 select is((select count(*) from public.search_profiles('phase2usertwo',20)),0::bigint,'legacy search also hides blocked profile');
+DO $search_limit$ BEGIN FOR i IN 1..58 LOOP PERFORM 1 FROM public.search_profiles_page('phase2usertwo',20,0); END LOOP; END $search_limit$;
+select throws_ok($select * from public.search_profiles_page('phase2usertwo',20,0)$,'P0001',null,'username search is rate-limited per user');
 insert into public.user_reports(reported_user_id,reason,description)
 values('10000000-0000-4000-8000-000000000002','spam','isolated policy test');
 select is((select count(*) from public.user_reports),1::bigint,'user one can submit own report');
@@ -85,7 +89,8 @@ select is((select count(*) from public.user_settings),1::bigint,'user two sees o
 select is((select count(*) from public.user_devices),0::bigint,'user two cannot read user one devices');
 select is((select count(*) from public.user_blocks),0::bigint,'user two cannot read user one blocks');
 select is((select count(*) from public.user_reports),0::bigint,'user two cannot read user one reports');
-select throws_ok($$select * from private.profile_contacts$$,'42501',null,'authenticated cannot read private phone records');
+select throws_ok($select * from private.profile_contacts$,'42501',null,'authenticated cannot read private phone records');
+select throws_ok($select * from private.profile_search_limits$,'42501',null,'authenticated cannot read private search counters');
 select throws_ok(
   $$select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550123')$$,
   '42501',null,'authenticated cannot call trusted phone lookup'

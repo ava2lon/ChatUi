@@ -21,7 +21,7 @@ Existing private buckets `chat-attachments` and `status-media` and existing Real
 - Column-level grants permit only approved public fields and self-service display fields.
 - Presence fields are not directly selectable; access is through a controlled RPC.
 - Private phone numbers live in `private.profile_contacts`, with RLS enabled and direct client privileges revoked.
-- Phone discovery is opt-in, exact E.164 only, rate-limited, block-aware, and performed through a JWT-verified Edge Function.
+- Phone discovery is opt-in, exact E.164 only, rate-limited, block-aware, and performed through a JWT-verified Edge Function. Username/display-name search is bounded, wildcard-safe, paginated and limited to 60 requests per user per hour.
 - Username uniqueness is enforced by a case-insensitive database index, not a client-side availability check.
 - Blocks are enforced in username search, phone discovery, presence and profile image visibility.
 
