@@ -268,7 +268,10 @@ as $function$
     case when p.id=auth.uid() or coalesce(s.last_seen_visibility,'everyone')='everyone' then p.last_seen_at else null end,
     case when p.id=auth.uid() or coalesce(s.online_visibility,'everyone')='everyone' then p.is_online else null end
   from public.profiles p left join public.user_settings s on s.user_id=p.id
-  where auth.uid() is not null and p.id=p_profile_id;
+  where auth.uid() is not null and p.id=p_profile_id
+    and not exists(select 1 from public.user_blocks b
+      where (b.blocker_id=auth.uid() and b.blocked_id=p.id)
+         or (b.blocker_id=p.id and b.blocked_id=auth.uid()));
 $function$;
 
 create or replace function public.update_my_presence(p_is_online boolean)

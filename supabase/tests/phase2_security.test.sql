@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(52);
+select plan(53);
 
 -- Schema, grants and RLS capability checks.
 select has_table('public','user_settings','settings table exists');
@@ -64,7 +64,7 @@ select throws_ok(
   '22023',null,'phone discovery cannot be enabled without a verified phone'
 );
 select public.update_my_presence(false);
-select is((select count(*) from public.get_profile_presence('10000000-0000-4000-8000-000000000002')),1::bigint,'presence RPC returns an allowed public profile');
+select is((select count(*) from public.get_profile_presence('10000000-0000-4000-8000-000000000002')),0::bigint,'presence RPC hides a blocked profile');
 reset role;
 
 -- Seed one private object as database owner to test Storage RLS visibility.
@@ -113,6 +113,7 @@ select throws_ok(
   '23505',null,'username uniqueness is case-insensitive'
 );
 select is((select count(*) from public.search_profiles_page('phase2userone',20,0)),0::bigint,'user two cannot discover a user who blocked them');
+select is((select count(*) from public.get_profile_presence('10000000-0000-4000-8000-000000000001')),0::bigint,'user two cannot read presence of a user who blocked them');
 select is((select count(*) from storage.objects where bucket_id='profile-images' and name like '10000000-0000-4000-8000-000000000001/%'),0::bigint,'blocked user cannot read another profile image');
 select is(public.can_view_profile_image('10000000-0000-4000-8000-000000000001'),false,'Storage visibility helper respects blocks');
 select throws_ok(
