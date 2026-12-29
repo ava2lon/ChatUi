@@ -33,6 +33,7 @@ jobs:
           mv supabase/migrations/20261229153025_harden_phase2_table_privileges.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261229170000_phase3_messaging_engine.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261229180000_server_attributed_typing_broadcast.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261229190000_guard_group_only_rpcs.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
@@ -91,6 +92,9 @@ jobs:
 
       - name: Apply server-attributed typing migration to local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229180000_server_attributed_typing_broadcast.sql
+
+      - name: Apply group RPC scope guards to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229190000_guard_group_only_rpcs.sql
 
       - name: Run Phase 3 messaging pgTAP checks
         shell: bash
