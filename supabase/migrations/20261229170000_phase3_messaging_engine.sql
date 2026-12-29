@@ -41,21 +41,21 @@ create table if not exists public.conversation_settings(
  notification_preferences jsonb not null default '{"messages":true,"mentions":true}'::jsonb check(jsonb_typeof(notification_preferences)='object'),
  updated_at timestamptz not null default now(), primary key(conversation_id,user_id));
 create index if not exists conversation_settings_user_pinned_idx on public.conversation_settings(user_id,pinned_at desc,archived_at);
-create or replace function private.is_active_conversation_member(p_id uuid) returns boolean language sql stable security definer set search_path='' as $
+create or replace function private.is_active_conversation_member(p_id uuid) returns boolean language sql stable security definer set search_path='' as $function$
  select auth.uid() is not null and exists(select 1 from public.conversation_members cm where cm.conversation_id=p_id and cm.user_id=auth.uid() and cm.is_active);
-$;
+$function$;
 revoke all on function private.is_active_conversation_member(uuid) from public,anon;
 grant execute on function private.is_active_conversation_member(uuid) to authenticated;
 
 -- Preserve the Phase 2 helper contracts while making every legacy RPC honor active membership.
 create or replace function private.is_conversation_member(p_conversation_id uuid)
 returns boolean language sql stable security definer set search_path=''
-as $
+as $function$
  select private.is_active_conversation_member(p_conversation_id);
-$;
+$function$;
 create or replace function private.require_group_admin(p_conversation_id uuid)
 returns uuid language plpgsql stable security definer set search_path=''
-as $
+as $function$
 declare v_user_id uuid:=auth.uid();
 begin
  if v_user_id is null then raise exception 'Authentication required' using errcode='28000'; end if;
@@ -66,7 +66,7 @@ begin
  end if;
  return v_user_id;
 end;
-$;
+$function$;
 
 alter table public.message_receipts enable row level security;
 alter table public.message_reactions enable row level security;
@@ -317,7 +317,7 @@ create trigger tapchat_touch_conversation_after_message after insert on public.m
 -- Channel authorization is evaluated by the policies above; clients still reconcile via SQL.
 create or replace function private.broadcast_conversation_message_change()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $function$
 begin
  perform realtime.broadcast_changes(
   'conversation:'||coalesce(new.conversation_id,old.conversation_id)::text,
