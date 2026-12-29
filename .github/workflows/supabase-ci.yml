@@ -2,7 +2,7 @@ name: Supabase SQL CI
 
 on:
   push:
-    branches: [feat/tapchat-backend]
+    branches: [main]
   pull_request:
     branches: [main]
 
