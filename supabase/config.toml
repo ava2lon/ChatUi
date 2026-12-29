@@ -1,0 +1,18 @@
+project_id = "tapchat"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[functions.tapchat-push]
+# Preserve the deployed webhook's existing shared-secret authentication.
+verify_jwt = false
+
+[functions.tapchat-phone-discovery]
+# The phone discovery endpoint requires a valid Supabase user JWT.
+verify_jwt = true

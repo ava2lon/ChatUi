@@ -1,0 +1,75 @@
+name: Supabase SQL CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.8.0
+
+      - name: Hold proposed migration out of Supabase CLI auto-apply
+        run: |
+          mkdir -p /tmp/tapchat-phase2
+          mv supabase/migrations/20261229131919_phase2_account_security.sql /tmp/tapchat-phase2/
+
+      - name: Start disposable local Supabase stack
+        run: |
+          set +e
+          supabase start --exclude studio,edge-runtime,logflare,vector >/tmp/tapchat-supabase-start.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            sed -E 's/(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/[REDACTED_JWT]/g' /tmp/tapchat-supabase-start.log | tail -n 100
+            exit "$status"
+          fi
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare disposable Phase 1 schema fixture
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/phase1_remote_schema.sql
+
+      - name: Apply Phase 2 migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-phase2/20261229131919_phase2_account_security.sql
+
+      - name: Run pgTAP security checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase2_security.test.sql)"
+          printf '%s\n' "$output"
+          if grep -q '^not ok' <<<"$output"; then
+            echo "pgTAP reported failed assertions."
+            exit 1
+          fi
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check phone discovery Edge Function
+        run: deno check supabase/functions/tapchat-phone-discovery/index.ts
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: supabase stop --no-backup >/dev/null 2>&1 || true
