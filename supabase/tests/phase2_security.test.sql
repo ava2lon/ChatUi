@@ -116,7 +116,7 @@ BEGIN
 END;
 $phone_rate_limit$;
 select throws_ok(
-  $select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550124')$,
+  $q$select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550124')$q$,
   'P0001',null,'phone discovery is rate-limited per user'
 );
 reset role;
