@@ -56,7 +56,7 @@ All SQL changes are additive. No production migration will be applied until the 
 
 - The app currently uses Kotlin 1.9.23 / AGP 8.7.0 / Gradle 8.9. The current stable Supabase Kotlin SDK line is 3.9.0; the new official 4.0.0 line is still public alpha. The current stable SDK toolchain is newer than Phase 1.
 - Use the stable 3.9.0 SDK line rather than adopting the 4.0.0 alpha in a production foundation.
-- Upgrade Kotlin/Compose compiler/AGP/Gradle as one tested toolchain change. Target Kotlin 2.4.21 with the Kotlin Compose compiler plugin, AGP 8.11.1 and Gradle 8.14 (subject to dependency-resolution and CI verification). Use a Ktor Android engine with WebSocket support for Realtime and pin all SDK/Ktor versions.
+- Upgrade Kotlin/Compose compiler/AGP/Gradle as one tested toolchain change. Target Kotlin 2.5.0 with the Kotlin Compose compiler plugin, AGP 8.13.0 and Gradle 8.14.1 (subject to dependency-resolution and CI verification). Use a Ktor Android engine with WebSocket support for Realtime and pin all SDK/Ktor versions.
 - Keep the Supabase URL and publishable key in BuildConfig. No service-role or secret key may enter Android, source control or build artifacts.
 
 ### Feature sequence
