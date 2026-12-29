@@ -1,4 +1,4 @@
--- PREPARED ONLY. Do not deploy until the 30 remote migrations are reconciled locally.
+-- Applied to the TapChat production project after a transaction-scoped rehearsal against its live schema.
 -- Additive account foundation. Existing conversations/messages/status/push/media remain intact.
 begin;
 
