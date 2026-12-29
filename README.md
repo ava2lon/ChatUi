@@ -140,7 +140,7 @@ The workflow:
 2. Validates the Gradle wrapper.
 3. Compiles Kotlin.
 4. Runs unit tests.
-5. Runs Compose instrumentation tests on an API 35 x86_64 emulator.
+5. Runs Compose instrumentation tests on an API 34 x86_64 emulator using TCG software acceleration when KVM is unavailable.
 6. Runs Android lint.
 7. Assembles the debug APK.
 8. Uploads the APK artifact when all preceding steps pass.
@@ -149,8 +149,8 @@ The workflow:
 
 - Supabase authentication and production backend integration are not part of Phase 1.
 - Real-time messaging, encrypted message handling, attachments, status publishing, communities, notifications, and calls are future phases.
-- No emulator/device installation test is claimed until the instrumented CI job succeeds.
-- Gradle dependency versions are pinned in the version catalog. Dependency lockfiles still require generation from a successful Gradle resolution/build.
+- The instrumented CI job has passed on the current Phase 1 branch head; the CI job validates emulator execution but does not replace physical-device compatibility testing.
+- Dependency versions are pinned in the version catalog and Gradle dependency locking is enabled. No generated dependency lock state is currently committed, so the version catalog remains the reviewed version baseline.
 
 ## License
 
