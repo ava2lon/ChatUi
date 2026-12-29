@@ -43,6 +43,7 @@ class EncryptedAuthStorageTest {
         assertThat(storedSession).isNotEmpty()
         assertThat(storedSession).doesNotContain(session.accessToken)
         assertThat(storedSession).doesNotContain(session.refreshToken)
+        assertThat(storedVerifier).isNotEmpty()
         assertThat(storedVerifier).doesNotContain(verifier)
 
         storage.deleteSession()
