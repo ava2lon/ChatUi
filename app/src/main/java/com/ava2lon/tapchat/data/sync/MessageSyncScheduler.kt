@@ -39,7 +39,7 @@ interface MessageSyncWorkerEntryPoint{fun messageRepository():MessageRepository}
 class MessageSyncWorker(context:Context,parameters:WorkerParameters):CoroutineWorker(context,parameters){
  override suspend fun doWork():Result{
   val repository=EntryPointAccessors.fromApplication(applicationContext,MessageSyncWorkerEntryPoint::class.java).messageRepository()
-  return try{if(repository.retryPendingMessages())Result.retry() else Result.success()}
+  return try{if(repository.retryPendingMessages(runAttemptCount))Result.retry() else Result.success()}
   catch(cancelled:CancellationException){throw cancelled}
   catch(_:Exception){Result.retry()}
  }
