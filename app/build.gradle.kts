@@ -131,6 +131,3 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
 
-room {
-    schemaDirectory("$projectDir/schemas")
-}
