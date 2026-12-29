@@ -16,7 +16,7 @@ import org.junit.Test
 
 class ProfileRepositoryImplTest {
     @Test
-    fun refreshCachesRemoteProfileAndPreservesPrivateLocalPhoneField() = runTest {
+    fun refreshCachesRemoteProfileWithoutRetainingPrivatePhoneNumber() = runTest {
         val id = UUID.randomUUID()
         val dao = FakeProfileDao()
         dao.insert(UserProfile(user_id=id, display_name="Old", phone_number="+15555550123"))
@@ -30,7 +30,7 @@ class ProfileRepositoryImplTest {
         val cached = dao.getById(id)
         assertThat(cached?.display_name).isEqualTo("Updated")
         assertThat(cached?.username).isEqualTo("ava_user")
-        assertThat(cached?.phone_number).isEqualTo("+15555550123")
+        assertThat(cached?.phone_number).isEmpty()
     }
 
     @Test

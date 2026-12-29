@@ -29,6 +29,8 @@ abstract class TapChatDatabase : RoomDatabase() {
                 database.execSQL("ALTER TABLE user_profiles ADD COLUMN last_seen_at INTEGER")
                 database.execSQL("ALTER TABLE user_profiles ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0")
                 database.execSQL("ALTER TABLE user_profiles ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
+                // Private phone numbers now live only in the protected Supabase schema.
+                database.execSQL("UPDATE user_profiles SET phone_number = '' WHERE phone_number IS NOT NULL")
             }
         }
         @Volatile private var instance: TapChatDatabase? = null

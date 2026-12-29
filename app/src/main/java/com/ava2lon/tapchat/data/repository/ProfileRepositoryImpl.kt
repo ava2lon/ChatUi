@@ -28,7 +28,7 @@ class ProfileRepositoryImpl @Inject constructor(
 
     override suspend fun refreshMyProfile(userId: UUID) {
         val dto = remote.getProfile(userId.toString()) ?: return
-        userProfileDao.insert(dto.toEntity(userProfileDao.getById(userId), true))
+        userProfileDao.insert(dto.toEntity(userProfileDao.getById(userId)))
     }
 
     override suspend fun updateMyProfile(userId: UUID, displayName: String, about: String?) {
@@ -89,15 +89,15 @@ class ProfileRepositoryImpl @Inject constructor(
             val existing = userProfileDao.getById(id)
             userProfileDao.insert(
                 ProfileDto(id=item.profileId, username=item.username, displayName=item.displayName,
-                    avatarPath=item.avatarPath, about=item.about).toEntity(existing, false)
+                    avatarPath=item.avatarPath, about=item.about).toEntity(existing)
             )
         }
     }
 
-    private fun ProfileDto.toEntity(existing: UserProfile?, preservePhone: Boolean) = UserProfile(
+    private fun ProfileDto.toEntity(existing: UserProfile?) = UserProfile(
         user_id = UUID.fromString(id),
         display_name = displayName,
-        phone_number = if (preservePhone) existing?.phone_number.orEmpty() else "",
+        phone_number = "",
         avatar_url = existing?.avatar_url,
         status_message = existing?.status_message,
         created_at = createdAt.toEpochMillis() ?: existing?.created_at ?: 0L,
