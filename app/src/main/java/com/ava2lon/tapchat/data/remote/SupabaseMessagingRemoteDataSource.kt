@@ -53,6 +53,16 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
    put("p_message_ids",kotlinx.serialization.json.buildJsonArray{messageIds.forEach{add(it.toString())}})
   })
  }
+ override suspend fun fetchOlderMessages(conversationId:UUID,beforeAt:Long,beforeId:UUID,limit:Int):List<RemoteMessage>{
+  require(limit in 1..100)
+  val client=provider.client?:throw BackendUnavailableException()
+  return client.postgrest.rpc("list_messages",buildJsonObject{
+   put("p_conversation_id",conversationId.toString())
+   put("p_before",Instant.ofEpochMilli(beforeAt).toString())
+   put("p_before_id",beforeId.toString())
+   put("p_limit",limit)
+  }).decodeList<MessageRpcDto>().map{it.toRemote()}
+ }
  override suspend fun fetchLatestMessages(conversationId:UUID,limit:Int):List<RemoteMessage> {
   require(limit in 1..100) { "Message page size must be between 1 and 100." }
   val client=provider.client?:throw BackendUnavailableException()
