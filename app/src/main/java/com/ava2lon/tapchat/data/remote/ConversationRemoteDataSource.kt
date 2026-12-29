@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.data.remote
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -10,11 +11,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 @Serializable
 data class GroupMemberDto(
- val user_id: String,
+ @SerialName("user_id") val userId: String,
  val username: String? = null,
- val display_name: String? = null,
+ @SerialName("display_name") val displayName: String? = null,
  val role: String,
- val joined_at: String
+ @SerialName("joined_at") val joinedAt: String
 )
 
 interface ConversationRemoteDataSource {
