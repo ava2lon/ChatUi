@@ -9,5 +9,6 @@ data class ConversationSummary(
     val lastMessagePreview: String? = null,
     val lastMessageAt: Long = 0,
     val unreadCount: Int = 0,
-    val isGroup: Boolean = false
+    val isGroup: Boolean = false,
+    val description: String? = null
 )
