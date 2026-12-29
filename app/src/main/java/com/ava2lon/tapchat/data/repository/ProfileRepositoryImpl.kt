@@ -66,11 +66,23 @@ class ProfileRepositoryImpl @Inject constructor(
         val newPath = remote.uploadAvatar(userId.toString(), bytes, image.mimeType, image.extension)
         try {
             remote.updateAvatarPath(userId.toString(), newPath)
-            refreshMyProfile(userId)
         } catch (error: Exception) {
-            runCatching { remote.deleteAvatar(newPath) }
+            // A transport error can arrive after Postgres committed the new path. Only
+            // delete the upload when a follow-up read positively confirms it is unused.
+            val persistedPath = runCatching { remote.getProfile(userId.toString())?.avatarPath }.getOrNull()
+            if (persistedPath != null && persistedPath != newPath) {
+                runCatching { remote.deleteAvatar(newPath) }
+            }
             throw error
         }
+
+        // The remote data source verifies the persisted path. Update Room immediately;
+        // a subsequent cache refresh failure must not delete an object now referenced by
+        // the server-side profile row.
+        userProfileDao.getById(userId)?.let { cached ->
+            userProfileDao.insert(cached.copy(avatar_path = newPath, updated_at = System.currentTimeMillis()))
+        }
+        runCatching { refreshMyProfile(userId) }
         if (oldPath != null && oldPath != newPath) runCatching { remote.deleteAvatar(oldPath) }
         return newPath
     }
