@@ -90,7 +90,7 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
         val channel = client.realtime.channel("conversation:$conversationId:presence") {
             isPrivate = true
         }
-        val activeUserIds = mutableSetOf<String>()
+        val activeUserCounts = mutableMapOf<String, Int>()
         try {
             channel.subscribe(blockUntilSubscribed = true)
             channel.track(
@@ -102,10 +102,20 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
             emitAll(
                 channel.presenceChangeFlow().map { action ->
                     action.decodeJoinsAs<ConversationPresencePayload>()
-                        .forEach { activeUserIds.add(it.userId) }
+                        .forEach { presence ->
+                            activeUserCounts[presence.userId] =
+                                (activeUserCounts[presence.userId] ?: 0) + 1
+                        }
                     action.decodeLeavesAs<ConversationPresencePayload>()
-                        .forEach { activeUserIds.remove(it.userId) }
-                    activeUserIds.any { it != ownUserId }
+                        .forEach { presence ->
+                            val remaining = (activeUserCounts[presence.userId] ?: 0) - 1
+                            if (remaining <= 0) {
+                                activeUserCounts.remove(presence.userId)
+                            } else {
+                                activeUserCounts[presence.userId] = remaining
+                            }
+                        }
+                    activeUserCounts.any { (userId, count) -> userId != ownUserId && count > 0 }
                 }
             )
         } finally {
