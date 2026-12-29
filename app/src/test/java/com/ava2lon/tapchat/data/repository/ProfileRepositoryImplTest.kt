@@ -76,7 +76,7 @@ class ProfileRepositoryImplTest {
         runCatching { repository.refreshMyProfile(id) }
 
         assertThat(dao.getById(id)?.display_name).isEqualTo("Cached offline")
-        assertThat(dao.observeById(id).value?.username).isEqualTo("offline_user")
+        assertThat(dao.currentFlow(id).value?.username).isEqualTo("offline_user")
     }
 
     @Test
@@ -111,7 +111,7 @@ class ProfileRepositoryImplTest {
             data.remove(id)
             flows[id]?.value = null
         }
-        fun observeById(id: UUID): MutableStateFlow<UserProfile?> = flows.getOrPut(id) { MutableStateFlow(data[id]) }
+        fun currentFlow(id: UUID): MutableStateFlow<UserProfile?> = flows.getOrPut(id) { MutableStateFlow(data[id]) }
     }
 
     private class FakeProfileRemote : ProfileRemoteDataSource {
