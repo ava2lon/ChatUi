@@ -80,7 +80,6 @@ class GroupManagementViewModel @Inject constructor(
         val id = _uiState.value.newMemberId.trim()
         if (id.isBlank()) return
         action("Member added.") { repository.addGroupMember(conversationId, id) }
-        _uiState.value = _uiState.value.copy(newMemberId = "")
     }
     fun removeMember(userId: String) = action("Member removed.") { repository.removeGroupMember(conversationId, userId) }
     fun setAdmin(userId: String, isAdmin: Boolean) = action(if (isAdmin) "Administrator promoted." else "Administrator role removed.") {
