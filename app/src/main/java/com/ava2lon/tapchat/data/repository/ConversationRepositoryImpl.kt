@@ -30,7 +30,11 @@ class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,p
  override suspend fun addGroupMember(conversationId:String,userId:String)=remote.addGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
  override suspend fun removeGroupMember(conversationId:String,userId:String)=remote.removeGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
  override suspend fun setGroupMemberAdmin(conversationId:String,userId:String,isAdmin:Boolean)=remote.setGroupMemberAdmin(UUID.fromString(conversationId),UUID.fromString(userId),isAdmin)
- override suspend fun updateGroupMetadata(conversationId:String,title:String,description:String?,avatarUrl:String?)=remote.updateGroupMetadata(UUID.fromString(conversationId),title,description,avatarUrl)
+ override suspend fun updateGroupMetadata(conversationId:String,title:String,description:String?,avatarUrl:String?) {
+  val id = UUID.fromString(conversationId)
+  remote.updateGroupMetadata(id,title,description,avatarUrl)
+  local.updateGroupMetadata(id,title,description,avatarUrl)
+ }
  override suspend fun leaveGroup(conversationId:String)=remote.leaveGroup(UUID.fromString(conversationId))
  override suspend fun transferGroupOwnership(conversationId:String,newOwnerId:String)=remote.transferGroupOwnership(UUID.fromString(conversationId),UUID.fromString(newOwnerId))
  override suspend fun markAsRead(conversationId:String)=remote.markAsRead(UUID.fromString(conversationId))
