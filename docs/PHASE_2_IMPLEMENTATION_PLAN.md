@@ -12,7 +12,7 @@ Read-only inspection confirmed an active, healthy TapChat project with 30 applie
 
 Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration therefore preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. The case-insensitive unique index applies to non-null usernames. One existing device push-token row exists. No production data or resources were modified.
 
-**Deployment blocker:** the 30 remote migration records have no matching SQL source files in this repository. A reproducible baseline must be reconstructed/reconciled before any production `db push`. The new migration is explicitly prepared-only.
+**Production deployment:** the Phase 2 account-security migration is deployed as remote version `20261229131919`. The complete migration was first rehearsed inside a transaction against the actual production schema, checked, and rolled back; the approved deployment then succeeded. All 30 prior migration records were preserved. Three historical migration names still lack verified matching SQL source files in the inspected repository history, which must be resolved for reproducible fresh-environment builds.
 
 ## Implementation branch contents
 
@@ -39,11 +39,11 @@ Read-only data checks found **2 existing profile rows and both currently have `u
 | Compile SDK | 36 |
 | Java | 17 |
 
-The versions above reflect the current feature-branch version catalog and Gradle wrapper. AGP 9 built-in Kotlin and KSP are used; KAPT is not applied. The build uses AGP 9 built-in Kotlin with KSP for Hilt and Room; the latest branch CI has passed Kotlin compilation. Full Android CI is still in progress on the latest branch SHA, so the complete toolchain remains pending final verification.
+The versions above reflect the current feature-branch version catalog and Gradle wrapper. AGP 9 built-in Kotlin and KSP are used; KAPT is not applied. The build uses AGP 9 built-in Kotlin with KSP for Hilt and Room; the latest branch CI has passed Kotlin compilation. Android Kotlin compilation and unit tests passed, but instrumented UI tests failed on run `52526418286`; lint and APK packaging were skipped. The complete toolchain remains pending final verification.
 
 ## CI strategy
 
-Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assembly and artifact upload. Supabase SQL CI uses a disposable local stack, a disposable Phase 1 schema fixture, the prepared migration, pgTAP tests and Deno type-checking. Local CI is not a substitute for a clone of the actual production schema.
+Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assembly and artifact upload. Supabase SQL CI uses a disposable local stack, a disposable Phase 1 schema fixture, the prepared migration, pgTAP tests and Deno type-checking. Local CI uses a disposable fixture. In addition, the Phase 2 migration passed a transaction-scoped rehearsal against the actual production schema before deployment.
 
 ## Remaining blockers and approval gates
 
@@ -54,4 +54,4 @@ Android CI runs compilation, unit tests, instrumented UI tests, lint, APK assemb
 5. Confirm final Android and database CI success on the latest branch SHA.
 6. Only after isolated verification, request explicit approval for production migration and Edge Function deployment.
 
-No Supabase development branch has been created. The branch-cost estimate requires confirmation of the organization before it can be requested. No production migration, bucket, policy, Auth setting, secret or Edge Function has been changed. Phase 3 is out of scope.
+No Supabase development branch has been created. The branch-cost estimate requires confirmation of the organization before it can be requested. Production Phase 2 migration `20261229131919` and Edge Function `tapchat-phone-discovery` v1 are deployed. Existing `tapchat-push`, chat/status data and media buckets were preserved. Auth settings were not changed. Phase 3 is out of scope.
