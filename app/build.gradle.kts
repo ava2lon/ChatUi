@@ -1,6 +1,6 @@
 plugins {
+    alias(libs.plugins.ksp)
     alias(libs.plugins.com.android.application)
-    alias(libs.plugins.org.jetbrains.kotlin.android)
     alias(libs.plugins.org.jetbrains.kotlin.kapt)
     alias(libs.plugins.org.jetbrains.kotlin.compose)
     alias(libs.plugins.org.jetbrains.kotlin.serialization)
@@ -72,10 +72,6 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
-}
-
-kapt {
-    correctErrorTypes = true
 }
 
 dependencies {
