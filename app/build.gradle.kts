@@ -1,8 +1,8 @@
 plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.com.android.application)
-    alias(libs.plugins.org.jetbrains.kotlin.compose)
-    alias(libs.plugins.org.jetbrains.kotlin.serialization)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.com.google.dagger.hilt.android)
     alias(libs.plugins.androidx.room.gradle.plugin)
 }

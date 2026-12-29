@@ -81,7 +81,7 @@ ktor-client-websockets = { group = "io.ktor", name = "ktor-client-websockets", v
 [plugins]
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 com-android-application = { id = "com.android.application", version.ref = "agp" }
-org-jetbrains-org-jetbrains-kotlin-org-jetbrains-kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-org-jetbrains-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 com-google-dagger-hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 androidx-room-gradle-plugin = { id = "androidx.room", version.ref = "room" }
