@@ -4,6 +4,7 @@ import com.ava2lon.tapchat.data.remote.MessageRemoteDataSource
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.database.Message
 import com.ava2lon.tapchat.domain.model.MessageModel
+import com.ava2lon.tapchat.domain.model.MessageReactionSummary
 import com.ava2lon.tapchat.domain.repository.MessageRepository
 import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import io.github.jan.supabase.auth.auth
@@ -67,9 +68,15 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   remote.deleteMessageForMe(messageId)
   local.deleteById(messageId)
  }
- override suspend fun getReactions(messageIds:List<UUID>):Map<UUID,Map<String,Int>> {
+ override suspend fun getReactions(messageIds:List<UUID>):Map<UUID,MessageReactionSummary> {
   if(messageIds.isEmpty()) return emptyMap()
-  return remote.fetchReactions(messageIds.distinct().take(100)).groupBy { it.messageId }.mapValues { (_,rows) -> rows.groupingBy { it.reaction }.eachCount() }
+  val currentUserId = provider.client?.auth?.currentSessionOrNull()?.user?.id?.let(UUID::fromString)
+  return remote.fetchReactions(messageIds.distinct().take(100)).groupBy { it.messageId }.mapValues { (_,rows) ->
+   MessageReactionSummary(
+    counts = rows.groupingBy { it.reaction }.eachCount(),
+    mine = if (currentUserId == null) emptySet() else rows.filter { it.userId == currentUserId }.map { it.reaction }.toSet()
+   )
+  }
  }
  override suspend fun setReaction(messageId:UUID,reaction:String) = remote.setReaction(messageId,reaction)
  override suspend fun removeReaction(messageId:UUID,reaction:String) = remote.removeReaction(messageId,reaction)
