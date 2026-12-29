@@ -3,6 +3,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.domain.repository.MessageRepository
+import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
 import java.util.UUID
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 class ChatViewModel @Inject constructor(
  savedStateHandle:SavedStateHandle,
  private val repository:MessageRepository,
+ private val conversationRepository:ConversationRepository,
  private val realtime:SupabaseConversationRealtimeDataSource
 ):ViewModel(){
  private val conversationId=savedStateHandle.get<String>("conversationId").orEmpty()
@@ -24,8 +26,8 @@ class ChatViewModel @Inject constructor(
  private val error=MutableStateFlow<String?>(null)
  private val messages=repository.getMessages(conversationId)
  init { viewModelScope.launch {
-  runCatching { repository.syncLatestMessages(conversationId) }
-  runCatching { realtime.observe(UUID.fromString(conversationId)).collect { runCatching { repository.syncLatestMessages(conversationId) } } }
+  runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
+  runCatching { realtime.observe(UUID.fromString(conversationId)).collect { runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) } } }
  } }
  val uiState=combine(messages,draft,sending,error){items,text,isSending,messageError->
   ChatScreenUiState(conversationId,items,text,isSending,messageError)
