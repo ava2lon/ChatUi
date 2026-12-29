@@ -54,7 +54,7 @@ select throws_ok(
 );
 select throws_ok(
   $$select * from public.send_message('40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','   ')$$,
-  'P0001',null,'blank message is rejected'
+  '22023',null,'blank message is rejected'
 );
 reset role;
 
