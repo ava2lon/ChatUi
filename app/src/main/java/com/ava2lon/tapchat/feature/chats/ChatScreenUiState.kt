@@ -10,5 +10,6 @@ data class ChatScreenUiState(
     val error: String? = null,
     val isLoadingOlder: Boolean = false,
     val isOtherUserTyping: Boolean = false,
-    val isOtherUserOnline: Boolean = false
+    val isOtherUserOnline: Boolean = false,
+    val isGroup: Boolean = false
 )
