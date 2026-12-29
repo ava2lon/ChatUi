@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -19,7 +19,7 @@ class RealtimeSessionCoordinatorTest {
         val manager = FakeRealtimeManager()
         val coordinator = RealtimeSessionCoordinator(FakeAuthRepository(sessions), manager, backgroundScope)
         coordinator.start()
-        advanceUntilIdle()
+        runCurrent()
         sessions.value = AuthSessionState.SignedIn(userId.toString())
         advanceUntilIdle()
         assertThat(manager.startedUsers).containsExactly(userId)
