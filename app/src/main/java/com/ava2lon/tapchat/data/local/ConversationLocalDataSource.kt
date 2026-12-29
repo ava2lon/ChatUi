@@ -35,4 +35,6 @@ class ConversationLocalDataSource(
 
     suspend fun getConversation(id: UUID): Conversation? = conversationDao.getById(id)
     suspend fun insert(conversation: Conversation) = conversationDao.insert(conversation)
+    suspend fun updateGroupMetadata(id: UUID, title: String, description: String?, avatarUrl: String?) =
+        conversationDao.updateGroupMetadata(id, title, description, avatarUrl, System.currentTimeMillis())
 }
