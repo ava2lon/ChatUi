@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.domain.model.GroupMember
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
+import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,19 +27,31 @@ data class GroupManagementUiState(
 @HiltViewModel
 class GroupManagementViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val repository: ConversationRepository
+    private val repository: ConversationRepository,
+    private val provider: SupabaseClientProvider
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
+    private val myUserId = provider.client?.auth?.currentSessionOrNull()?.user?.id
     private val _uiState = MutableStateFlow(GroupManagementUiState())
     val uiState = _uiState.asStateFlow()
 
-    init { refresh() }
+    init {
+        viewModelScope.launch {
+            repository.getConversation(conversationId).collect { conversation ->
+                if (conversation != null) _uiState.value = _uiState.value.copy(title = conversation.title)
+            }
+        }
+        refresh()
+    }
 
     fun refresh() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             runCatching { repository.getGroupMembers(conversationId) }
-                .onSuccess { _uiState.value = _uiState.value.copy(members = it, isLoading = false) }
+                .onSuccess {
+                    val role = it.firstOrNull { member -> member.userId == myUserId }?.role
+                    _uiState.value = _uiState.value.copy(members = it, myRole = role, isLoading = false)
+                }
                 .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.message ?: "Could not load group members.") }
         }
     }
