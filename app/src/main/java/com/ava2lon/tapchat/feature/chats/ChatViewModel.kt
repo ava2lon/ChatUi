@@ -35,6 +35,7 @@ class ChatViewModel @Inject constructor(
     private val error = MutableStateFlow<String?>(null)
     private val otherUserTyping = MutableStateFlow(false)
     private val otherUserOnline = MutableStateFlow(false)
+    private val isGroup = MutableStateFlow(false)
     private var typingStopJob: Job? = null
     private var typingExpiryJob: Job? = null
     private var typingActive = false
@@ -42,6 +43,11 @@ class ChatViewModel @Inject constructor(
 
     init {
         syncScheduler.enqueue()
+        viewModelScope.launch {
+            conversationRepository.getConversation(conversationId).collect { conversation ->
+                isGroup.value = conversation?.isGroup == true
+            }
+        }
         viewModelScope.launch {
             runCatching {
                 repository.syncLatestMessages(conversationId)
@@ -116,8 +122,12 @@ class ChatViewModel @Inject constructor(
         state.copy(isOtherUserTyping = isTyping)
     }
 
-    val uiState = combine(typingUiState, otherUserOnline) { state, isOnline ->
+    private val presenceUiState = combine(typingUiState, otherUserOnline) { state, isOnline ->
         state.copy(isOtherUserOnline = isOnline)
+    }
+
+    val uiState = combine(presenceUiState, isGroup) { state, group ->
+        state.copy(isGroup = group)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
