@@ -1,6 +1,6 @@
 [versions]
 agp = "9.0.0"
-kotlin = "2.5.0"
+kotlin = "2.4.0"
 composeBom = "2024.09.00"
 hilt = "2.61"
 hiltNavigation = "1.2.0"
