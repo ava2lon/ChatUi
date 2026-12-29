@@ -1,0 +1,6 @@
+package com.ava2lon.tapchat.data.remote
+import java.util.UUID
+interface MessageRemoteDataSource{
+ suspend fun sendMessage(conversationId:UUID,clientMessageId:UUID,body:String,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):RemoteMessage
+}
+data class RemoteMessage(val id:UUID,val conversationId:UUID,val senderId:UUID,val clientMessageId:UUID,val body:String,val createdAt:Long,val replyToMessageId:UUID?,val forwardedFromMessageId:UUID?,val editedAt:Long?,val deletedAt:Long?)

@@ -1,7 +1,9 @@
 package com.ava2lon.tapchat.di
-
 import com.ava2lon.tapchat.data.local.ConversationLocalDataSource
 import com.ava2lon.tapchat.data.local.MessageLocalDataSource
+import com.ava2lon.tapchat.data.remote.MessageRemoteDataSource
+import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import com.ava2lon.tapchat.data.remote.SupabaseMessagingRemoteDataSource
 import com.ava2lon.tapchat.data.repository.ConversationRepositoryImpl
 import com.ava2lon.tapchat.data.repository.MessageRepositoryImpl
 import com.ava2lon.tapchat.database.ConversationDao
@@ -14,34 +16,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
-
-@Module
-@InstallIn(SingletonComponent::class)
-object RepositoryModule {
-    @Provides
-    @Singleton
-    fun provideConversationLocalDataSource(
-        conversationDao: ConversationDao,
-        messageDao: MessageDao
-    ): ConversationLocalDataSource = ConversationLocalDataSource(conversationDao, messageDao)
-
-    @Provides
-    @Singleton
-    fun provideConversationRepository(local: ConversationLocalDataSource): ConversationRepository =
-        ConversationRepositoryImpl(local)
-
-    @Provides
-    @Singleton
-    fun provideMessageLocalDataSource(messageDao: MessageDao): MessageLocalDataSource =
-        MessageLocalDataSource(messageDao)
-
-    @Provides
-    @Singleton
-    fun provideMessageRepository(local: MessageLocalDataSource): MessageRepository =
-        MessageRepositoryImpl(local)
-
-    @Provides
-    @Singleton
-    fun provideGetConversations(repository: ConversationRepository): GetConversations =
-        GetConversations(repository)
+@Module @InstallIn(SingletonComponent::class)
+object RepositoryModule{
+ @Provides @Singleton fun provideConversationLocalDataSource(c:ConversationDao,m:MessageDao)=ConversationLocalDataSource(c,m)
+ @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource):ConversationRepository=ConversationRepositoryImpl(l)
+ @Provides @Singleton fun provideMessageLocalDataSource(m:MessageDao)=MessageLocalDataSource(m)
+ @Provides @Singleton fun provideMessageRemoteDataSource(p:SupabaseClientProvider):MessageRemoteDataSource=SupabaseMessagingRemoteDataSource(p)
+ @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider):MessageRepository=MessageRepositoryImpl(l,r,p)
+ @Provides @Singleton fun provideGetConversations(r:ConversationRepository)=GetConversations(r)
 }
