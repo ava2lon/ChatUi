@@ -137,14 +137,15 @@ revoke all on function public.acknowledge_message_delivery(uuid) from public,ano
 grant execute on function public.acknowledge_message_delivery(uuid) to authenticated;
 
 create or replace function public.mark_conversation_read(p_conversation_id uuid) returns integer language plpgsql security definer set search_path='' as $$
-declare v_me uuid:=auth.uid(); v_enabled boolean:=true; v_count integer:=0;
+declare v_me uuid:=auth.uid(); v_enabled boolean:=true; v_count integer:=0; v_cursor timestamptz;
 begin
  if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
  if not private.is_active_conversation_member(p_conversation_id) then raise exception 'Conversation not found' using errcode='P0001'; end if;
+ select last_read_at into v_cursor from public.conversation_members where conversation_id=p_conversation_id and user_id=v_me and is_active;
  select coalesce(read_receipts_enabled,true) into v_enabled from public.user_settings where user_id=v_me;
  if v_enabled then
   insert into public.message_receipts(message_id,user_id,delivered_at,read_at)
-  select m.id,v_me,now(),now() from public.messages m where m.conversation_id=p_conversation_id and m.sender_id<>v_me and m.deleted_at is null
+  select m.id,v_me,now(),now() from public.messages m where m.conversation_id=p_conversation_id and m.sender_id<>v_me and m.deleted_at is null and (v_cursor is null or m.created_at>v_cursor)
   on conflict(message_id,user_id) do update set delivered_at=coalesce(message_receipts.delivered_at,excluded.delivered_at),read_at=coalesce(message_receipts.read_at,excluded.read_at);
   get diagnostics v_count=row_count;
  end if;
@@ -284,4 +285,23 @@ end $$;
 revoke all on function private.touch_conversation_after_message() from public,anon,authenticated;
 drop trigger if exists tapchat_touch_conversation_after_message on public.messages;
 create trigger tapchat_touch_conversation_after_message after insert on public.messages for each row execute function private.touch_conversation_after_message();
+
+-- Fan out durable message mutations as private Realtime Broadcasts.
+-- Channel authorization is evaluated by the policies above; clients still reconcile via SQL.
+create or replace function private.broadcast_conversation_message_change()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+ perform realtime.broadcast_changes(
+  'conversation:'||coalesce(new.conversation_id,old.conversation_id)::text,
+  tg_op,tg_op,tg_table_name,tg_table_schema,new,old
+ );
+ return null;
+end $;
+revoke all on function private.broadcast_conversation_message_change() from public,anon,authenticated;
+drop trigger if exists tapchat_broadcast_message_changes on public.messages;
+create trigger tapchat_broadcast_message_changes
+after insert or update or delete on public.messages
+for each row execute function private.broadcast_conversation_message_change();
+
 commit;
