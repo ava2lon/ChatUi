@@ -198,6 +198,27 @@ end $$;
 revoke all on function public.acknowledge_message_delivery(uuid) from public,anon;
 grant execute on function public.acknowledge_message_delivery(uuid) to authenticated;
 
+create or replace function public.acknowledge_messages_delivered(p_message_ids uuid[])
+returns integer language plpgsql security definer set search_path=''
+as $function$
+declare v_me uuid:=auth.uid(); v_count integer:=0;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if coalesce(cardinality(p_message_ids),0)>100 then raise exception 'Receipt batch limit exceeded' using errcode='22023'; end if;
+ if coalesce(cardinality(p_message_ids),0)=0 then return 0; end if;
+ insert into public.message_receipts(message_id,user_id,delivered_at)
+ select distinct m.id,v_me,now() from public.messages m
+ where m.id=any(p_message_ids) and m.sender_id<>v_me and m.deleted_at is null
+  and private.is_active_conversation_member(m.conversation_id)
+ on conflict(message_id,user_id) do update
+  set delivered_at=coalesce(message_receipts.delivered_at,excluded.delivered_at);
+ get diagnostics v_count=row_count;
+ return v_count;
+end;
+$function$;
+revoke all on function public.acknowledge_messages_delivered(uuid[]) from public,anon;
+grant execute on function public.acknowledge_messages_delivered(uuid[]) to authenticated;
+
 create or replace function public.mark_conversation_read_v2(p_conversation_id uuid) returns integer language plpgsql security definer set search_path='' as $$
 declare v_me uuid:=auth.uid(); v_enabled boolean:=true; v_count integer:=0; v_cursor timestamptz;
 begin
