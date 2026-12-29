@@ -73,6 +73,7 @@ class ProfileViewModelTest {
         override fun getConversation(conversationId: String): Flow<ConversationSummary?> = flowOf(null)
         override suspend fun startDirectConversation(otherUserId: String) = UUID.randomUUID().toString()
         override suspend fun createGroupConversation(title: String, description: String?, memberIds: List<String>) = UUID.randomUUID().toString()
+        override suspend fun getGroupMembers(conversationId: String) = emptyList<com.ava2lon.tapchat.domain.model.GroupMember>()
         override suspend fun addGroupMember(conversationId: String, userId: String) = Unit
         override suspend fun removeGroupMember(conversationId: String, userId: String) = Unit
         override suspend fun setGroupMemberAdmin(conversationId: String, userId: String, isAdmin: Boolean) = Unit
