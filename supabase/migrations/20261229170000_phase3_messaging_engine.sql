@@ -295,6 +295,52 @@ end $$;
 revoke all on function public.transfer_group_ownership(uuid,uuid) from public,anon;
 grant execute on function public.transfer_group_ownership(uuid,uuid) to authenticated;
 
+create or replace function public.update_group_metadata(p_conversation_id uuid,p_title text,p_description text,p_avatar_url text default null)
+returns void language plpgsql security definer set search_path=''
+as $function$
+declare v_me uuid:=private.require_group_admin(p_conversation_id);
+begin
+ if not exists(select 1 from public.conversations where id=p_conversation_id and kind='group') then
+  raise exception 'Group not found' using errcode='P0001';
+ end if;
+ if p_title is null or length(trim(p_title)) not between 1 and 80
+   or (p_description is not null and length(p_description)>500)
+   or (p_avatar_url is not null and (length(p_avatar_url)>2048 or p_avatar_url !~ '^https://')) then
+  raise exception 'Invalid group metadata' using errcode='22023';
+ end if;
+ update public.conversations set title=trim(p_title),description=nullif(trim(p_description),''),
+  avatar_url=p_avatar_url,updated_at=now() where id=p_conversation_id;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata)
+ values(p_conversation_id,v_me,gen_random_uuid(),'updated group information','system',
+  jsonb_build_object('event','group_metadata_updated','actor_id',v_me));
+end;
+$function$;
+revoke all on function public.update_group_metadata(uuid,text,text,text) from public,anon;
+grant execute on function public.update_group_metadata(uuid,text,text,text) to authenticated;
+
+create or replace function public.set_group_member_admin(p_conversation_id uuid,p_user_id uuid,p_is_admin boolean)
+returns void language plpgsql security definer set search_path=''
+as $function$
+declare v_me uuid:=auth.uid(); v_role text;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not exists(select 1 from public.conversation_members where conversation_id=p_conversation_id
+   and user_id=v_me and role='owner' and is_active) then
+  raise exception 'Only the group owner can manage administrators' using errcode='42501';
+ end if;
+ select role into v_role from public.conversation_members where conversation_id=p_conversation_id
+  and user_id=p_user_id and is_active;
+ if v_role is null or v_role='owner' then raise exception 'Target must be an active non-owner member' using errcode='22023'; end if;
+ update public.conversation_members set role=case when p_is_admin then 'admin' else 'member' end
+  where conversation_id=p_conversation_id and user_id=p_user_id and is_active;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata)
+ values(p_conversation_id,v_me,gen_random_uuid(),case when p_is_admin then 'promoted a group administrator' else 'removed a group administrator' end,
+  'system',jsonb_build_object('event','group_admin_changed','member_id',p_user_id,'is_admin',p_is_admin));
+end;
+$function$;
+revoke all on function public.set_group_member_admin(uuid,uuid,boolean) from public,anon;
+grant execute on function public.set_group_member_admin(uuid,uuid,boolean) to authenticated;
+
 drop policy if exists "TapChat members receive private conversation events" on realtime.messages;
 create policy "TapChat members receive private conversation events" on realtime.messages for select to authenticated using(
  extension in ('broadcast','presence') and split_part(realtime.topic(),':',1)='conversation'
