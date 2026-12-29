@@ -1,6 +1,6 @@
 # Supabase project files
 
-The live TapChat project has 29 applied migration records, but their SQL source files are not checked into this repository. The Phase 2 migration is prepared for isolated testing only. Do not push it to the live project until the complete remote schema baseline and migration history have been reconciled.
+The live TapChat project has 30 applied migration records, but their SQL source files are not checked into this repository. The Phase 2 migration is prepared for isolated testing only. Do not push it to the live project until the complete remote schema baseline and migration history have been reconciled.
 
 Do not create no-op files for historical migration versions. Do not run supabase db push against production from this branch.
 
