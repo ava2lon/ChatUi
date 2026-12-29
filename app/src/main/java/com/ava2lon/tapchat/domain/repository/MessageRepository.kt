@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.domain.repository
 import com.ava2lon.tapchat.domain.model.MessageModel
+import com.ava2lon.tapchat.domain.model.MessageReactionSummary
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 interface MessageRepository{
@@ -12,7 +13,7 @@ interface MessageRepository{
  suspend fun editMessage(messageId:UUID,body:String)
  suspend fun deleteMessageForEveryone(messageId:UUID)
  suspend fun deleteMessageForMe(messageId:UUID)
- suspend fun getReactions(messageIds:List<UUID>):Map<UUID,Map<String,Int>>
+ suspend fun getReactions(messageIds:List<UUID>):Map<UUID,MessageReactionSummary>
  suspend fun setReaction(messageId:UUID,reaction:String)
  suspend fun removeReaction(messageId:UUID,reaction:String)
 }
