@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -110,9 +111,10 @@ private fun PrivacySwitch(label: String, checked: Boolean, onCheckedChange: (Boo
 }
 
 @Composable
-fun ProfileSearchScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileSearchScreenContent(onBack: () -> Unit, onConversationStarted: (String) -> Unit = {}, viewModel: ProfileViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
     val searchError = state.searchError
+    LaunchedEffect(state.openedConversationId) { state.openedConversationId?.let(onConversationStarted) }
     var query by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(ProfileSearchMode.USERNAME) }
     LaunchedEffect(query,mode) { delay(350); viewModel.search(query,mode) }
@@ -137,14 +139,17 @@ fun ProfileSearchScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel =
         LazyColumn(Modifier.weight(1f)) {
             items(state.searchResults,key={it.userId.toString()}) { profile ->
                 ListItem(
+                    modifier=Modifier.clickable(enabled=!state.isStartingConversation){viewModel.startConversation(profile.userId)},
                     headlineContent={Text(profile.displayName)},
                     supportingContent={Text(buildString {
                         append(profile.username?.let { "@$it" } ?: "No username")
                         profile.about?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-                    })}
+                    })},
+                    trailingContent={TextButton(onClick={viewModel.startConversation(profile.userId)},enabled=!state.isStartingConversation){Text("Message")}}
                 )
             }
         }
+        state.conversationError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
         if(state.searchHasMore) Button(onClick=viewModel::loadMoreSearchResults,enabled=!state.isSearching) { Text("Load more") }
     }
 }

@@ -61,7 +61,7 @@ fun TapChatNavGraph(modifier:Modifier=Modifier){
    composable(CallsScreen.route){CallsScreenContent()}
    composable(SettingsScreen.route){SettingsScreenContent(onProfileClick={navController.navigate(ProfileScreen.route)},onSignOut=authViewModel::signOut)}
    composable(ProfileScreen.route){ProfileScreenContent(onBack={navController.popBackStack()})}
-   composable(ProfileSearchScreen.route){ProfileSearchScreenContent(onBack={navController.popBackStack()})}
+   composable(ProfileSearchScreen.route){ProfileSearchScreenContent(onBack={navController.popBackStack()},onConversationStarted={id->navController.navigate("chat/$id")})}
   }
  }
 }

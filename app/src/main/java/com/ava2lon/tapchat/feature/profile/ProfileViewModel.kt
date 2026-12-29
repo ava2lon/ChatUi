@@ -8,6 +8,7 @@ import com.ava2lon.tapchat.domain.model.UserProfileModel
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.domain.repository.ProfileRepository
+import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.data.remote.RealtimeSubscriptionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
@@ -39,13 +40,17 @@ data class ProfileUiState(
     val isSearching: Boolean = false,
     val searchError: String? = null,
     val searchHasMore: Boolean = false,
-    val searchOffset: Int = 0
+    val searchOffset: Int = 0,
+    val openedConversationId: String? = null,
+    val isStartingConversation: Boolean = false,
+    val conversationError: String? = null
 )
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
+    private val conversationRepository: ConversationRepository,
     private val realtimeManager: RealtimeSubscriptionManager
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ProfileUiState())
@@ -173,6 +178,20 @@ class ProfileViewModel @Inject constructor(
                 throw cancelled
             } catch (error: Exception) {
                 mutableState.update { it.copy(isSearching = false, searchError = error.toUserMessage()) }
+            }
+        }
+    }
+
+    fun startConversation(otherUserId: UUID) {
+        viewModelScope.launch {
+            mutableState.update { it.copy(isStartingConversation = true, conversationError = null, openedConversationId = null) }
+            try {
+                val id = conversationRepository.startDirectConversation(otherUserId.toString())
+                mutableState.update { it.copy(openedConversationId = id, isStartingConversation = false) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.update { it.copy(isStartingConversation = false, conversationError = error.toUserMessage()) }
             }
         }
     }
