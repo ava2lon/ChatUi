@@ -3,6 +3,7 @@ import java.util.UUID
 interface MessageRemoteDataSource {
  suspend fun sendMessage(conversationId:UUID,clientMessageId:UUID,body:String,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):RemoteMessage
  suspend fun fetchLatestMessages(conversationId:UUID,limit:Int):List<RemoteMessage>
+ suspend fun fetchOlderMessages(conversationId:UUID,beforeAt:Long,beforeId:UUID,limit:Int):List<RemoteMessage>
  suspend fun acknowledgeDelivered(messageIds:List<UUID>)
  suspend fun fetchReceiptStatuses(messageIds:List<UUID>):List<RemoteReceiptStatus>
 }
