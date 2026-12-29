@@ -4,5 +4,8 @@ interface MessageRemoteDataSource {
  suspend fun sendMessage(conversationId:UUID,clientMessageId:UUID,body:String,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):RemoteMessage
  suspend fun fetchLatestMessages(conversationId:UUID,limit:Int):List<RemoteMessage>
  suspend fun acknowledgeDelivered(messageIds:List<UUID>)
+ suspend fun fetchReceiptStatuses(messageIds:List<UUID>):List<RemoteReceiptStatus>
 }
 data class RemoteMessage(val id:UUID,val conversationId:UUID,val senderId:UUID,val clientMessageId:UUID,val body:String,val createdAt:Long,val replyToMessageId:UUID?,val forwardedFromMessageId:UUID?,val editedAt:Long?,val deletedAt:Long?)
+
+data class RemoteReceiptStatus(val messageId:UUID,val deliveredCount:Int,val readCount:Int,val recipientCount:Int)
