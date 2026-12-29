@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.navigation
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CameraAlt
@@ -25,15 +26,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ava2lon.tapchat.feature.auth.AuthViewModel
 import com.ava2lon.tapchat.feature.calls.CallsScreenContent
 import com.ava2lon.tapchat.feature.chats.ChatsScreenContent
 import com.ava2lon.tapchat.feature.communities.CommunitiesScreenContent
+import com.ava2lon.tapchat.feature.profile.ProfileScreenContent
+import com.ava2lon.tapchat.feature.profile.ProfileSearchScreenContent
 import com.ava2lon.tapchat.feature.settings.SettingsScreenContent
 import com.ava2lon.tapchat.feature.updates.UpdatesScreenContent
 
@@ -43,6 +47,7 @@ private val mainScreens = listOf(ChatsScreen, UpdatesScreen, CommunitiesScreen, 
 @Composable
 fun TapChatNavGraph(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
+    val authViewModel: AuthViewModel = hiltViewModel()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ChatsScreen.route
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -55,20 +60,17 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
                 title = { Text("TapChat") },
                 actions = {
                     IconButton(onClick = {
-                        navController.navigate(ChatsScreen.route) { launchSingleTop = true }
+                        navController.navigate(ProfileSearchScreen.route) { launchSingleTop = true }
                     }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search")
+                        Icon(Icons.Filled.Search, contentDescription = "Find people")
                     }
                     IconButton(onClick = {}, enabled = false) {
-                        Icon(Icons.Filled.CameraAlt, contentDescription = "Camera unavailable in Phase 1")
+                        Icon(Icons.Filled.CameraAlt, contentDescription = "Camera unavailable")
                     }
                     IconButton(onClick = { overflowExpanded = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More options")
                     }
-                    DropdownMenu(
-                        expanded = overflowExpanded,
-                        onDismissRequest = { overflowExpanded = false }
-                    ) {
+                    DropdownMenu(expanded = overflowExpanded, onDismissRequest = { overflowExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("Settings") },
                             onClick = {
@@ -87,9 +89,7 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
                         selected = currentRoute == screen.route,
                         onClick = {
                             navController.navigate(screen.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
                             }
@@ -121,7 +121,14 @@ fun TapChatNavGraph(modifier: Modifier = Modifier) {
             composable(UpdatesScreen.route) { UpdatesScreenContent() }
             composable(CommunitiesScreen.route) { CommunitiesScreenContent() }
             composable(CallsScreen.route) { CallsScreenContent() }
-            composable(SettingsScreen.route) { SettingsScreenContent() }
+            composable(SettingsScreen.route) {
+                SettingsScreenContent(
+                    onProfileClick = { navController.navigate(ProfileScreen.route) },
+                    onSignOut = authViewModel::signOut
+                )
+            }
+            composable(ProfileScreen.route) { ProfileScreenContent(onBack = { navController.popBackStack() }) }
+            composable(ProfileSearchScreen.route) { ProfileSearchScreenContent(onBack = { navController.popBackStack() }) }
         }
     }
 }
