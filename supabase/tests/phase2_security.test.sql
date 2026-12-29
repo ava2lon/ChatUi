@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(61);
+select plan(62);
 
 -- Schema, grants and RLS capability checks.
 select has_table('public','user_settings','settings table exists');
@@ -104,6 +104,21 @@ values('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000
 set local role service_role;
 select is((select count(*) from public.lookup_phone_discovery(
   '10000000-0000-4000-8000-000000000001','+15555550124')),0::bigint,'trusted phone lookup hides blocked targets');
+reset role;
+
+-- Phone discovery must fail closed with an explicit rate-limit error.
+set local role service_role;
+DO $phone_rate_limit$
+BEGIN
+  FOR i IN 1..30 LOOP
+    PERFORM * FROM public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550124');
+  END LOOP;
+END;
+$phone_rate_limit$;
+select throws_ok(
+  $select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550124')$,
+  'P0001',null,'phone discovery is rate-limited per user'
+);
 reset role;
 set local role authenticated;
 select is((select count(*) from public.user_settings),1::bigint,'user two sees only own settings');
