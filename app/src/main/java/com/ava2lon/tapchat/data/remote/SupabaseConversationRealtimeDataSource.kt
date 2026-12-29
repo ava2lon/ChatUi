@@ -4,6 +4,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.presenceDataFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -22,6 +24,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 data class ConversationTypingEvent(val userId: UUID, val isTyping: Boolean)
+
+@Serializable
+data class ConversationPresencePayload(
+    val userId: String,
+    val onlineAtEpochMs: Long
+)
 
 @Singleton
 class SupabaseConversationRealtimeDataSource @Inject constructor(
@@ -64,6 +72,38 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
                 }
             )
         } finally {
+            runCatching { client.realtime.removeChannel(channel) }
+        }
+    }
+
+    /**
+     * Presence is scoped to the active chat screen, not a global account-online signal.
+     * The suffix gives this presence channel its own topic while the existing Realtime
+     * membership policies continue to authorize the conversation UUID in segment two.
+     */
+    fun observePresence(conversationId: UUID): Flow<Boolean> = flow {
+        val client = provider.client ?: throw BackendUnavailableException()
+        val ownUserId = client.auth.currentSessionOrNull()?.user?.id
+            ?: throw BackendUnavailableException()
+        val channel = client.realtime.channel("conversation:$conversationId:presence") {
+            isPrivate = true
+        }
+        val presenceFlow = channel.presenceDataFlow<ConversationPresencePayload>()
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            channel.track(
+                ConversationPresencePayload(
+                    userId = ownUserId,
+                    onlineAtEpochMs = System.currentTimeMillis()
+                )
+            )
+            emitAll(
+                presenceFlow.map { presences ->
+                    presences.any { it.userId != ownUserId }
+                }
+            )
+        } finally {
+            runCatching { channel.untrack() }
             runCatching { client.realtime.removeChannel(channel) }
         }
     }
