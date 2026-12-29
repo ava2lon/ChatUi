@@ -63,6 +63,6 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
    val row=Message(ack.id,ack.conversationId,ack.senderId,"Sent","Sent",ack.body,created_at=ack.createdAt,clientMessageId=ack.clientMessageId,replyToId=ack.replyToMessageId,forwardedFromMessageId=ack.forwardedFromMessageId,editedAt=ack.editedAt,deletedAt=ack.deletedAt)
    local.reconcile(sender,clientMessageId,row);return ack.id
   }catch(e:CancellationException){local.updateStatus(clientMessageId,"Pending");throw e}
-  catch(e:Exception){val msg=e.message.orEmpty();val permanent=listOf("403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)};local.updateStatus(clientMessageId,if(permanent)"Failed" else "Pending");if(!permanent)syncScheduler.enqueue();throw e}
+  catch(e:Exception){val msg=e.message.orEmpty();val permanent=listOf("401","403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)};local.updateStatus(clientMessageId,if(permanent)"Failed" else "Pending");if(!permanent)syncScheduler.enqueue();throw e}
  }
 }
