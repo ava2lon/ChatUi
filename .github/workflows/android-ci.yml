@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, feat/tapchat-foundation]
+    branches: [main, feat/tapchat-foundation, feat/tapchat-backend]
   pull_request:
     branches: [main]
 
