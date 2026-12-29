@@ -10,7 +10,7 @@
 
 Read-only inspection confirmed an active, healthy TapChat project with 29 applied migration records (latest `20261222133018`), existing profiles/conversations/messages/status tables, a deployed `tapchat-push` function, private `chat-attachments` and `status-media` buckets, and Realtime publication membership for `conversation_members`, `messages`, and `statuses`.
 
-The two existing profiles have usernames that satisfy the proposed format and case-insensitive uniqueness rules. One existing device push-token row exists. No production data or resources were modified.
+Read-only data checks found **2 existing profile rows and both currently have `username IS NULL`**. The migration therefore preserves those rows and leaves username selection to the account owners; it does not fabricate usernames. The case-insensitive unique index applies to non-null usernames. One existing device push-token row exists. No production data or resources were modified.
 
 **Deployment blocker:** the 29 remote migration records have no matching SQL source files in this repository. A reproducible baseline must be reconstructed/reconciled before any production `db push`. The new migration is explicitly prepared-only.
 
@@ -39,7 +39,7 @@ The two existing profiles have usernames that satisfy the proposed format and ca
 | Compile SDK | 36 |
 | Java | 17 |
 
-The SDK and plugin versions are pinned in the version catalog. The project uses AGP 9 built-in Kotlin with KSP 2.3.16 for both Hilt 2.61 and Room, avoiding the KAPT compatibility path. KSP 2.3.16 supports Kotlin 2.4.x and AGP 9; CI must verify the complete combination before it is considered accepted.
+The versions above reflect the current feature-branch version catalog and Gradle wrapper. The build uses AGP 9 built-in Kotlin with KSP for Hilt and Room; the latest branch CI has passed Kotlin compilation. Full Android CI is still in progress on the latest branch SHA, so the complete toolchain remains pending final verification.
 
 ## CI strategy
 
