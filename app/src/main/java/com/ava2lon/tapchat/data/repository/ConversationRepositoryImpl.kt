@@ -25,7 +25,7 @@ class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,p
  }
  override suspend fun getGroupMembers(conversationId:String):List<GroupMember> =
   remote.listGroupMembers(UUID.fromString(conversationId)).map {
-   GroupMember(it.user_id,it.username,it.display_name,it.role,it.joined_at)
+   GroupMember(it.userId,it.username,it.displayName,it.role,it.joinedAt)
   }
  override suspend fun addGroupMember(conversationId:String,userId:String)=remote.addGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
  override suspend fun removeGroupMember(conversationId:String,userId:String)=remote.removeGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
