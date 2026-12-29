@@ -28,7 +28,7 @@ create index if not exists message_receipts_user_read_idx on public.message_rece
 create table if not exists public.message_reactions(
  id uuid primary key default gen_random_uuid(), message_id uuid not null references public.messages(id) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade, reaction text not null check(char_length(reaction) between 1 and 16),
- created_at timestamptz not null default now(), unique(message_id,user_id));
+ created_at timestamptz not null default now(), unique(message_id,user_id,reaction));
 create index if not exists message_reactions_message_idx on public.message_reactions(message_id,created_at);
 create table if not exists public.message_user_deletions(
  message_id uuid not null references public.messages(id) on delete cascade,
@@ -222,16 +222,16 @@ begin
  select conversation_id into v_conversation from public.messages where id=p_message_id and deleted_at is null;
  if v_conversation is null or not private.is_active_conversation_member(v_conversation) then raise exception 'Message unavailable' using errcode='P0001'; end if;
  insert into public.message_reactions(message_id,user_id,reaction) values(p_message_id,auth.uid(),p_reaction)
- on conflict(message_id,user_id) do update set reaction=excluded.reaction,created_at=now();
+ on conflict(message_id,user_id,reaction) do nothing;
 end $$;
 revoke all on function public.set_message_reaction(uuid,text) from public,anon;
 grant execute on function public.set_message_reaction(uuid,text) to authenticated;
-create or replace function public.remove_message_reaction(p_message_id uuid) returns void language plpgsql security definer set search_path='' as $$
+create or replace function public.remove_message_reaction(p_message_id uuid,p_reaction text) returns void language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
- delete from public.message_reactions where message_id=p_message_id and user_id=auth.uid();
+ delete from public.message_reactions where message_id=p_message_id and user_id=auth.uid() and reaction=p_reaction;
 end $$;
-revoke all on function public.remove_message_reaction(uuid) from public,anon;
+revoke all on function public.remove_message_reaction(uuid,text) from public,anon;
 grant execute on function public.remove_message_reaction(uuid) to authenticated;
 
 create or replace function public.set_conversation_settings(p_conversation_id uuid,p_muted_until timestamptz,p_archived boolean,p_pinned boolean,p_notifications_enabled boolean default true) returns void language plpgsql security definer set search_path='' as $$
