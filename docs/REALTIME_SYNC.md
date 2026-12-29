@@ -20,7 +20,9 @@ After a successful resubscription, the flow emits its initial signal and the Vie
 
 ## Ephemeral events
 
-Typing and presence are intended to use Broadcast/Presence, not durable message rows. A client-side expiry is mandatory; stale typing state must be cleared on timeout, navigation, account change, and disconnect. Typing/presence presentation and server-attributed typing events remain outstanding implementation work.
+Typing uses a server-attributed Broadcast RPC. The database derives the sender from `auth.uid()` and checks active conversation membership; clients cannot set another user's sender ID in the event payload. Typing state expires client-side after four seconds if a stop event is missed.
+
+Presence uses a private `conversation:<uuid>:presence` channel and is tracked only while the chat screen is actively collecting the presence flow. The client untracks and removes the channel when collection is cancelled. The UI label therefore means **online in this chat**, not globally online across TapChat. Presence payloads are client-reported advisory state and must never be used for authorization or other security decisions.
 
 ## Operational constraints
 
