@@ -38,7 +38,14 @@ class TapChatDatabaseTest {
         val messageId = UUID.randomUUID()
 
         database.userProfileDao().insert(
-            UserProfile(user_id = userId, display_name = "Test profile")
+            UserProfile(
+                user_id = userId,
+                display_name = "Test profile",
+                username = "test_profile",
+                avatar_path = "$userId/00000000-0000-4000-8000-000000000001.jpg",
+                about = "Cached profile",
+                is_online = true
+            )
         )
         database.conversationDao().insert(
             Conversation(id = conversationId, title = "Test conversation", updatedAt = 10L)
@@ -70,6 +77,46 @@ class TapChatDatabaseTest {
         assertThat(database.messageDao().getForConversation(conversationId).first()).hasSize(1)
         assertThat(database.conversationParticipantDao().getParticipants(conversationId)).hasSize(1)
         assertThat(database.attachmentMetadataDao().getForMessage(messageId)).hasSize(1)
-        assertThat(database.userProfileDao().getById(userId)?.display_name).isEqualTo("Test profile")
+        val cachedProfile = database.userProfileDao().getById(userId)
+        assertThat(cachedProfile?.display_name).isEqualTo("Test profile")
+        assertThat(cachedProfile?.username).isEqualTo("test_profile")
+        assertThat(cachedProfile?.about).isEqualTo("Cached profile")
+        assertThat(cachedProfile?.is_online).isTrue()
+        assertThat(database.userProfileDao().observeById(userId).first()?.avatar_path)
+            .contains(userId.toString())
     }
 }
+
+    @Test
+    fun profileCacheSurvivesDatabaseReopen() = runBlocking {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val name = "tapchat-profile-cache-test.db"
+        context.deleteDatabase(name)
+
+        val first = Room.databaseBuilder(context, TapChatDatabase::class.java, name)
+            .allowMainThreadQueries()
+            .build()
+        val userId = UUID.randomUUID()
+        first.userProfileDao().insert(
+            UserProfile(
+                user_id = userId,
+                display_name = "Offline profile",
+                username = "offline_user",
+                about = "Saved locally"
+            )
+        )
+        first.close()
+
+        val reopened = Room.databaseBuilder(context, TapChatDatabase::class.java, name)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertThat(reopened.userProfileDao().getById(userId)?.display_name)
+                .isEqualTo("Offline profile")
+            assertThat(reopened.userProfileDao().getById(userId)?.username)
+                .isEqualTo("offline_user")
+        } finally {
+            reopened.close()
+            context.deleteDatabase(name)
+        }
+    }
