@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(12);
+select plan(13);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
 values
@@ -15,8 +15,12 @@ insert into public.conversation_members(conversation_id,user_id,role) values
 ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','admin'),
 ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000002','member');
 
-select ok(not has_table_privilege('authenticated','public.messages','INSERT'),'authenticated has no direct message INSERT privilege');
-select ok(not has_table_privilege('authenticated','public.messages','UPDATE'),'authenticated has no direct message UPDATE privilege');
+select ok(not exists(select 1 from information_schema.column_privileges
+  where grantee='authenticated' and table_schema='public' and table_name='messages' and privilege_type='INSERT'),
+  'authenticated has no direct message INSERT privilege');
+select ok(not exists(select 1 from information_schema.column_privileges
+  where grantee='authenticated' and table_schema='public' and table_name='messages' and privilege_type='UPDATE'),
+  'authenticated has no direct message UPDATE privilege');
 select ok(has_function_privilege('authenticated','public.send_message(uuid,uuid,text)','EXECUTE'),'authenticated can use send_message RPC');
 select ok(not has_function_privilege('anon','public.send_message(uuid,uuid,text)','EXECUTE'),'anon cannot use send_message RPC');
 
