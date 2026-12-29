@@ -238,6 +238,45 @@ end $$;
 revoke all on function public.mark_conversation_read_v2(uuid) from public,anon;
 grant execute on function public.mark_conversation_read_v2(uuid) to authenticated;
 
+create or replace function public.get_message_receipt_status(p_message_ids uuid[])
+returns table(message_id uuid,delivered_count integer,read_count integer,recipient_count integer)
+language sql stable security definer set search_path=''
+as $function$
+ select m.id,
+  count(r.delivered_at)::integer,
+  count(r.read_at)::integer,
+  (select count(*)::integer from public.conversation_members cm
+    where cm.conversation_id=m.conversation_id and cm.is_active and cm.user_id<>m.sender_id)
+ from public.messages m
+ left join public.message_receipts r on r.message_id=m.id and r.user_id<>m.sender_id
+ where m.id=any(coalesce(p_message_ids,'{}'::uuid[]))
+  and m.sender_id=auth.uid() and private.is_active_conversation_member(m.conversation_id)
+ group by m.id,m.conversation_id,m.sender_id;
+$function$;
+revoke all on function public.get_message_receipt_status(uuid[]) from public,anon;
+grant execute on function public.get_message_receipt_status(uuid[]) to authenticated;
+
+create or replace function private.broadcast_message_child_change()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+declare v_message_id uuid; v_conversation_id uuid;
+begin
+ v_message_id:=case when tg_op='DELETE' then old.message_id else new.message_id end;
+ select conversation_id into v_conversation_id from public.messages where id=v_message_id;
+ if v_conversation_id is not null then
+  perform realtime.broadcast_changes('conversation:'||v_conversation_id::text,tg_op,tg_op,tg_table_name,tg_table_schema,new,old);
+ end if;
+ return null;
+end;
+$function$;
+revoke all on function private.broadcast_message_child_change() from public,anon,authenticated;
+drop trigger if exists tapchat_broadcast_receipt_changes on public.message_receipts;
+create trigger tapchat_broadcast_receipt_changes after insert or update or delete on public.message_receipts
+for each row execute function private.broadcast_message_child_change();
+drop trigger if exists tapchat_broadcast_reaction_changes on public.message_reactions;
+create trigger tapchat_broadcast_reaction_changes after insert or update or delete on public.message_reactions
+for each row execute function private.broadcast_message_child_change();
+
 create or replace function public.edit_message(p_message_id uuid,p_body text) returns public.messages language plpgsql security definer set search_path='' as $$
 declare v_me uuid:=auth.uid(); v_row public.messages%rowtype;
 begin
