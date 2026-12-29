@@ -51,6 +51,32 @@ class ProfileRepositoryImplTest {
     }
 
     @Test
+    fun invalidUsernameIsRejectedBeforeRemoteMutation() = runTest {
+        val remote = FakeProfileRemote()
+        val repository = ProfileRepositoryImpl(remote, FakeProfileDao())
+
+        val failure = runCatching { repository.setUsername(UUID.randomUUID(), "bad username") }.exceptionOrNull()
+
+        assertThat(failure).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(remote.lastUsername).isNull()
+    }
+
+    @Test
+    fun profileUpdateIsReflectedInRoomAfterRemotePersistence() = runTest {
+        val id = UUID.randomUUID()
+        val dao = FakeProfileDao()
+        val remote = FakeProfileRemote().apply {
+            profile = ProfileDto(id=id.toString(), displayName="Old")
+        }
+        val repository = ProfileRepositoryImpl(remote, dao)
+
+        repository.updateMyProfile(id, "New display", "Updated about")
+
+        assertThat(dao.getById(id)?.display_name).isEqualTo("New display")
+        assertThat(dao.getById(id)?.about).isEqualTo("Updated about")
+    }
+
+    @Test
     fun usernameIsNormalizedAndDatabaseRemainsFinalAuthority() = runTest {
         val id = UUID.randomUUID()
         val dao = FakeProfileDao()
