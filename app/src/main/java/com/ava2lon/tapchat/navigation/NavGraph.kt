@@ -23,6 +23,7 @@ import com.ava2lon.tapchat.feature.auth.AuthViewModel
 import com.ava2lon.tapchat.feature.calls.CallsScreenContent
 import com.ava2lon.tapchat.feature.chats.ChatScreenContent
 import com.ava2lon.tapchat.feature.chats.ChatsScreenContent
+import com.ava2lon.tapchat.feature.chats.GroupManagementScreenContent
 import com.ava2lon.tapchat.feature.communities.CommunitiesScreenContent
 import com.ava2lon.tapchat.feature.profile.ProfileScreenContent
 import com.ava2lon.tapchat.feature.profile.ProfileSearchScreenContent
@@ -55,7 +56,11 @@ fun TapChatNavGraph(modifier:Modifier=Modifier){
  }){innerPadding->
   NavHost(navController, startDestination=ChatsScreen.route,modifier=Modifier.padding(innerPadding)){
    composable(ChatsScreen.route){ChatsScreenContent(onConversationClick={id->navController.navigate("chat/$id")})}
-   composable(ChatDetailScreen.route,arguments=listOf(navArgument("conversationId"){type=NavType.StringType})){ChatScreenContent()}
+   composable(ChatDetailScreen.route,arguments=listOf(navArgument("conversationId"){type=NavType.StringType})){ entry ->
+    val conversationId = entry.arguments?.getString("conversationId").orEmpty()
+    ChatScreenContent(onGroupManagementClick={navController.navigate("chat/$conversationId/group")})
+   }
+   composable(GroupManagementScreen.route,arguments=listOf(navArgument("conversationId"){type=NavType.StringType})){GroupManagementScreenContent(onBack={navController.popBackStack()})}
    composable(UpdatesScreen.route){UpdatesScreenContent()}
    composable(CommunitiesScreen.route){CommunitiesScreenContent()}
    composable(CallsScreen.route){CallsScreenContent()}
