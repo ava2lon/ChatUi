@@ -8,6 +8,7 @@ import com.ava2lon.tapchat.domain.model.UserProfileModel
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.domain.repository.ProfileRepository
+import com.ava2lon.tapchat.data.remote.RealtimeSubscriptionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -43,11 +45,28 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     authRepository: AuthRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val realtimeManager: RealtimeSubscriptionManager
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ProfileUiState())
     val uiState = mutableState.asStateFlow()
     private var searchJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            realtimeManager.invalidations.collect { event ->
+                if (event.table == "user_settings") {
+                    val currentUserId = mutableState.value.userId ?: return@collect
+                    runCatching { profileRepository.getPrivacySettings(currentUserId) }
+                        .onSuccess { settings ->
+                            mutableState.update { state ->
+                                if (state.userId == currentUserId) state.copy(privacySettings = settings) else state
+                            }
+                        }
+                }
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {
