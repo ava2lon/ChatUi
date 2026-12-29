@@ -248,6 +248,18 @@ as $function$
   offset greatest(0,least(coalesce(p_offset,0),10000));
 $function$;
 
+-- Keep the existing RPC signature for older clients, but route it through the
+-- new block-aware, privacy-aware search implementation.
+create or replace function public.search_profiles(p_query text,p_limit integer default 25)
+returns table(id uuid,username text,display_name text,avatar_path text)
+language sql stable set search_path=''
+as $function$
+  select r.profile_id,r.username,r.display_name,r.avatar_path
+  from public.search_profiles_page(p_query,p_limit,0) r;
+$function$;
+revoke all on function public.search_profiles(text,integer) from public,anon;
+grant execute on function public.search_profiles(text,integer) to authenticated;
+
 create or replace function public.get_profile_presence(p_profile_id uuid)
 returns table(last_seen_at timestamptz,is_online boolean)
 language sql stable security definer set search_path=''
