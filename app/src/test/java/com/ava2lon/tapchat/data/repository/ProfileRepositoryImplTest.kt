@@ -106,6 +106,27 @@ class ProfileRepositoryImplTest {
     }
 
     @Test
+    fun committedAvatarIsPreservedWhenFollowUpCacheRefreshFails() = runTest {
+        val id = UUID.randomUUID()
+        val dao = FakeProfileDao()
+        dao.insert(UserProfile(user_id=id, display_name="Ava", avatar_path="$id/old.jpg"))
+        val remote = FakeProfileRemote().apply {
+            profile = ProfileDto(id=id.toString(), displayName="Ava", avatarPath="$id/old.jpg")
+            newAvatarPath = "$id/new.jpg"
+            failProfileReadAfterAvatarUpdate = true
+        }
+        val repository = ProfileRepositoryImpl(remote, dao)
+        val jpeg = byteArrayOf(0xFF.toByte(),0xD8.toByte(),0xFF.toByte(),0x00)
+
+        repository.uploadProfileImage(id, jpeg)
+
+        assertThat(remote.updatedAvatarPath).isEqualTo("$id/new.jpg")
+        assertThat(dao.getById(id)?.avatar_path).isEqualTo("$id/new.jpg")
+        assertThat(remote.deletedPaths).contains("$id/old.jpg")
+        assertThat(remote.deletedPaths).doesNotContain("$id/new.jpg")
+    }
+
+    @Test
     fun avatarUploadValidatesImageUpdatesPathAndCleansOldObject() = runTest {
         val id = UUID.randomUUID()
         val dao = FakeProfileDao()
@@ -166,7 +187,7 @@ class ProfileRepositoryImplTest {
         override suspend fun getPrivacySettings(userId: String) = PrivacySettingsModel()
         override suspend fun updatePrivacySettings(userId: String, settings: PrivacySettingsModel) = Unit
         override suspend fun uploadAvatar(userId: String, bytes: ByteArray, mimeType: String, extension: String) = newAvatarPath
-        override suspend fun updateAvatarPath(userId: String, path: String) { updatedAvatarPath=path; profile=profile?.copy(avatarPath=path) }
+        override suspend fun updateAvatarPath(userId: String, path: String) { updatedAvatarPath=path; profile=profile?.copy(avatarPath=path); if (failProfileReadAfterAvatarUpdate) failProfileRead=true }
         override suspend fun deleteAvatar(path: String) { deletedPaths += path }
         override suspend fun createAvatarUrl(path: String) = "https://signed.invalid/$path"
     }
