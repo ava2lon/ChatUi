@@ -2,7 +2,7 @@ package com.ava2lon.tapchat.data.repository
 
 import com.ava2lon.tapchat.data.remote.ProfileDto
 import com.ava2lon.tapchat.data.remote.ProfileSearchDto
-import com.ava2lon.tapchat.data.remote.SupabaseProfileRemoteDataSource
+import com.ava2lon.tapchat.data.remote.ProfileRemoteDataSource
 import com.ava2lon.tapchat.database.UserProfile
 import com.ava2lon.tapchat.database.UserProfileDao
 import com.ava2lon.tapchat.domain.model.PrivacySettingsModel
@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.map
 
 @Singleton
 class ProfileRepositoryImpl @Inject constructor(
-    private val remote: SupabaseProfileRemoteDataSource,
+    private val remote: ProfileRemoteDataSource,
     private val userProfileDao: UserProfileDao
 ) : ProfileRepository {
     override fun observeMyProfile(userId: UUID): Flow<UserProfileModel?> =

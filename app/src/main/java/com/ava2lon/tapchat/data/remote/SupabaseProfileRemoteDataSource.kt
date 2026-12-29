@@ -18,47 +18,47 @@ import javax.inject.Singleton
 @Singleton
 class SupabaseProfileRemoteDataSource @Inject constructor(
     private val clientProvider: SupabaseClientProvider
-) {
+) : ProfileRemoteDataSource {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun getProfile(userId: String): ProfileDto? =
+    override suspend fun getProfile(userId: String): ProfileDto? =
         client().postgrest.from("profiles")
             .select(Columns.list("id", "username", "display_name", "avatar_path", "about", "created_at", "updated_at")) {
                 filter { eq("id", userId) }
                 limit(1)
             }.decodeSingleOrNull<ProfileDto>()
 
-    suspend fun updateProfile(userId: String, displayName: String, about: String?) {
+    override suspend fun updateProfile(userId: String, displayName: String, about: String?) {
         client().postgrest.from("profiles").update({
             set("display_name", displayName)
             set("about", about)
         }) { filter { eq("id", userId) } }
     }
 
-    suspend fun setUsername(username: String) {
+    override suspend fun setUsername(username: String) {
         client().postgrest.rpc("set_my_username", buildJsonObject { put("p_username", username) })
     }
 
-    suspend fun searchProfiles(query: String, limit: Int, offset: Int): List<ProfileSearchDto> =
+    override suspend fun searchProfiles(query: String, limit: Int, offset: Int): List<ProfileSearchDto> =
         client().postgrest.rpc("search_profiles_page", buildJsonObject {
             put("p_query", query)
             put("p_limit", limit)
             put("p_offset", offset)
         }).decodeList<ProfileSearchDto>()
 
-    suspend fun searchByPhone(phoneNumberE164: String): List<ProfileSearchDto> {
+    override suspend fun searchByPhone(phoneNumberE164: String): List<ProfileSearchDto> {
         val response = client().functions.invoke("tapchat-phone-discovery", PhoneLookupRequest(phoneNumberE164))
         return json.decodeFromString<PhoneLookupResponse>(response.bodyAsText()).profiles
     }
 
-    suspend fun getPhoneDiscoverable(): Boolean =
+    override suspend fun getPhoneDiscoverable(): Boolean =
         client().postgrest.rpc("get_my_phone_discoverable").decodeAs<Boolean>()
 
-    suspend fun setPhoneDiscoverable(enabled: Boolean) {
+    override suspend fun setPhoneDiscoverable(enabled: Boolean) {
         client().postgrest.rpc("set_my_phone_discoverable", buildJsonObject { put("p_enabled", enabled) })
     }
 
-    suspend fun getPrivacySettings(userId: String): PrivacySettingsModel {
+    override suspend fun getPrivacySettings(userId: String): PrivacySettingsModel {
         val dto = client().postgrest.from("user_settings")
             .select(Columns.list(
                 "user_id", "read_receipts_enabled", "last_seen_visibility",
@@ -71,7 +71,7 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
         return dto.toDomain()
     }
 
-    suspend fun updatePrivacySettings(userId: String, settings: PrivacySettingsModel) {
+    override suspend fun updatePrivacySettings(userId: String, settings: PrivacySettingsModel) {
         client().postgrest.from("user_settings").update({
             set("read_receipts_enabled", settings.readReceiptsEnabled)
             set("last_seen_visibility", if (settings.lastSeenVisible) "everyone" else "nobody")
@@ -82,7 +82,7 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
         }) { filter { eq("user_id", userId) } }
     }
 
-    suspend fun uploadAvatar(userId: String, bytes: ByteArray, mimeType: String, extension: String): String {
+    override suspend fun uploadAvatar(userId: String, bytes: ByteArray, mimeType: String, extension: String): String {
         val path = "$userId/${UUID.randomUUID()}.$extension"
         client().storage.from(PROFILE_IMAGE_BUCKET).upload(path, bytes) {
             upsert = false
@@ -91,17 +91,17 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
         return path
     }
 
-    suspend fun updateAvatarPath(userId: String, path: String) {
+    override suspend fun updateAvatarPath(userId: String, path: String) {
         client().postgrest.from("profiles").update({ set("avatar_path", path) }) {
             filter { eq("id", userId) }
         }
     }
 
-    suspend fun deleteAvatar(path: String) {
+    override suspend fun deleteAvatar(path: String) {
         client().storage.from(PROFILE_IMAGE_BUCKET).delete(path)
     }
 
-    suspend fun createAvatarUrl(path: String): String =
+    override suspend fun createAvatarUrl(path: String): String =
         client().storage.from(PROFILE_IMAGE_BUCKET).createSignedUrl(path, 15.minutes)
 
     private fun UserSettingsDto.toDomain() = PrivacySettingsModel(
