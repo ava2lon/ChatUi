@@ -19,6 +19,14 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val rows=remote.fetchLatestMessages(id,50)
   local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt)})
   remote.acknowledgeDelivered(rows.filter{it.senderId!=sender}.map{it.id})
+  remote.fetchReceiptStatuses(rows.filter{it.senderId==sender}.map{it.id}).forEach{status->
+   val value=when{
+    status.recipientCount>0&&status.readCount>=status.recipientCount->"Read"
+    status.recipientCount>0&&status.deliveredCount>=status.recipientCount->"Delivered"
+    else->"Sent"
+   }
+   local.updateStatus(status.messageId,value)
+  }
  }
  override suspend fun sendMessage(conversationId:String,body:String){sendMessage(conversationId,body,UUID.randomUUID())}
  override suspend fun sendMessage(conversationId:String,body:String,clientMessageId:UUID,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):UUID{
