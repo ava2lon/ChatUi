@@ -85,7 +85,6 @@ class TapChatDatabaseTest {
         assertThat(database.userProfileDao().observeById(userId).first()?.avatar_path)
             .contains(userId.toString())
     }
-}
 
     @Test
     fun profileCacheSurvivesDatabaseReopen() = runBlocking {
@@ -120,3 +119,4 @@ class TapChatDatabaseTest {
             context.deleteDatabase(name)
         }
     }
+}
