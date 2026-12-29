@@ -33,7 +33,8 @@ fun GroupManagementScreenContent(
 ) {
     val state by viewModel.uiState.collectAsState()
     var confirmLeave by remember { mutableStateOf(false) }
-    var confirmTransfer by remember { mutableStateOf(false) }
+    var transferTarget by remember { mutableStateOf<String?>(null) }
+    var transferTargetLabel by remember { mutableStateOf("") }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Back") }
@@ -45,12 +46,16 @@ fun GroupManagementScreenContent(
             OutlinedTextField(value = state.description, onValueChange = viewModel::onDescriptionChanged, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, maxLines = 3)
             Button(onClick = viewModel::saveMetadata, enabled = !state.isBusy && state.title.isNotBlank()) { Text("Save group information") }
             Divider()
-            Text("Add a member using their TapChat user ID")
-            OutlinedTextField(value = state.newMemberId, onValueChange = viewModel::onNewMemberIdChanged, modifier = Modifier.fillMaxWidth(), label = { Text("User UUID") }, singleLine = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = viewModel::addMember, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Add member") }
-                if (state.myRole == "owner") {
-                    TextButton(onClick = { confirmTransfer = true }, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Transfer ownership") }
+            Text("Add a member")
+            OutlinedTextField(value = state.memberSearchQuery, onValueChange = viewModel::searchMembers, modifier = Modifier.fillMaxWidth(), label = { Text("Search by username or name") }, singleLine = true)
+            if (state.isSearching) CircularProgressIndicator()
+            state.searchResults.forEach { candidate ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(candidate.displayName)
+                        Text("@${candidate.username ?: "no username"}")
+                    }
+                    TextButton(onClick = { viewModel.addMember(candidate.userId.toString()) }, enabled = !state.isBusy) { Text("Add") }
                 }
             }
         }
@@ -70,6 +75,7 @@ fun GroupManagementScreenContent(
                                 TextButton(onClick = { viewModel.setAdmin(member.userId, member.role != "admin") }, enabled = !state.isBusy) {
                                     Text(if (member.role == "admin") "Remove admin" else "Make admin")
                                 }
+                                TextButton(onClick = { transferTarget = member.userId; transferTargetLabel = member.displayName ?: member.username ?: member.userId }, enabled = !state.isBusy) { Text("Transfer ownership") }
                             }
                             if ((state.myRole == "owner" && member.role != "owner") ||
                                 (state.myRole == "admin" && member.role == "member")) {
@@ -83,18 +89,18 @@ fun GroupManagementScreenContent(
         }
         if (state.isBusy) CircularProgressIndicator()
     }
-    if (confirmTransfer) {
+    transferTarget?.let { targetId ->
         AlertDialog(
-            onDismissRequest = { confirmTransfer = false },
+            onDismissRequest = { transferTarget = null },
             title = { Text("Transfer group ownership?") },
-            text = { Text("The selected active member will become the owner. You will become an administrator.") },
+            text = { Text("$transferTargetLabel will become the group owner. You will become an administrator.") },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmTransfer = false
-                    viewModel.transferOwnership()
+                    transferTarget = null
+                    viewModel.transferOwnership(targetId)
                 }) { Text("Transfer ownership") }
             },
-            dismissButton = { TextButton(onClick = { confirmTransfer = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { transferTarget = null }) { Text("Cancel") } }
         )
     }
     if (confirmLeave) {
