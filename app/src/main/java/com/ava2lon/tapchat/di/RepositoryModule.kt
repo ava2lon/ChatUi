@@ -8,6 +8,7 @@ import com.ava2lon.tapchat.data.remote.SupabaseConversationRemoteDataSource
 import com.ava2lon.tapchat.data.remote.SupabaseMessagingRemoteDataSource
 import com.ava2lon.tapchat.data.repository.ConversationRepositoryImpl
 import com.ava2lon.tapchat.data.repository.MessageRepositoryImpl
+import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.database.ConversationDao
 import com.ava2lon.tapchat.database.MessageDao
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
@@ -25,6 +26,6 @@ object RepositoryModule {
  @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource,r:ConversationRemoteDataSource):ConversationRepository=ConversationRepositoryImpl(l,r)
  @Provides @Singleton fun provideMessageLocalDataSource(m:MessageDao)=MessageLocalDataSource(m)
  @Provides @Singleton fun provideMessageRemoteDataSource(p:SupabaseClientProvider):MessageRemoteDataSource=SupabaseMessagingRemoteDataSource(p)
- @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider):MessageRepository=MessageRepositoryImpl(l,r,p)
+ @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider,s:MessageSyncScheduler):MessageRepository=MessageRepositoryImpl(l,r,p,s)
  @Provides @Singleton fun provideGetConversations(r:ConversationRepository)=GetConversations(r)
 }

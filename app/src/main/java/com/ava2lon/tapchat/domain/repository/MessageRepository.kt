@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 interface MessageRepository{
  fun getMessages(conversationId:String):Flow<List<MessageModel>>
+ suspend fun retryPendingMessages():Boolean
  suspend fun syncLatestMessages(conversationId:String)
  suspend fun loadOlderMessages(conversationId:String,cursorAt:Long,cursorId:UUID,limit:Int=50):List<MessageModel>
  suspend fun sendMessage(conversationId:String,body:String)

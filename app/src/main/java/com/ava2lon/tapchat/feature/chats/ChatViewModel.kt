@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.domain.repository.MessageRepository
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
+import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import java.util.UUID
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -18,7 +19,8 @@ class ChatViewModel @Inject constructor(
  savedStateHandle:SavedStateHandle,
  private val repository:MessageRepository,
  private val conversationRepository:ConversationRepository,
- private val realtime:SupabaseConversationRealtimeDataSource
+ private val realtime:SupabaseConversationRealtimeDataSource,
+ private val syncScheduler:MessageSyncScheduler
 ):ViewModel(){
  private val conversationId=savedStateHandle.get<String>("conversationId").orEmpty()
  private val draft=MutableStateFlow("")
@@ -26,7 +28,7 @@ class ChatViewModel @Inject constructor(
  private val loadingOlder=MutableStateFlow(false)
  private val error=MutableStateFlow<String?>(null)
  private val messages=repository.getMessages(conversationId)
- init { viewModelScope.launch {
+ init { syncScheduler.enqueue(); viewModelScope.launch {
   runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
   runCatching { realtime.observe(UUID.fromString(conversationId)).collect { runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) } } }
  } }

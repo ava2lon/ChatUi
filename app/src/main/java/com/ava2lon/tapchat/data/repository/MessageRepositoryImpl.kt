@@ -5,12 +5,24 @@ import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.database.Message
 import com.ava2lon.tapchat.domain.model.MessageModel
 import com.ava2lon.tapchat.domain.repository.MessageRepository
+import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import io.github.jan.supabase.auth.auth
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider):MessageRepository{
+class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider,private val syncScheduler:MessageSyncScheduler):MessageRepository{
+ override suspend fun retryPendingMessages():Boolean {
+  val client=provider.client?:return false
+  if(client.auth.currentSessionOrNull()?.user?.id.isNullOrBlank())return false
+  val pending=local.pendingMessages()
+  for(message in pending){
+   try{sendMessage(message.conversation_id.toString(),message.body,message.clientMessageId?:message.id,message.replyToId,message.forwardedFromMessageId)}
+   catch(e:CancellationException){throw e}
+   catch(_:Exception){ }
+  }
+  return local.pendingMessages().isNotEmpty()
+ }
  override fun getMessages(conversationId:String):Flow<List<MessageModel>> = runCatching{UUID.fromString(conversationId)}.fold(local::getMessages){flowOf(emptyList())}
  override suspend fun loadOlderMessages(conversationId:String,cursorAt:Long,cursorId:UUID,limit:Int):List<MessageModel>{
   require(limit in 1..100)
@@ -44,12 +56,13 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val client=provider.client?:error("Supabase backend is unavailable.")
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:error("Authentication is required.")
   local.insert(Message(clientMessageId,conversation,sender,"Sent","Pending",body,created_at=System.currentTimeMillis(),clientMessageId=clientMessageId,replyToId=replyToMessageId,forwardedFromMessageId=forwardedFromMessageId))
+  syncScheduler.enqueue()
   try{
    local.updateStatus(clientMessageId,"Sending")
    val ack=remote.sendMessage(conversation,clientMessageId,body,replyToMessageId,forwardedFromMessageId)
    val row=Message(ack.id,ack.conversationId,ack.senderId,"Sent","Sent",ack.body,created_at=ack.createdAt,clientMessageId=ack.clientMessageId,replyToId=ack.replyToMessageId,forwardedFromMessageId=ack.forwardedFromMessageId,editedAt=ack.editedAt,deletedAt=ack.deletedAt)
    local.reconcile(sender,clientMessageId,row);return ack.id
   }catch(e:CancellationException){local.updateStatus(clientMessageId,"Pending");throw e}
-  catch(e:Exception){val msg=e.message.orEmpty();val permanent=listOf("401","403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)};local.updateStatus(clientMessageId,if(permanent)"Failed" else "Pending");throw e}
+  catch(e:Exception){val msg=e.message.orEmpty();val permanent=listOf("403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)};local.updateStatus(clientMessageId,if(permanent)"Failed" else "Pending");if(!permanent)syncScheduler.enqueue();throw e}
  }
 }
