@@ -5,14 +5,40 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
+import java.util.UUID
 
 @Dao
 interface MessageDao {
-    @Query("SELECT * FROM messages WHERE conversation_id = :conversationId ORDER BY created_at ASC LIMIT 500")
-    fun getForConversation(conversationId: java.util.UUID): Flow<List<Message>>
+    @Query("""
+        SELECT * FROM (
+            SELECT * FROM messages
+            WHERE conversation_id = :conversationId
+            ORDER BY created_at DESC, id DESC
+            LIMIT :limit
+        ) ORDER BY created_at ASC, id ASC
+    """)
+    fun getForConversation(conversationId: UUID, limit: Int = 100): Flow<List<Message>>
+
+    @Query("""
+        SELECT * FROM messages
+        WHERE conversation_id = :conversationId
+          AND (created_at < :cursorAt OR (created_at = :cursorAt AND id < :cursorId))
+        ORDER BY created_at DESC, id DESC
+        LIMIT :limit
+    """)
+    suspend fun getOlderThan(conversationId: UUID, cursorAt: Long, cursorId: UUID, limit: Int = 50): List<Message>
 
     @Query("SELECT * FROM messages WHERE id = :id LIMIT 1")
-    suspend fun getById(id: java.util.UUID): Message?
+    suspend fun getById(id: UUID): Message?
+
+    @Query("SELECT * FROM messages WHERE sender_id = :senderId AND client_message_id = :clientId LIMIT 1")
+    suspend fun getByClientMessageId(senderId: UUID, clientId: UUID): Message?
+
+    @Query("SELECT * FROM messages WHERE status IN ('Pending','Sending') ORDER BY created_at ASC LIMIT 100")
+    suspend fun getPendingMessages(): List<Message>
+
+    @Query("UPDATE messages SET status = :status WHERE id = :id")
+    suspend fun updateStatus(id: UUID, status: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: Message)
