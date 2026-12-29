@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(21);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -13,6 +13,12 @@ select has_function('public','create_group_conversation',array['text','text','uu
 select has_function('public','send_message_v2',array['uuid','uuid','text','uuid','uuid'],'idempotent send RPC exists');
 select has_function('public','acknowledge_message_delivery',array['uuid'],'delivery RPC exists');
 select has_function('public','mark_conversation_read_v2',array['uuid'],'read RPC exists');
+select has_function('public','set_group_member_admin',array['uuid','uuid','boolean'],'group administrator RPC exists');
+select has_function('public','update_group_metadata',array['uuid','text','text','text'],'group metadata RPC exists');
+select has_function('public','remove_message_reaction',array['uuid','text'],'reaction removal RPC exists');
+select ok((select qual like '%is_active_conversation_member%' from pg_policies where schemaname='public' and tablename='messages' and policyname='Active members can read messages'),'message reads require active membership');
+select ok(not has_table_privilege('authenticated','public.message_reactions','INSERT'),'clients cannot forge reactions');
+select ok(not has_table_privilege('authenticated','public.conversation_settings','UPDATE'),'clients cannot directly alter settings');
 select ok(not has_table_privilege('authenticated','public.message_receipts','INSERT'),'clients cannot forge receipts');
 select * from finish();
 rollback;
