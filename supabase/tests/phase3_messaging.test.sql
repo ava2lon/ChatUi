@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(21);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -12,6 +12,7 @@ select has_function('public','start_direct_conversation',array['uuid'],'direct c
 select has_function('public','create_group_conversation',array['text','text','uuid[]'],'group creation RPC exists');
 select has_function('public','send_message_v2',array['uuid','uuid','text','uuid','uuid'],'idempotent send RPC exists');
 select has_function('public','acknowledge_message_delivery',array['uuid'],'delivery RPC exists');
+select has_function('public','acknowledge_messages_delivered',array['uuid[]'],'batch delivery RPC exists');
 select has_function('public','mark_conversation_read_v2',array['uuid'],'read RPC exists');
 select has_function('public','set_group_member_admin',array['uuid','uuid','boolean'],'group administrator RPC exists');
 select has_function('public','update_group_metadata',array['uuid','text','text','text'],'group metadata RPC exists');
