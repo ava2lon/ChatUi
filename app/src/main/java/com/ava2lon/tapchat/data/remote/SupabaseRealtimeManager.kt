@@ -3,6 +3,7 @@ import com.ava2lon.tapchat.di.ApplicationScope
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import java.util.UUID
 import javax.inject.Inject

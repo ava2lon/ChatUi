@@ -38,12 +38,14 @@ import kotlinx.coroutines.delay
 @Composable
 fun ProfileScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val profile = state.profile
+    val phoneDiscoverable = state.phoneDiscoverable
     val context = LocalContext.current
     var displayName by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var about by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(state.profile?.updatedAt, state.profile?.userId) {
-        state.profile?.let { displayName=it.displayName; username=it.username.orEmpty(); about=it.about.orEmpty() }
+    LaunchedEffect(profile?.updatedAt, profile?.userId) {
+        profile?.let { displayName=it.displayName; username=it.username.orEmpty(); about=it.about.orEmpty() }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -57,12 +59,12 @@ fun ProfileScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltV
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
         TextButton(onClick=onBack) { Text("Back") }
         Text("Your profile", style=MaterialTheme.typography.headlineSmall)
-        if (state.isLoading && state.profile == null) CircularProgressIndicator()
-        else if (state.profile == null) {
+        if (state.isLoading && profile == null) CircularProgressIndicator()
+        else if (profile == null) {
             Text(state.error ?: "Profile is not available yet.", color=MaterialTheme.colorScheme.error)
             Button(onClick=viewModel::refreshProfile) { Text("Retry") }
         } else {
-            Text("Profile photo: ${state.profile.avatarPath ?: "Not set"}", style=MaterialTheme.typography.bodySmall)
+            Text("Profile photo: ${profile.avatarPath ?: "Not set"}", style=MaterialTheme.typography.bodySmall)
             Button(onClick={picker.launch("image/*")}, enabled=!state.isSaving) { Text("Choose profile photo") }
             OutlinedTextField(displayName,{displayName=it},label={Text("Display name")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.isSaving)
             OutlinedTextField(username,{username=it},label={Text("Username")},prefix={Text("@")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.isSaving)
@@ -87,10 +89,10 @@ fun ProfileScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltV
                     Text("Phone-number discovery")
                     Text("Allow exact E.164 phone-number matches. Your number is never returned.",style=MaterialTheme.typography.bodySmall)
                 }
-                if (state.phoneDiscoverable == null) {
+                if (phoneDiscoverable == null) {
                     Text("Not loaded")
                 } else {
-                    Switch(checked=state.phoneDiscoverable,onCheckedChange=viewModel::setPhoneDiscoverable,enabled=!state.isSaving)
+                    Switch(checked=phoneDiscoverable,onCheckedChange=viewModel::setPhoneDiscoverable,enabled=!state.isSaving)
                 }
             }
             state.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
@@ -110,6 +112,7 @@ private fun PrivacySwitch(label: String, checked: Boolean, onCheckedChange: (Boo
 @Composable
 fun ProfileSearchScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val searchError = state.searchError
     var query by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(ProfileSearchMode.USERNAME) }
     LaunchedEffect(query,mode) { delay(350); viewModel.search(query,mode) }
@@ -128,7 +131,7 @@ fun ProfileSearchScreenContent(onBack: () -> Unit, viewModel: ProfileViewModel =
         Spacer(Modifier.height(8.dp))
         when {
             state.isSearching -> CircularProgressIndicator()
-            state.searchError != null -> Text(state.searchError,color=MaterialTheme.colorScheme.error)
+            searchError != null -> Text(searchError,color=MaterialTheme.colorScheme.error)
             query.isNotBlank() && state.searchResults.isEmpty() -> Text("No matching users found.")
         }
         LazyColumn(Modifier.weight(1f)) {
