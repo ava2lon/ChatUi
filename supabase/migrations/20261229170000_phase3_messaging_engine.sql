@@ -405,7 +405,7 @@ begin
   tg_op,tg_op,tg_table_name,tg_table_schema,new,old
  );
  return null;
-end $;
+end $function$;
 revoke all on function private.broadcast_conversation_message_change() from public,anon,authenticated;
 drop trigger if exists tapchat_broadcast_message_changes on public.messages;
 create trigger tapchat_broadcast_message_changes
