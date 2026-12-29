@@ -33,6 +33,7 @@ class ChatViewModel @Inject constructor(
  private val error=MutableStateFlow<String?>(null)
  private val otherUserTyping=MutableStateFlow(false)
  private var typingStopJob:Job?=null
+ private var typingExpiryJob:Job?=null
  private var typingActive=false
  private val messages=repository.getMessages(conversationId)
  init { syncScheduler.enqueue(); viewModelScope.launch {
@@ -60,10 +61,13 @@ class ChatViewModel @Inject constructor(
      true
     }
     .collect { event ->
+     typingExpiryJob?.cancel()
      otherUserTyping.value=event.isTyping
      if(event.isTyping) {
-      delay(4_000)
-      otherUserTyping.value=false
+      typingExpiryJob=viewModelScope.launch {
+       delay(4_000)
+       otherUserTyping.value=false
+      }
      }
     }
   }
