@@ -4,8 +4,10 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.presenceDataFlow
+import io.github.jan.supabase.realtime.decodeJoinsAs
+import io.github.jan.supabase.realtime.decodeLeavesAs
 import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.realtime.track
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -78,8 +80,8 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
 
     /**
      * Presence is scoped to the active chat screen, not a global account-online signal.
-     * The suffix gives this presence channel its own topic while the existing Realtime
-     * membership policies continue to authorize the conversation UUID in segment two.
+     * The suffix gives this channel its own topic while the Realtime membership policies
+     * authorize the conversation UUID in segment two.
      */
     fun observePresence(conversationId: UUID): Flow<Boolean> = flow {
         val client = provider.client ?: throw BackendUnavailableException()
@@ -88,7 +90,7 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
         val channel = client.realtime.channel("conversation:$conversationId:presence") {
             isPrivate = true
         }
-        val presenceFlow = channel.presenceDataFlow<ConversationPresencePayload>()
+        val activeUserIds = mutableSetOf<String>()
         try {
             channel.subscribe(blockUntilSubscribed = true)
             channel.track(
@@ -98,8 +100,12 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
                 )
             )
             emitAll(
-                presenceFlow.map { presences ->
-                    presences.any { it.userId != ownUserId }
+                channel.presenceChangeFlow().map { action ->
+                    action.decodeJoinsAs<ConversationPresencePayload>()
+                        .forEach { activeUserIds.add(it.userId) }
+                    action.decodeLeavesAs<ConversationPresencePayload>()
+                        .forEach { activeUserIds.remove(it.userId) }
+                    activeUserIds.any { it != ownUserId }
                 }
             )
         } finally {
