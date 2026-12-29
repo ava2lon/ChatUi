@@ -11,7 +11,7 @@ class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,p
  override fun getConversations():Flow<List<ConversationSummary>> = local.getConversations()
  override fun getConversation(conversationId:String):Flow<ConversationSummary?> = try {
   val id=UUID.fromString(conversationId)
-  kotlinx.coroutines.flow.flow { emit(local.getConversation(id)?.let{c->ConversationSummary(c.id,c.title?:"Conversation",c.avatarUrl,null,c.updatedAt,0,c.isGroup)}) }
+  kotlinx.coroutines.flow.flow { emit(local.getConversation(id)?.let{c->ConversationSummary(c.id,c.title?:"Conversation",c.avatarUrl,null,c.updatedAt,0,c.isGroup,c.description)}) }
  }catch(_:IllegalArgumentException){kotlinx.coroutines.flow.flow{emit(null)}}
  override suspend fun startDirectConversation(otherUserId:String):String {
   val id=remote.startDirectConversation(UUID.fromString(otherUserId))
