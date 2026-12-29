@@ -23,15 +23,26 @@ class ChatViewModel @Inject constructor(
  private val conversationId=savedStateHandle.get<String>("conversationId").orEmpty()
  private val draft=MutableStateFlow("")
  private val sending=MutableStateFlow(false)
+ private val loadingOlder=MutableStateFlow(false)
  private val error=MutableStateFlow<String?>(null)
  private val messages=repository.getMessages(conversationId)
  init { viewModelScope.launch {
   runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
   runCatching { realtime.observe(UUID.fromString(conversationId)).collect { runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) } } }
  } }
- val uiState=combine(messages,draft,sending,error){items,text,isSending,messageError->
-  ChatScreenUiState(conversationId,items,text,isSending,messageError)
+ val uiState=combine(messages,draft,sending,error,loadingOlder){items,text,isSending,messageError,isLoadingOlder->
+  ChatScreenUiState(conversationId,items,text,isSending,messageError,isLoadingOlder)
  }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5_000),ChatScreenUiState(conversationId))
+ fun loadOlderMessages(){
+  val oldest=uiState.value.messages.firstOrNull()?:return
+  if(loadingOlder.value)return
+  viewModelScope.launch{
+   loadingOlder.value=true
+   try{repository.loadOlderMessages(conversationId,oldest.createdAt,oldest.messageId,50)}
+   catch(e:Exception){error.value=e.message?: "Older messages could not be loaded."}
+   finally{loadingOlder.value=false}
+  }
+ }
  fun onDraftChanged(value:String){draft.value=value;error.value=null}
  fun send(){
   val body=draft.value.trim()

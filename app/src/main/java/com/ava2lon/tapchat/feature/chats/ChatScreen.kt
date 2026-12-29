@@ -40,7 +40,7 @@ import java.util.Date
 fun ChatScreenContent(modifier:Modifier=Modifier,viewModel:ChatViewModel= hiltViewModel()){
  val state by viewModel.uiState.collectAsState()
  val listState=rememberLazyListState()
- LaunchedEffect(state.messages.size){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
+ LaunchedEffect(state.messages.lastOrNull()?.messageId){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
  Column(modifier.fillMaxSize()){
   if(state.messages.isEmpty()){
    Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
@@ -48,6 +48,9 @@ fun ChatScreenContent(modifier:Modifier=Modifier,viewModel:ChatViewModel= hiltVi
     Text("Messages you send will appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)
    }
   }else{
+   if(state.messages.size>=50) androidx.compose.material3.TextButton(onClick=viewModel::loadOlderMessages,enabled=!state.isLoadingOlder,modifier=Modifier.align(Alignment.CenterHorizontally)){
+    if(state.isLoadingOlder)CircularProgressIndicator() else Text("Load older messages")
+   }
    LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     items(state.messages,key={it.messageId.toString()}){message->MessageBubble(message)}
    }

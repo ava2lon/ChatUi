@@ -5,5 +5,6 @@ data class ChatScreenUiState(
  val messages:List<MessageModel> = emptyList(),
  val draft:String="",
  val isSending:Boolean=false,
- val error:String?=null
+ val error:String?=null,
+ val isLoadingOlder:Boolean=false
 )
