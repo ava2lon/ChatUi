@@ -33,6 +33,7 @@ fun GroupManagementScreenContent(
 ) {
     val state by viewModel.uiState.collectAsState()
     var confirmLeave by remember { mutableStateOf(false) }
+    var confirmTransfer by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("Back") }
@@ -49,7 +50,7 @@ fun GroupManagementScreenContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = viewModel::addMember, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Add member") }
                 if (state.myRole == "owner") {
-                    TextButton(onClick = viewModel::transferOwnership, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Transfer ownership") }
+                    TextButton(onClick = { confirmTransfer = true }, enabled = !state.isBusy && state.newMemberId.isNotBlank()) { Text("Transfer ownership") }
                 }
             }
         }
@@ -81,6 +82,20 @@ fun GroupManagementScreenContent(
             }
         }
         if (state.isBusy) CircularProgressIndicator()
+    }
+    if (confirmTransfer) {
+        AlertDialog(
+            onDismissRequest = { confirmTransfer = false },
+            title = { Text("Transfer group ownership?") },
+            text = { Text("The selected active member will become the owner. You will become an administrator.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmTransfer = false
+                    viewModel.transferOwnership()
+                }) { Text("Transfer ownership") }
+            },
+            dismissButton = { TextButton(onClick = { confirmTransfer = false }) { Text("Cancel") } }
+        )
     }
     if (confirmLeave) {
         AlertDialog(
