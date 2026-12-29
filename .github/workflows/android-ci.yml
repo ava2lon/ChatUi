@@ -2,14 +2,13 @@ name: Android CI
 
 on:
   push:
-    branches: [main, feat/tapchat-foundation, feat/tapchat-backend]
+    branches: [main]
   pull_request:
     branches: [main]
 
-# Push and pull_request events for the same branch must not boot two emulators
-# concurrently. The pull request head branch and push ref normalize to one key.
+# A PR push already triggers pull_request:synchronize; avoid duplicate emulator jobs.
 concurrency:
-  group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -39,6 +38,16 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
+      - name: Enable KVM for Android emulator
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "KVM device is unavailable on this runner."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+
       - name: Set up Gradle and validate wrapper
         uses: gradle/actions/setup-gradle@v6
 
@@ -53,20 +62,15 @@ jobs:
 
       - name: Run instrumented UI tests
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # Android Emulator 37 requires explicit opt-in to TCG when KVM is unavailable.
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          # GitHub-hosted runner has no usable /dev/kvm in this job; run emulator with TCG software acceleration.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -memory 3072
-          emulator-boot-timeout: 900
-          # Avoid post-boot ADB settings writes; TCG emulator intermittently drops ADB during these calls.
+          emulator-boot-timeout: 600
           disable-animations: false
-          disable-linux-hw-accel: true
+          disable-linux-hw-accel: false
           script: ./gradlew connectedDebugAndroidTest --no-daemon
 
       - name: Run Android lint
