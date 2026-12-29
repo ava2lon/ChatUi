@@ -26,7 +26,14 @@ jobs:
           version: latest
 
       - name: Start disposable local Supabase stack
-        run: supabase start --exclude studio,edge-runtime,logflare,vector >/tmp/tapchat-supabase-start.log 2>&1
+        run: |
+          set +e
+          supabase start --exclude studio,edge-runtime,logflare,vector >/tmp/tapchat-supabase-start.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            sed -E 's/(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/[REDACTED_JWT]/g' /tmp/tapchat-supabase-start.log | tail -n 100
+            exit "$status"
+          fi
 
       - name: Install PostgreSQL client
         run: |
