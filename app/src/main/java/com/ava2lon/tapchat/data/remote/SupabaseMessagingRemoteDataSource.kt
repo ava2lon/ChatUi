@@ -10,6 +10,8 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 @Serializable
+private data class ReceiptStatusDto(@SerialName("message_id") val messageId:String,@SerialName("delivered_count") val deliveredCount:Int,@SerialName("read_count") val readCount:Int,@SerialName("recipient_count") val recipientCount:Int)
+@Serializable
 private data class MessageRpcDto(
  val id:String,
  @SerialName("conversation_id") val conversationId:String,
@@ -34,6 +36,14 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
    put("p_forwarded_from_message_id",forwardedFromMessageId?.toString())
   }).decodeList<MessageRpcDto>()
   return rows.singleOrNull()?.toRemote() ?: error("Message RPC did not return exactly one persisted row.")
+ }
+ override suspend fun fetchReceiptStatuses(messageIds:List<UUID>):List<RemoteReceiptStatus>{
+  if(messageIds.isEmpty())return emptyList()
+  require(messageIds.size<=100)
+  val client=provider.client?:throw BackendUnavailableException()
+  return client.postgrest.rpc("get_message_receipt_status",buildJsonObject{
+   put("p_message_ids",kotlinx.serialization.json.buildJsonArray{messageIds.forEach{add(it.toString())}})
+  }).decodeList<ReceiptStatusDto>().map{RemoteReceiptStatus(UUID.fromString(it.messageId),it.deliveredCount,it.readCount,it.recipientCount)}
  }
  override suspend fun acknowledgeDelivered(messageIds:List<UUID>) {
   if(messageIds.isEmpty()) return
