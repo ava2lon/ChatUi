@@ -6,7 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -70,7 +70,7 @@ class TapChatMigrationTest {
             val db = database.openHelper.writableDatabase
             val cursor = db.query("SELECT body,client_message_id FROM messages WHERE id=?", arrayOf(messageId.toString()))
             cursor.use {
-                assertEquals(true, it.moveToFirst())
+                assertTrue(it.moveToFirst())
                 assertEquals("keep this message", it.getString(0))
                 assertEquals(messageId.toString(), it.getString(1))
             }
