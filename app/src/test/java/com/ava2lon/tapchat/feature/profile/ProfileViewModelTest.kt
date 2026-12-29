@@ -56,6 +56,7 @@ class ProfileViewModelTest {
         val viewModel = ProfileViewModel(
             FakeAuthRepository(MutableStateFlow(AuthSessionState.SignedIn(userId.toString()))),
             repository,
+            FakeConversationRepository(),
             FakeRealtimeManager()
         )
 
