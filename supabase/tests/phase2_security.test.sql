@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(57);
+select plan(59);
 
 -- Schema, grants and RLS capability checks.
 select has_table('public','user_settings','settings table exists');
