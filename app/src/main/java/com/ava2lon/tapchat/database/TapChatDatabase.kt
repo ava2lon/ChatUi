@@ -24,13 +24,13 @@ abstract class TapChatDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE user_profiles ADD COLUMN username TEXT")
-                database.execSQL("ALTER TABLE user_profiles ADD COLUMN avatar_path TEXT")
-                database.execSQL("ALTER TABLE user_profiles ADD COLUMN about TEXT")
-                database.execSQL("ALTER TABLE user_profiles ADD COLUMN last_seen_at INTEGER")
-                database.execSQL("ALTER TABLE user_profiles ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0")
-                database.execSQL("ALTER TABLE user_profiles ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN avatar_path TEXT")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN about TEXT")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN last_seen_at INTEGER")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN is_online INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
                 // Private phone numbers now live only in the protected Supabase schema.
-                database.execSQL("UPDATE user_profiles SET phone_number = '' WHERE phone_number IS NOT NULL")
+                db.execSQL("UPDATE user_profiles SET phone_number = '' WHERE phone_number IS NOT NULL")
             }
         }
         @Volatile private var instance: TapChatDatabase? = null
