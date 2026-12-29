@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.com.android.application)
-    alias(libs.plugins.org.jetbrains.kotlin.kapt)
     alias(libs.plugins.org.jetbrains.kotlin.compose)
     alias(libs.plugins.org.jetbrains.kotlin.serialization)
     alias(libs.plugins.com.google.dagger.hilt.android)
@@ -106,8 +105,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.dagger.hilt.android)
-    kapt(libs.dagger.hilt.android.compiler)
-    kapt(libs.androidx.room.compiler)
+    ksp(libs.dagger.hilt.android.compiler)
+    ksp(libs.androidx.room.compiler)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
