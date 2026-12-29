@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
+import kotlin.random.Random
 @HiltViewModel
 class ChatViewModel @Inject constructor(
  savedStateHandle:SavedStateHandle,
@@ -30,7 +33,18 @@ class ChatViewModel @Inject constructor(
  private val messages=repository.getMessages(conversationId)
  init { syncScheduler.enqueue(); viewModelScope.launch {
   runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
-  runCatching { realtime.observe(UUID.fromString(conversationId)).collect { runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) } } }
+  runCatching {
+   realtime.observe(UUID.fromString(conversationId))
+    .retryWhen { _, attempt ->
+     val exponent=attempt.coerceAtMost(5).toInt()
+     val baseDelay=1_000L*(1L shl exponent)
+     delay(baseDelay+Random.nextLong(0L,(baseDelay/4).coerceAtLeast(1L)))
+     true
+    }
+    .collect {
+     runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
+    }
+  }
  } }
  val uiState=combine(messages,draft,sending,error,loadingOlder){items,text,isSending,messageError,isLoadingOlder->
   ChatScreenUiState(conversationId,items,text,isSending,messageError,isLoadingOlder)
