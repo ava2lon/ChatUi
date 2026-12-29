@@ -1,17 +1,17 @@
 # TapChat — Phase 2 Supabase Backend Foundation
 
-**Status:** Implementation in progress; code and migration files are on `feat/tapchat-backend`. Nothing has been deployed to the production Supabase project.  
+**Status:** Phase 2 database migration and phone-discovery Edge Function are deployed to TapChat production; Android integration and live-flow verification remain in progress.  
 **Android:** Kotlin, Jetpack Compose, MVVM, Clean Architecture, UDF, Hilt, Room, DataStore.  
 **Supabase project:** TapChat, ref `agwilnbnaswwxnrtjjxv`, region `eu-west-1`, PostgreSQL 17.  
 **PR target:** `main`; do not merge without explicit approval.
 
 ## 1. Existing project inspection
 
-The connected project is active and healthy. Inspection was read-only.
+The connected project is active and healthy. Initial inspection was read-only; production deployment followed explicit user approval and a transaction-scoped rehearsal against the live schema.
 
 Existing resources that must be preserved:
 
-- 30 applied migration records; latest recorded version `20261222133018`.
+- 31 applied migration records after Phase 2; new version `20261229131919` (`tapchat_phase2_account_security`).
 - Existing tables for profiles, conversations, members, messages, device push tokens, statuses, status views/audience/mutes/replies/reactions.
 - Existing Auth trigger `on_auth_user_created` calling `public.handle_new_user()`.
 - Existing profile search RPC `public.search_profiles(text, integer)`.
@@ -21,13 +21,13 @@ Existing resources that must be preserved:
 
 The existing `profiles` table has `id`, `username`, `display_name`, `avatar_path`, `created_at`, and `updated_at`. It does not contain phone numbers. A read-only data check found 2 existing profile rows and **both have `username IS NULL`**. The migration preserves these records and leaves username selection to the account owners; it does not invent usernames. One existing device push-token record was found. No existing data was changed.
 
-The repository did not contain the 30 historical migration source files. This is a hard deployment gate: the new migration is explicitly marked prepared-only until remote migration history and the repository baseline are reconciled. Do not run `supabase db push` against production yet.
+Three historical production migration names still have no verified matching SQL source in the inspected repository history. The live schema was inspected directly and the complete Phase 2 migration was rehearsed inside a transaction on production; post-rehearsal checks passed and the transaction was rolled back before the approved deployment. The 30 pre-existing migration records were preserved.
 
 ## 2. Implemented in the feature branch
 
 ### Database migration
 
-Prepared file: `supabase/migrations/20261229120000_phase2_account_security.sql`
+Production-applied migration: `supabase/migrations/20261229120000_phase2_account_security.sql` (remote version `20261229131919`).
 
 The additive migration defines:
 
@@ -46,7 +46,7 @@ The migration backfills account settings and private phone metadata from Auth, a
 
 ### Trusted phone discovery
 
-Prepared Edge Function: `supabase/functions/tapchat-phone-discovery/index.ts`.
+Deployed Edge Function: `supabase/functions/tapchat-phone-discovery/index.ts` (production version 1, gateway JWT verification enabled).
 
 - Gateway JWT verification is enabled.
 - The function independently validates the bearer token with Supabase Auth.
@@ -55,7 +55,7 @@ Prepared Edge Function: `supabase/functions/tapchat-phone-discovery/index.ts`.
 - The database lookup is rate-limited and returns only permitted profile fields.
 - Phone values and bearer tokens are not logged.
 
-It is not deployed. No service-role credential is included in Android or GitHub Actions.
+It is deployed and active. No service-role credential is included in Android or GitHub Actions.
 
 ### Android authentication and profile
 
@@ -105,25 +105,25 @@ The phone-discovery Edge Function expects Supabase-managed runtime values `SUPAB
 - Validation tests cover username and profile image input.
 - Realtime coordinator has a session lifecycle test.
 
-CI results are tracked on the branch and must pass on the final head before the implementation can be considered build-verified. Local fixture tests do not replace testing against a clone of the actual production schema.
+Supabase SQL CI passed its disposable local pgTAP and Deno checks. The migration also passed a transaction-scoped rehearsal against the actual production schema before deployment. Android compilation and unit tests passed, but instrumented UI tests failed on run `52526418286`; lint, APK assembly and artifact upload were skipped. Android is not yet build-verified.
 
 ## 5. Deployment and production verification status
 
 | Area | Status |
 |---|---|
 | Existing Supabase project inspection | Complete, read-only |
-| Migration SQL | Prepared; not deployed |
-| RLS and policy SQL | Prepared; passed pgTAP tests against the disposable Phase 1 fixture; production-schema verification pending |
-| Phone discovery Edge Function | Prepared; not deployed |
+| Migration SQL | Deployed; remote version `20261229131919` |
+| RLS and policy SQL | Deployed; pgTAP passed on disposable fixture; production transaction rehearsal passed |
+| Phone discovery Edge Function | Deployed and active, version 1, JWT verification enabled |
 | Supabase Auth Android integration | Implemented in code; live email flow not yet verified |
 | Profile read/update | Implemented in code; not remotely verified |
 | Username uniqueness/search | SQL and Android code prepared; remote behavior not verified |
-| Profile image bucket/upload | SQL and Android code prepared; not deployed or verified |
+| Profile image bucket/upload | Private bucket and policies deployed; client upload not yet remotely verified |
 | Room profile cache | Implemented; Android unit-test job in progress on current head |
 | Realtime settings subscription | Implemented; live reconnect not yet verified |
 | Existing production data/resources | Untouched; 2 profile rows currently have no username |
-| Production migration history parity | Blocked: 30 remote records have no local source files |
-| Isolated Supabase development branch | Not created; estimated branch compute cost is USD 0.01344/hour; awaiting approval |
+| Production migration history | 30 existing records preserved; 3 legacy migration names still lack verified source-file matches |
+| Isolated Supabase development branch | Not created, per user's decision; production transaction rehearsal used instead |
 
 The Supabase Security Advisor also reports leaked-password protection is disabled. Existing unrelated policy/index advisories were observed; they are not silently changed by this phase. Verify and address the Auth setting in the dashboard before enabling production registration.
 
