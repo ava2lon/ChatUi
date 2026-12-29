@@ -246,9 +246,9 @@ as $function$
   count(r.delivered_at)::integer,
   count(r.read_at)::integer,
   (select count(*)::integer from public.conversation_members cm
-    where cm.conversation_id=m.conversation_id and cm.is_active and cm.user_id<>m.sender_id)
+    where cm.conversation_id=m.conversation_id and cm.is_active and cm.user_id<>m.sender_id and cm.joined_at<=m.created_at)
  from public.messages m
- left join public.message_receipts r on r.message_id=m.id and r.user_id<>m.sender_id
+ left join public.message_receipts r on r.message_id=m.id and r.user_id<>m.sender_id and exists(select 1 from public.conversation_members active_recipient where active_recipient.conversation_id=m.conversation_id and active_recipient.user_id=r.user_id and active_recipient.is_active and active_recipient.joined_at<=m.created_at)
  where m.id=any(coalesce(p_message_ids,'{}'::uuid[]))
   and m.sender_id=auth.uid() and private.is_active_conversation_member(m.conversation_id)
  group by m.id,m.conversation_id,m.sender_id;
