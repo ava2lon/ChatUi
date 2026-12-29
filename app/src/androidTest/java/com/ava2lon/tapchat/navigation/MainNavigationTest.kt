@@ -2,7 +2,6 @@ package com.ava2lon.tapchat.navigation
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.ava2lon.tapchat.MainActivity
@@ -14,26 +13,33 @@ class MainNavigationTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun mainTabsAndEmptyStatesRender() {
-        composeRule.onNodeWithText("TapChat").assertIsDisplayed()
-        composeRule.onNodeWithText("Chats").assertIsDisplayed()
-        composeRule.onNodeWithText("Updates").assertIsDisplayed()
-        composeRule.onNodeWithText("Communities").assertIsDisplayed()
-        composeRule.onNodeWithText("Calls").assertIsDisplayed()
-        composeRule.onNodeWithText("No chats yet").assertIsDisplayed()
+    fun unauthenticatedUserIsRequiredToSignIn() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Sign in to continue")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
 
-        composeRule.onNodeWithText("Updates").performClick()
-        composeRule.onNodeWithText("No recent updates").assertIsDisplayed()
-        composeRule.onNodeWithText("Communities").performClick()
-        composeRule.onNodeWithText("No communities yet").assertIsDisplayed()
-        composeRule.onNodeWithText("Calls").performClick()
-        composeRule.onNodeWithText("No call history").assertIsDisplayed()
+        composeRule.onNodeWithText("TapChat").assertIsDisplayed()
+        composeRule.onNodeWithText("Sign in to continue").assertIsDisplayed()
+        composeRule.onNodeWithText("Email address").assertIsDisplayed()
+        composeRule.onNodeWithText("Password").assertIsDisplayed()
+        composeRule.onNodeWithText("Create a new account").assertIsDisplayed()
     }
 
     @Test
-    fun settingsIsReachableFromOverflowMenu() {
-        composeRule.onNodeWithContentDescription("More options").performClick()
-        composeRule.onNodeWithText("Settings").performClick()
-        composeRule.onNodeWithText("Appearance").assertIsDisplayed()
+    fun registrationAndPasswordRecoveryAreAccessible() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Create a new account")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("Create a new account").performClick()
+        composeRule.onNodeWithText("Create your TapChat account").assertIsDisplayed()
+        composeRule.onNodeWithText("Display name").assertIsDisplayed()
+        composeRule.onNodeWithText("Back to sign in").performClick()
+
+        composeRule.onNodeWithText("Forgot password?").performClick()
+        composeRule.onNodeWithText("Reset your password").assertIsDisplayed()
+        composeRule.onNodeWithText("Send reset email").assertIsDisplayed()
     }
 }
