@@ -13,6 +13,7 @@ class MessageLocalDataSource(private val dao:MessageDao){
  suspend fun insertAll(rows:List<Message>)=dao.insertAll(rows)
  suspend fun getOlderMessages(id:UUID,cursorAt:Long,cursorId:UUID,limit:Int)=dao.getOlderThan(id,cursorAt,cursorId,limit).map(::toDomain)
  suspend fun updateStatus(id:UUID,status:String)=dao.updateStatus(id,status)
+ suspend fun failPendingMessages()=dao.failPendingMessages()
  suspend fun pendingMessages()=dao.getPendingMessages()
  suspend fun reconcile(sender:UUID,client:UUID,row:Message)=dao.reconcile(sender,client,row)
  private fun toDomain(m:Message)=MessageModel(m.id,m.conversation_id,m.sender_id,if(m.direction=="Sent")MessageDirection.Sent else MessageDirection.Received,
