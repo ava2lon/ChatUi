@@ -30,6 +30,7 @@ jobs:
           mkdir -p /tmp/tapchat-migrations
           mv supabase/migrations/20261229131919_phase2_account_security.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261229152344_harden_message_write_permissions.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261229153025_harden_phase2_table_privileges.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
@@ -51,6 +52,9 @@ jobs:
 
       - name: Apply Phase 2 migration to local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229131919_phase2_account_security.sql
+
+      - name: Apply Phase 2 table privilege hardening to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229153025_harden_phase2_table_privileges.sql
 
       - name: Run pgTAP security checks
         shell: bash
