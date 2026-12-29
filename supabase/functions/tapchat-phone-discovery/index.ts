@@ -65,7 +65,7 @@ Deno.serve(async (request: Request) => {
     typeof body === "object" && body !== null && "phoneNumber" in body
       ? (body as { phoneNumber?: unknown }).phoneNumber
       : null;
-  if (typeof phoneNumber !== "string" || !/^\\+[1-9][0-9]{7,14}$/.test(phoneNumber)) {
+  if (typeof phoneNumber !== "string" || !/^\+[1-9][0-9]{7,14}$/.test(phoneNumber)) {
     return respond(400, { error: "phone_number_must_be_e164" });
   }
 
