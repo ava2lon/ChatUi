@@ -101,6 +101,7 @@ alter table private.phone_discovery_limits enable row level security;
 -- The current profiles SELECT policy is broad. Column grants prevent future presence
 -- fields from becoming readable through SELECT * while preserving existing RPC columns.
 revoke select,insert,update on public.profiles from authenticated;
+revoke insert(id,username,display_name,avatar_path,created_at,updated_at,about,last_seen_at,is_online) on public.profiles from authenticated;
 revoke select(id,username,display_name,avatar_path,created_at,updated_at) on public.profiles from authenticated;
 revoke update(id,username,display_name,avatar_path,created_at,updated_at) on public.profiles from authenticated;
 grant select(id,username,display_name,avatar_path,created_at,updated_at,about) on public.profiles to authenticated;
