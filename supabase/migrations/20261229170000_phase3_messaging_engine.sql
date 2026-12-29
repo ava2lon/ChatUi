@@ -45,7 +45,7 @@ alter table public.message_receipts enable row level security;
 alter table public.message_reactions enable row level security;
 alter table public.message_user_deletions enable row level security;
 alter table public.conversation_settings enable row level security;
-create policy "Participants read message receipts" on public.message_receipts for select to authenticated using(exists(select 1 from public.messages m where m.id=message_id and private.is_conversation_member(m.conversation_id)));
+create policy "Participants read message receipts" on public.message_receipts for select to authenticated using(exists(select 1 from public.messages m where m.id=message_id and private.is_active_conversation_member(m.conversation_id)));
 create policy "Participants read message reactions" on public.message_reactions for select to authenticated using(exists(select 1 from public.messages m where m.id=message_id and private.is_conversation_member(m.conversation_id)));
 create policy "Users read own message deletions" on public.message_user_deletions for select to authenticated using(user_id=(select auth.uid()));
 create policy "Users read own conversation settings" on public.conversation_settings for select to authenticated using(user_id=(select auth.uid()) and private.is_conversation_member(conversation_id));
@@ -56,6 +56,17 @@ create or replace function private.is_active_conversation_member(p_id uuid) retu
 $$;
 revoke all on function private.is_active_conversation_member(uuid) from public,anon;
 grant execute on function private.is_active_conversation_member(uuid) to authenticated;
+
+-- Replace legacy membership checks so deactivated members cannot read future rows.
+drop policy if exists "Members can read their conversations" on public.conversations;
+create policy "Active members can read their conversations" on public.conversations
+for select to authenticated using (private.is_active_conversation_member(id));
+drop policy if exists "Members can read messages" on public.messages;
+create policy "Active members can read messages" on public.messages
+for select to authenticated using (private.is_active_conversation_member(conversation_id));
+drop policy if exists "Members can read conversation membership" on public.conversation_members;
+create policy "Active members can read conversation membership" on public.conversation_members
+for select to authenticated using (private.is_active_conversation_member(conversation_id));
 
 create or replace function public.start_direct_conversation(p_other_user_id uuid) returns uuid language plpgsql security definer set search_path='' as $$
 declare v_me uuid:=auth.uid(); v_pair text; v_id uuid;
@@ -148,7 +159,7 @@ declare v_me uuid:=auth.uid(); v_row public.messages%rowtype;
 begin
  if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
  if p_body is null or length(trim(p_body)) not between 1 and 10000 then raise exception 'Invalid body' using errcode='22023'; end if;
- update public.messages set body=p_body,edited_at=now(),updated_at=now() where id=p_message_id and sender_id=v_me and deleted_at is null and created_at>now()-interval '15 minutes' returning * into v_row;
+ update public.messages set body=p_body,edited_at=now(),updated_at=now() where id=p_message_id and sender_id=v_me and deleted_at is null and created_at>now()-interval '15 minutes' and private.is_active_conversation_member(conversation_id) returning * into v_row;
  if v_row.id is null then raise exception 'Message cannot be edited' using errcode='P0001'; end if;
  return v_row;
 end $$;
@@ -158,7 +169,7 @@ grant execute on function public.edit_message(uuid,text) to authenticated;
 create or replace function public.delete_message_for_everyone(p_message_id uuid) returns void language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
- update public.messages set body='',metadata='{}'::jsonb,deleted_at=now(),updated_at=now() where id=p_message_id and sender_id=auth.uid() and deleted_at is null and created_at>now()-interval '1 hour';
+ update public.messages set body='',metadata='{}'::jsonb,deleted_at=now(),updated_at=now() where id=p_message_id and sender_id=auth.uid() and deleted_at is null and created_at>now()-interval '1 hour' and private.is_active_conversation_member(conversation_id);
  if not found then raise exception 'Message cannot be deleted for everyone' using errcode='P0001'; end if;
 end $$;
 revoke all on function public.delete_message_for_everyone(uuid) from public,anon;
