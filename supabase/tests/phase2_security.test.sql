@@ -54,7 +54,7 @@ select is((select count(*) from public.user_blocks),1::bigint,'user one can crea
 select is((select count(*) from public.search_profiles_page('phase2usertwo',20,0)),0::bigint,'new search hides blocked profile');
 select is((select count(*) from public.search_profiles('phase2usertwo',20)),0::bigint,'legacy search also hides blocked profile');
 DO $search_limit$ BEGIN FOR i IN 1..58 LOOP PERFORM 1 FROM public.search_profiles_page('phase2usertwo',20,0); END LOOP; END $search_limit$;
-select throws_ok($select * from public.search_profiles_page('phase2usertwo',20,0)$,'P0001',null,'username search is rate-limited per user');
+select throws_ok($q$select * from public.search_profiles_page('phase2usertwo',20,0)$q$,'P0001',null,'username search is rate-limited per user');
 insert into public.user_reports(reported_user_id,reason,description)
 values('10000000-0000-4000-8000-000000000002','spam','isolated policy test');
 select is((select count(*) from public.user_reports),1::bigint,'user one can submit own report');
@@ -89,8 +89,8 @@ select is((select count(*) from public.user_settings),1::bigint,'user two sees o
 select is((select count(*) from public.user_devices),0::bigint,'user two cannot read user one devices');
 select is((select count(*) from public.user_blocks),0::bigint,'user two cannot read user one blocks');
 select is((select count(*) from public.user_reports),0::bigint,'user two cannot read user one reports');
-select throws_ok($select * from private.profile_contacts$,'42501',null,'authenticated cannot read private phone records');
-select throws_ok($select * from private.profile_search_limits$,'42501',null,'authenticated cannot read private search counters');
+select throws_ok($q$select * from private.profile_contacts$q$,'42501',null,'authenticated cannot read private phone records');
+select throws_ok($q$select * from private.profile_search_limits$q$,'42501',null,'authenticated cannot read private search counters');
 select throws_ok(
   $$select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550123')$$,
   '42501',null,'authenticated cannot call trusted phone lookup'
