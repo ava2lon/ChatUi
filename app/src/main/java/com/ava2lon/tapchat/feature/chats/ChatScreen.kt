@@ -55,6 +55,7 @@ fun ChatScreenContent(modifier:Modifier=Modifier,viewModel:ChatViewModel= hiltVi
     items(state.messages,key={it.messageId.toString()}){message->MessageBubble(message)}
    }
   }
+  if(state.isOtherUserTyping)Text("Someone is typing…",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp))
   state.error?.let{Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp))}
   Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
    OutlinedTextField(value=state.draft,onValueChange=viewModel::onDraftChanged,modifier=Modifier.weight(1f),
