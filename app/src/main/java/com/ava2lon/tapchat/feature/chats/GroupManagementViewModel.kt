@@ -70,7 +70,7 @@ class GroupManagementViewModel @Inject constructor(
     fun onDescriptionChanged(value: String) { _uiState.value = _uiState.value.copy(description = value) }
     fun searchMembers(value: String) {
         searchJob?.cancel()
-        _uiState.value = _uiState.value.copy(memberSearchQuery = value, searchResults = emptyList())
+        _uiState.value = _uiState.value.copy(memberSearchQuery = value, searchResults = emptyList(), isSearching = false, error = null)
         if (value.trim().length < 2) return
         searchJob = viewModelScope.launch {
             delay(300)
@@ -78,7 +78,10 @@ class GroupManagementViewModel @Inject constructor(
             runCatching { profileRepository.searchProfiles(value.trim(), 20, 0) }
                 .onSuccess { results ->
                     _uiState.value = _uiState.value.copy(
-                        searchResults = results.filterNot { candidate -> _uiState.value.members.any { it.userId == candidate.userId.toString() } },
+                        searchResults = results.filterNot { candidate ->
+                            candidate.userId.toString() == myUserId ||
+                                _uiState.value.members.any { it.userId == candidate.userId.toString() }
+                        },
                         isSearching = false
                     )
                 }
