@@ -24,6 +24,7 @@ select ok(has_table_privilege('authenticated','public.user_settings','SELECT'),'
 select ok(has_table_privilege('authenticated','public.user_devices','SELECT'),'device select grant exists with RLS');
 select ok(has_column_privilege('authenticated','public.user_blocks','blocked_id','INSERT'),'block insert limited to target column');
 select ok(not has_table_privilege('authenticated','public.user_reports','UPDATE'),'report status cannot be updated by reporter');
+select ok(not has_column_privilege('authenticated','public.user_reports','status','UPDATE'),'report status has no direct column UPDATE grant');
 select ok(has_function_privilege('authenticated','public.set_my_username(text)','EXECUTE'),'user can set own username');
 select ok(has_function_privilege('authenticated','public.search_profiles(text,integer)','EXECUTE'),'legacy search RPC remains privacy-aware');
 select ok(has_function_privilege('authenticated','public.get_my_phone_discoverable()','EXECUTE'),'user can read own phone discovery preference');
