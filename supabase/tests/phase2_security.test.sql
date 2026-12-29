@@ -95,16 +95,18 @@ select throws_ok(
   $$select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550123')$$,
   '42501',null,'authenticated cannot call trusted phone lookup'
 );
-select is(
-  (with changed as (update public.user_settings set notifications_enabled=false
-    where user_id='10000000-0000-4000-8000-000000000001' returning 1) select count(*) from changed),
-  0::bigint,'user two cannot update user one settings'
-);
-select is(
-  (with changed as (update public.profiles set display_name='Impersonated'
-    where id='10000000-0000-4000-8000-000000000001' returning 1) select count(*) from changed),
-  0::bigint,'user two cannot update user one profile'
-);
+update public.user_settings set notifications_enabled=false
+where user_id='10000000-0000-4000-8000-000000000001';
+reset role;
+select is((select notifications_enabled from public.user_settings
+  where user_id='10000000-0000-4000-8000-000000000001'),true,'user two cannot update user one settings');
+set local role authenticated;
+update public.profiles set display_name='Impersonated'
+where id='10000000-0000-4000-8000-000000000001';
+reset role;
+select ok((select display_name<>'Impersonated' from public.profiles
+  where id='10000000-0000-4000-8000-000000000001'),'user two cannot update user one profile');
+set local role authenticated;
 select throws_ok(
   $$insert into public.user_blocks(blocker_id,blocked_id) values('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002')$$,
   '42501',null,'user two cannot create a block for user one'
