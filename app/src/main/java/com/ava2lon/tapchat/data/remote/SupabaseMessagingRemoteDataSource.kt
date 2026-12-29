@@ -43,7 +43,7 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
    put("p_before",JsonNull)
    put("p_before_id",JsonNull)
    put("p_limit",limit)
-  }).decodeList<MessageRpcDto>().map(MessageRpcDto::toRemote)
+  }).decodeList<MessageRpcDto>().map { it.toRemote() }
  }
  private fun MessageRpcDto.toRemote()=RemoteMessage(
   UUID.fromString(id),UUID.fromString(conversationId),UUID.fromString(senderId),
