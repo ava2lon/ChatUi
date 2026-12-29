@@ -14,7 +14,7 @@ dependencyLocking {
 
 android {
     namespace = "com.ava2lon.tapchat"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.ava2lon.tapchat"
