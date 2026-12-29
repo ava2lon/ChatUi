@@ -76,7 +76,7 @@ abstract class TapChatDatabase : RoomDatabase() {
                     reaction TEXT NOT NULL, created_at INTEGER NOT NULL,
                     FOREIGN KEY(message_id) REFERENCES messages(id) ON UPDATE NO ACTION ON DELETE CASCADE
                 )""")
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_reactions_message_id_user_id ON message_reactions(message_id,user_id)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_reactions_message_id_user_id_reaction ON message_reactions(message_id,user_id,reaction)")
             }
         }
         @Volatile private var instance: TapChatDatabase? = null
