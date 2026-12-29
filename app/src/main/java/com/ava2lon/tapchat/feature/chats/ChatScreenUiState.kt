@@ -6,5 +6,6 @@ data class ChatScreenUiState(
  val draft:String="",
  val isSending:Boolean=false,
  val error:String?=null,
- val isLoadingOlder:Boolean=false
+ val isLoadingOlder:Boolean=false,
+ val isOtherUserTyping:Boolean=false
 )
