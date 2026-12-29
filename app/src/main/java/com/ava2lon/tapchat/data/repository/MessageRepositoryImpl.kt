@@ -12,7 +12,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider,private val syncScheduler:MessageSyncScheduler):MessageRepository{
- override suspend fun retryPendingMessages():Boolean {
+ override suspend fun retryPendingMessages(attempt:Int):Boolean {
+  if(attempt>=12){local.failPendingMessages();return false}
   val client=provider.client?:return false
   if(client.auth.currentSessionOrNull()?.user?.id.isNullOrBlank())return false
   val pending=local.pendingMessages()
