@@ -10,6 +10,8 @@ import com.ava2lon.tapchat.domain.model.UserProfileModel
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.domain.repository.ProfileRepository
+import com.ava2lon.tapchat.domain.repository.ConversationRepository
+import com.ava2lon.tapchat.domain.model.ConversationSummary
 import com.google.common.truth.Truth.assertThat
 import java.io.IOException
 import java.util.UUID
@@ -35,6 +37,7 @@ class ProfileViewModelTest {
         val viewModel = ProfileViewModel(
             FakeAuthRepository(MutableStateFlow(AuthSessionState.SignedIn(userId.toString()))),
             repository,
+            FakeConversationRepository(),
             FakeRealtimeManager()
         )
 
@@ -62,6 +65,20 @@ class ProfileViewModelTest {
 
         assertThat(repository.lastSearchQuery).isEqualTo("ava")
         assertThat(viewModel.uiState.value.searchResults).containsExactly(result)
+    }
+
+    private class FakeConversationRepository : ConversationRepository {
+        override fun getConversations(): Flow<List<ConversationSummary>> = flowOf(emptyList())
+        override fun getConversation(conversationId: String): Flow<ConversationSummary?> = flowOf(null)
+        override suspend fun startDirectConversation(otherUserId: String) = UUID.randomUUID().toString()
+        override suspend fun createGroupConversation(title: String, description: String?, memberIds: List<String>) = UUID.randomUUID().toString()
+        override suspend fun addGroupMember(conversationId: String, userId: String) = Unit
+        override suspend fun removeGroupMember(conversationId: String, userId: String) = Unit
+        override suspend fun setGroupMemberAdmin(conversationId: String, userId: String, isAdmin: Boolean) = Unit
+        override suspend fun updateGroupMetadata(conversationId: String, title: String, description: String?, avatarUrl: String?) = Unit
+        override suspend fun leaveGroup(conversationId: String) = Unit
+        override suspend fun transferGroupOwnership(conversationId: String, newOwnerId: String) = Unit
+        override suspend fun markAsRead(conversationId: String) = Unit
     }
 
     private class FakeAuthRepository(private val sessions: MutableStateFlow<AuthSessionState>) : AuthRepository {
