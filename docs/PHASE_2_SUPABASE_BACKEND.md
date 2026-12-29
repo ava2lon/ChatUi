@@ -19,7 +19,7 @@ Existing resources that must be preserved:
 - Existing Realtime publication members: `conversation_members`, `messages`, `statuses`.
 - Existing deployed Edge Function `tapchat-push` (version 3). It uses a server-side shared webhook secret and service-role credential. It was not modified.
 
-The existing `profiles` table has `id`, `username`, `display_name`, `avatar_path`, `created_at`, and `updated_at`. It does not contain phone numbers. The two existing usernames passed the proposed format and case-insensitive uniqueness checks. One existing device push-token record was found. No existing data was changed.
+The existing `profiles` table has `id`, `username`, `display_name`, `avatar_path`, `created_at`, and `updated_at`. It does not contain phone numbers. A read-only data check found 2 existing profile rows and **both have `username IS NULL`**. The migration preserves these records and leaves username selection to the account owners; it does not invent usernames. One existing device push-token record was found. No existing data was changed.
 
 The repository did not contain the 29 historical migration source files. This is a hard deployment gate: the new migration is explicitly marked prepared-only until remote migration history and the repository baseline are reconciled. Do not run `supabase db push` against production yet.
 
@@ -113,17 +113,17 @@ CI results are tracked on the branch and must pass on the final head before the 
 |---|---|
 | Existing Supabase project inspection | Complete, read-only |
 | Migration SQL | Prepared; not deployed |
-| RLS and policy SQL | Prepared; isolated CI verification pending |
+| RLS and policy SQL | Prepared; passed pgTAP tests against the disposable Phase 1 fixture; production-schema verification pending |
 | Phone discovery Edge Function | Prepared; not deployed |
 | Supabase Auth Android integration | Implemented in code; live email flow not yet verified |
 | Profile read/update | Implemented in code; not remotely verified |
 | Username uniqueness/search | SQL and Android code prepared; remote behavior not verified |
 | Profile image bucket/upload | SQL and Android code prepared; not deployed or verified |
-| Room profile cache | Implemented; CI tests pending |
+| Room profile cache | Implemented; Android unit-test job in progress on current head |
 | Realtime settings subscription | Implemented; live reconnect not yet verified |
-| Existing production data/resources | Untouched |
+| Existing production data/resources | Untouched; 2 profile rows currently have no username |
 | Production migration history parity | Blocked: 29 remote records have no local source files |
-| Isolated Supabase development branch | Not created; awaiting organization/cost approval |
+| Isolated Supabase development branch | Not created; estimated branch compute cost is USD 0.01344/hour; awaiting approval |
 
 The Supabase Security Advisor also reports leaked-password protection is disabled. Existing unrelated policy/index advisories were observed; they are not silently changed by this phase. Verify and address the Auth setting in the dashboard before enabling production registration.
 
