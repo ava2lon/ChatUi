@@ -12,6 +12,7 @@ interface MessageRepository{
  suspend fun editMessage(messageId:UUID,body:String)
  suspend fun deleteMessageForEveryone(messageId:UUID)
  suspend fun deleteMessageForMe(messageId:UUID)
+ suspend fun getReactions(messageIds:List<UUID>):Map<UUID,Map<String,Int>>
  suspend fun setReaction(messageId:UUID,reaction:String)
  suspend fun removeReaction(messageId:UUID,reaction:String)
 }
