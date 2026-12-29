@@ -39,7 +39,7 @@ The two existing profiles have usernames that satisfy the proposed format and ca
 | Compile SDK | 36 |
 | Java | 17 |
 
-The SDK and plugin versions are pinned in the version catalog. CI must verify the complete combination before it is considered accepted.
+The SDK and plugin versions are pinned in the version catalog. AGP 9's built-in Kotlin bridge is temporarily disabled because the existing Room/Hilt annotation processors still use KAPT; the external Kotlin Android plugin is retained with the documented AGP legacy-DSL compatibility flags. A future KSP migration should remove this bridge. CI must verify the complete combination before it is considered accepted.
 
 ## CI strategy
 
