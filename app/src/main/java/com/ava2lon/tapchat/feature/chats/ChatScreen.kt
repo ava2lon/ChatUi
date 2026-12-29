@@ -73,6 +73,13 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
     items(state.messages,key={it.messageId.toString()}){message->
      Column(Modifier.fillMaxWidth()) {
       MessageBubble(message)
+      state.reactions[message.messageId]?.takeIf { it.isNotEmpty() }?.let { counts ->
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.direction==MessageDirection.Sent)Arrangement.End else Arrangement.Start) {
+        counts.toSortedMap().forEach { (reaction,count) ->
+         TextButton(onClick={viewModel.reactToMessage(message.messageId,reaction)}) { Text("$reaction $count") }
+        }
+       }
+      }
       Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.direction==MessageDirection.Sent)Arrangement.End else Arrangement.Start) {
        TextButton(onClick={viewModel.reactToMessage(message.messageId,"👍")}) { Text("👍") }
        TextButton(onClick={viewModel.reactToMessage(message.messageId,"❤️")}) { Text("❤️") }
