@@ -36,7 +36,7 @@ class ChatViewModel @Inject constructor(
     private val otherUserTyping = MutableStateFlow(false)
     private val otherUserOnline = MutableStateFlow(false)
     private val isGroup = MutableStateFlow(false)
-    private val reactions = MutableStateFlow<Map<UUID, Map<String, Int>>>(emptyMap())
+    private val reactions = MutableStateFlow<Map<UUID, com.ava2lon.tapchat.domain.model.MessageReactionSummary>>(emptyMap())
     private var typingStopJob: Job? = null
     private var typingExpiryJob: Job? = null
     private var typingActive = false
@@ -216,9 +216,13 @@ class ChatViewModel @Inject constructor(
 
     fun reactToMessage(messageId: UUID, reaction: String) {
         viewModelScope.launch {
-            runCatching { repository.setReaction(messageId, reaction) }
-                .onSuccess { reactions.value = repository.getReactions(uiState.value.messages.map { it.messageId }) }
-                .onFailure { error.value = it.message ?: "Reaction could not be added." }
+            val isMine = reaction in reactions.value[messageId]?.mine.orEmpty()
+            runCatching {
+                if (isMine) repository.removeReaction(messageId, reaction)
+                else repository.setReaction(messageId, reaction)
+            }.onSuccess {
+                reactions.value = repository.getReactions(uiState.value.messages.map { it.messageId })
+            }.onFailure { error.value = it.message ?: "Reaction could not be updated." }
         }
     }
 
