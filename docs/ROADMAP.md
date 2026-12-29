@@ -12,7 +12,8 @@ This roadmap is ordered by dependency. Each phase is a reviewable, CI-tested pul
 - [x] Configure Kotlin, Compose, Material 3, Navigation, Hilt, Room, DataStore and WorkManager.
 - [x] Add app theme, design tokens, and the main navigation shell with explicit Phase 1 empty states.
 - [x] Add CI for Kotlin compilation, unit tests, Compose instrumentation tests, lint and debug APK assembly.
-- [ ] Verify a clean checkout builds in CI and archive the successful APK artifact.
+- [x] Verify the branch head builds in GitHub Actions: Kotlin compilation, unit tests, instrumented UI tests, lint and debug APK assembly all pass.
+- [x] Archive the successful debug APK as the `tapchat-debug-apk` CI artifact (run `52366380223`).
 
 ## Phase 2 — Identity and device model
 - [ ] Supabase Auth phone OTP integration.
