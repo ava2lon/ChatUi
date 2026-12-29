@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(28);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -19,6 +19,9 @@ select has_function('public','broadcast_typing_status',array['uuid','boolean'],'
 select ok(not has_function_privilege('anon','public.broadcast_typing_status(uuid,boolean)','EXECUTE'),'anonymous users cannot send typing events');
 select ok(has_function_privilege('authenticated','public.broadcast_typing_status(uuid,boolean)','EXECUTE'),'authenticated users can send typing events');
 select has_function('public','set_group_member_admin',array['uuid','uuid','boolean'],'group administrator RPC exists');
+select ok(position('kind=''group''' in pg_get_functiondef('public.leave_group(uuid)'::regprocedure))>0,'leave_group rejects direct conversations');
+select ok(position('kind=''group''' in pg_get_functiondef('public.transfer_group_ownership(uuid,uuid)'::regprocedure))>0,'transfer_group_ownership rejects direct conversations');
+select ok(position('kind=''group''' in pg_get_functiondef('public.set_group_member_admin(uuid,uuid,boolean)'::regprocedure))>0,'set_group_member_admin rejects direct conversations');
 select has_function('public','update_group_metadata',array['uuid','text','text','text'],'group metadata RPC exists');
 select has_function('public','remove_message_reaction',array['uuid','text'],'reaction removal RPC exists');
 select ok((select qual like '%is_active_conversation_member%' from pg_policies where schemaname='public' and tablename='messages' and policyname='Active members can read messages'),'message reads require active membership');
