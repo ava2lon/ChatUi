@@ -42,6 +42,12 @@ fun ChatScreenContent(modifier:Modifier=Modifier,viewModel:ChatViewModel= hiltVi
  val listState=rememberLazyListState()
  LaunchedEffect(state.messages.lastOrNull()?.messageId){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
  Column(modifier.fillMaxSize()){
+  if(state.isOtherUserOnline)Text(
+   "Online in this chat",
+   color=MaterialTheme.colorScheme.primary,
+   style=MaterialTheme.typography.labelMedium,
+   modifier=Modifier.padding(horizontal=16.dp,vertical=6.dp)
+  )
   if(state.messages.isEmpty()){
    Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
     Text("No messages yet",style=MaterialTheme.typography.titleMedium)
