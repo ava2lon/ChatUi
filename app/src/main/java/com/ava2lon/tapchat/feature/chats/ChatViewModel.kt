@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.retryWhen
 import kotlin.random.Random
@@ -30,6 +31,9 @@ class ChatViewModel @Inject constructor(
  private val sending=MutableStateFlow(false)
  private val loadingOlder=MutableStateFlow(false)
  private val error=MutableStateFlow<String?>(null)
+ private val otherUserTyping=MutableStateFlow(false)
+ private var typingStopJob:Job?=null
+ private var typingActive=false
  private val messages=repository.getMessages(conversationId)
  init { syncScheduler.enqueue(); viewModelScope.launch {
   runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
@@ -46,8 +50,26 @@ class ChatViewModel @Inject constructor(
     }
   }
  } }
- val uiState=combine(messages,draft,sending,error,loadingOlder){items,text,isSending,messageError,isLoadingOlder->
-  ChatScreenUiState(conversationId,items,text,isSending,messageError,isLoadingOlder)
+ viewModelScope.launch {
+  runCatching {
+   realtime.observeTyping(UUID.fromString(conversationId))
+    .retryWhen { _, attempt ->
+     val exponent=attempt.coerceAtMost(5).toInt()
+     val baseDelay=1_000L*(1L shl exponent)
+     delay(baseDelay+Random.nextLong(0L,(baseDelay/4).coerceAtLeast(1L)))
+     true
+    }
+    .collect { event ->
+     otherUserTyping.value=event.isTyping
+     if(event.isTyping) {
+      delay(4_000)
+      otherUserTyping.value=false
+     }
+    }
+  }
+ }
+ val uiState=combine(messages,draft,sending,error,loadingOlder,otherUserTyping){items,text,isSending,messageError,isLoadingOlder,isTyping->
+  ChatScreenUiState(conversationId,items,text,isSending,messageError,isLoadingOlder,isTyping)
  }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5_000),ChatScreenUiState(conversationId))
  fun loadOlderMessages(){
   val oldest=uiState.value.messages.firstOrNull()?:return
@@ -59,11 +81,39 @@ class ChatViewModel @Inject constructor(
    finally{loadingOlder.value=false}
   }
  }
- fun onDraftChanged(value:String){draft.value=value;error.value=null}
+ fun onDraftChanged(value:String){
+  draft.value=value
+  error.value=null
+  if(value.isBlank()) {
+   stopTyping()
+  } else {
+   if(!typingActive) {
+    typingActive=true
+    viewModelScope.launch {
+     runCatching { realtime.setTypingStatus(UUID.fromString(conversationId),true) }
+    }
+   }
+   typingStopJob?.cancel()
+   typingStopJob=viewModelScope.launch {
+    delay(2_500)
+    stopTyping()
+   }
+  }
+ }
+ private fun stopTyping(){
+  typingStopJob?.cancel()
+  typingStopJob=null
+  if(!typingActive)return
+  typingActive=false
+  viewModelScope.launch {
+   runCatching { realtime.setTypingStatus(UUID.fromString(conversationId),false) }
+  }
+ }
  fun send(){
   val body=draft.value.trim()
   if(body.isEmpty()||sending.value)return
   viewModelScope.launch{
+   stopTyping()
    sending.value=true;error.value=null
    try{repository.sendMessage(conversationId,body);draft.value=""}
    catch(e:Exception){error.value=e.message?: "Message could not be sent."}
