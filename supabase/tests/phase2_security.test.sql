@@ -1,8 +1,9 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(25);
+select plan(52);
 
+-- Schema, grants and RLS capability checks.
 select has_table('public','user_settings','settings table exists');
 select has_table('public','user_devices','device table exists');
 select has_table('public','user_blocks','blocks table exists');
@@ -22,12 +23,103 @@ select ok(has_table_privilege('authenticated','public.user_devices','SELECT'),'d
 select ok(has_column_privilege('authenticated','public.user_blocks','blocked_id','INSERT'),'block insert limited to target column');
 select ok(not has_table_privilege('authenticated','public.user_reports','UPDATE'),'report status cannot be updated by reporter');
 select ok(has_function_privilege('authenticated','public.set_my_username(text)','EXECUTE'),'user can set own username');
-select ok(has_function_privilege('authenticated','public.search_profiles(text,integer)','EXECUTE'),'legacy search RPC remains available through privacy-aware wrapper');
-select ok(has_function_privilege('authenticated','public.get_my_phone_discoverable()','EXECUTE'),'user can read their own phone discovery preference');
-select ok(not has_function_privilege('authenticated','public.lookup_phone_discovery(uuid,text)','EXECUTE'),'client cannot call phone lookup');
+select ok(has_function_privilege('authenticated','public.search_profiles(text,integer)','EXECUTE'),'legacy search RPC remains privacy-aware');
+select ok(has_function_privilege('authenticated','public.get_my_phone_discoverable()','EXECUTE'),'user can read own phone discovery preference');
+select ok(not has_function_privilege('authenticated','public.lookup_phone_discovery(uuid,text)','EXECUTE'),'client cannot call trusted phone lookup');
 select ok(has_function_privilege('service_role','public.lookup_phone_discovery(uuid,text)','EXECUTE'),'trusted server can call phone lookup');
 select ok(exists(select 1 from storage.buckets where id='profile-images' and public=false and file_size_limit=5242880),'profile image bucket is private and size limited');
 select ok(exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='user_settings'),'user settings is in Realtime publication');
 
+-- Disposable Auth fixtures. The Auth trigger must create profiles and settings.
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at)
+values
+('10000000-0000-4000-8000-000000000001','authenticated','authenticated','phase2-user-one@example.invalid','test-only-hash',now(),now(),now()),
+('10000000-0000-4000-8000-000000000002','authenticated','authenticated','phase2-user-two@example.invalid','test-only-hash',now(),now(),now());
+select is((select count(*) from public.user_settings where user_id in
+  ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002')),2::bigint,'Auth trigger creates settings for new users');
+
+-- User one: self-service username, device, block and report operations.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+set local role authenticated;
+select public.set_my_username('phase2userone');
+select is((select count(*) from public.user_settings),1::bigint,'user one sees only own settings');
+select public.register_user_device('20000000-0000-4000-8000-000000000001','Test Android','android',null);
+select is((select count(*) from public.user_devices),1::bigint,'user one can register own device');
+select public.register_user_device('20000000-0000-4000-8000-000000000001','Renamed Android','android',null);
+select is((select count(*) from public.user_devices),1::bigint,'device registration is idempotent');
+insert into public.user_blocks(blocked_id) values('10000000-0000-4000-8000-000000000002');
+select is((select count(*) from public.user_blocks),1::bigint,'user one can create own block');
+select is((select count(*) from public.search_profiles_page('phase2usertwo',20,0)),0::bigint,'new search hides blocked profile');
+select is((select count(*) from public.search_profiles('phase2usertwo',20)),0::bigint,'legacy search also hides blocked profile');
+insert into public.user_reports(reported_user_id,reason,description)
+values('10000000-0000-4000-8000-000000000002','spam','isolated policy test');
+select is((select count(*) from public.user_reports),1::bigint,'user one can submit own report');
+select throws_ok(
+  $$update public.user_reports set status='resolved' where reporter_id='10000000-0000-4000-8000-000000000001'$$,
+  '42501',null,'reporter cannot change moderation status'
+);
+select is(public.get_my_phone_discoverable(),false,'phone discovery defaults to disabled');
+select throws_ok(
+  $$select public.set_my_phone_discoverable(true)$$,
+  '22023',null,'phone discovery cannot be enabled without a verified phone'
+);
+select public.update_my_presence(false);
+select is((select count(*) from public.get_profile_presence('10000000-0000-4000-8000-000000000002')),1::bigint,'presence RPC returns an allowed public profile');
+reset role;
+
+-- Seed one private object as database owner to test Storage RLS visibility.
+insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+values(
+  'profile-images',
+  '10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000002.jpg',
+  '10000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  '{"mimetype":"image/jpeg","size":4}'::jsonb
+);
+
+-- User two cannot read or mutate user one's private rows or bypass phone discovery.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+set local role authenticated;
+select public.set_my_username('phase2usertwo');
+select is((select count(*) from public.user_settings),1::bigint,'user two sees only own settings');
+select is((select count(*) from public.user_devices),0::bigint,'user two cannot read user one devices');
+select is((select count(*) from public.user_blocks),0::bigint,'user two cannot read user one blocks');
+select is((select count(*) from public.user_reports),0::bigint,'user two cannot read user one reports');
+select throws_ok($$select * from private.profile_contacts$$,'42501',null,'authenticated cannot read private phone records');
+select throws_ok(
+  $$select * from public.lookup_phone_discovery('10000000-0000-4000-8000-000000000002','+15555550123')$$,
+  '42501',null,'authenticated cannot call trusted phone lookup'
+);
+select is(
+  (with changed as (update public.user_settings set notifications_enabled=false
+    where user_id='10000000-0000-4000-8000-000000000001' returning 1) select count(*) from changed),
+  0::bigint,'user two cannot update user one settings'
+);
+select is(
+  (with changed as (update public.profiles set display_name='Impersonated'
+    where id='10000000-0000-4000-8000-000000000001' returning 1) select count(*) from changed),
+  0::bigint,'user two cannot update user one profile'
+);
+select throws_ok(
+  $$insert into public.user_blocks(blocker_id,blocked_id) values('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002')$$,
+  '42501',null,'user two cannot create a block for user one'
+);
+select throws_ok(
+  $$insert into public.user_reports(reporter_id,reported_user_id,reason) values('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','spam')$$,
+  '42501',null,'user two cannot submit a report as user one'
+);
+select throws_ok(
+  $$select public.set_my_username('PHASE2USERONE')$$,
+  '23505',null,'username uniqueness is case-insensitive'
+);
+select is((select count(*) from public.search_profiles_page('phase2userone',20,0)),0::bigint,'user two cannot discover a user who blocked them');
+select is((select count(*) from storage.objects where bucket_id='profile-images' and name like '10000000-0000-4000-8000-000000000001/%'),0::bigint,'blocked user cannot read another profile image');
+select is(public.can_view_profile_image('10000000-0000-4000-8000-000000000001'),false,'Storage visibility helper respects blocks');
+select throws_ok(
+  $$insert into storage.objects(bucket_id,name,owner,owner_id,metadata)
+    values('profile-images','10000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000003.jpg',
+      '10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','{"mimetype":"image/jpeg","size":4}'::jsonb)$$,
+  '42501',null,'user two cannot upload into another user folder'
+);
 select * from finish();
 rollback;
