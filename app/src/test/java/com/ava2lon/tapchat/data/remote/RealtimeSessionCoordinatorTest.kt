@@ -13,6 +13,7 @@ import org.junit.Test
 
 class RealtimeSessionCoordinatorTest {
     @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun startsForSignedInUserAndStopsWhenSessionEnds() = runTest {
         val userId = UUID.randomUUID()
         val sessions = MutableStateFlow<AuthSessionState>(AuthSessionState.Initializing)
@@ -21,10 +22,10 @@ class RealtimeSessionCoordinatorTest {
         coordinator.start()
         runCurrent()
         sessions.value = AuthSessionState.SignedIn(userId.toString())
-        advanceUntilIdle()
+        runCurrent()
         assertThat(manager.startedUsers).containsExactly(userId)
         sessions.value = AuthSessionState.SignedOut
-        advanceUntilIdle()
+        runCurrent()
         assertThat(manager.stopCalls).isAtLeast(1)
         coordinator.stop()
     }
