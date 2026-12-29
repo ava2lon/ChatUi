@@ -1,0 +1,85 @@
+package com.ava2lon.tapchat.feature.chats
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.ava2lon.tapchat.domain.model.MessageDirection
+import com.ava2lon.tapchat.domain.model.MessageModel
+import com.ava2lon.tapchat.domain.model.MessageStatus
+import java.text.DateFormat
+import java.util.Date
+@Composable
+fun ChatScreenContent(modifier:Modifier=Modifier,viewModel:ChatViewModel= hiltViewModel()){
+ val state by viewModel.uiState.collectAsState()
+ val listState=rememberLazyListState()
+ LaunchedEffect(state.messages.size){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
+ Column(modifier.fillMaxSize()){
+  if(state.messages.isEmpty()){
+   Column(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+    Text("No messages yet",style=MaterialTheme.typography.titleMedium)
+    Text("Messages you send will appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+   }
+  }else{
+   LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    items(state.messages,key={it.messageId.toString()}){message->MessageBubble(message)}
+   }
+  }
+  state.error?.let{Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp))}
+  Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+   OutlinedTextField(value=state.draft,onValueChange=viewModel::onDraftChanged,modifier=Modifier.weight(1f),
+    placeholder={Text("Message")},maxLines=4,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
+    keyboardActions=KeyboardActions(onSend={viewModel.send()}))
+   Spacer(Modifier.width(4.dp))
+   IconButton(onClick=viewModel::send,enabled=state.draft.isNotBlank()&&!state.isSending){
+    if(state.isSending)CircularProgressIndicator()
+    else Icon(Icons.AutoMirrored.Filled.Send,contentDescription="Send message")
+   }
+  }
+ }
+}
+@Composable
+private fun MessageBubble(message:MessageModel){
+ val outgoing=message.direction==MessageDirection.Sent
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=if(outgoing)Arrangement.End else Arrangement.Start){
+  Surface(shape=RoundedCornerShape(18.dp),color=if(outgoing)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+   modifier=Modifier.fillMaxWidth(0.84f)){
+   Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)){
+    if(message.deletedAt!=null)Text("This message was deleted",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    else Text(message.body,style=MaterialTheme.typography.bodyLarge,color=if(outgoing)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
+     if(message.editedAt!=null)Text("Edited · ",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.createdAt)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     if(outgoing)Text(" · "+when(message.status){MessageStatus.Pending->"Pending";MessageStatus.Sending->"Sending";MessageStatus.Sent->"Sent";MessageStatus.Delivered->"Delivered";MessageStatus.Read->"Read";MessageStatus.Failed->"Failed"},style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,9 @@
+package com.ava2lon.tapchat.feature.chats
+import com.ava2lon.tapchat.domain.model.MessageModel
+data class ChatScreenUiState(
+ val conversationId:String="",
+ val messages:List<MessageModel> = emptyList(),
+ val draft:String="",
+ val isSending:Boolean=false,
+ val error:String?=null
+)
