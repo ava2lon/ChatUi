@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.data.remote
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -7,7 +8,17 @@ import kotlinx.serialization.json.add
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+@Serializable
+data class GroupMemberDto(
+ val user_id: String,
+ val username: String? = null,
+ val display_name: String? = null,
+ val role: String,
+ val joined_at: String
+)
+
 interface ConversationRemoteDataSource {
+ suspend fun listGroupMembers(conversationId:UUID):List<GroupMemberDto>
  suspend fun startDirectConversation(otherUserId:UUID):UUID
  suspend fun createGroupConversation(title:String,description:String?,memberIds:List<UUID>):UUID
  suspend fun addGroupMember(conversationId:UUID,userId:UUID)
@@ -21,6 +32,8 @@ interface ConversationRemoteDataSource {
 @Singleton
 class SupabaseConversationRemoteDataSource @Inject constructor(private val provider:SupabaseClientProvider):ConversationRemoteDataSource {
  private fun client()=provider.client?:throw BackendUnavailableException()
+ override suspend fun listGroupMembers(conversationId:UUID):List<GroupMemberDto> =
+  client().postgrest.rpc("list_group_members",buildJsonObject{put("p_conversation_id",conversationId.toString())}).decodeList()
  override suspend fun startDirectConversation(otherUserId:UUID):UUID=UUID.fromString(client().postgrest.rpc("start_direct_conversation",buildJsonObject{put("p_other_user_id",otherUserId.toString())}).decodeSingle<String>())
  override suspend fun createGroupConversation(title:String,description:String?,memberIds:List<UUID>):UUID {
   val result=client().postgrest.rpc("create_group_conversation",buildJsonObject {
