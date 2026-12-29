@@ -33,10 +33,14 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
             set("display_name", displayName)
             set("about", about)
         }) { filter { eq("id", userId) } }
+        val saved = getProfile(userId) ?: throw IllegalStateException("Profile update was not persisted.")
+        check(saved.displayName == displayName && saved.about == about) { "Profile update was not persisted." }
     }
 
     override suspend fun setUsername(username: String) {
-        client().postgrest.rpc("set_my_username", buildJsonObject { put("p_username", username) })
+        val saved = client().postgrest.rpc("set_my_username", buildJsonObject { put("p_username", username) })
+            .decodeAs<String>()
+        check(saved == username) { "Username update was not persisted." }
     }
 
     override suspend fun searchProfiles(query: String, limit: Int, offset: Int): List<ProfileSearchDto> =
@@ -56,6 +60,7 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
 
     override suspend fun setPhoneDiscoverable(enabled: Boolean) {
         client().postgrest.rpc("set_my_phone_discoverable", buildJsonObject { put("p_enabled", enabled) })
+        check(getPhoneDiscoverable() == enabled) { "Phone discovery preference was not persisted." }
     }
 
     override suspend fun getPrivacySettings(userId: String): PrivacySettingsModel {
@@ -67,7 +72,7 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
             )) {
                 filter { eq("user_id", userId) }
                 limit(1)
-            }.decodeSingleOrNull<UserSettingsDto>() ?: return PrivacySettingsModel()
+            }.decodeSingleOrNull<UserSettingsDto>() ?: throw IllegalStateException("Privacy settings record is missing.")
         return dto.toDomain()
     }
 
@@ -80,6 +85,7 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
             set("notifications_enabled", settings.notificationsEnabled)
             set("notification_preferences", settings.notificationPreferences)
         }) { filter { eq("user_id", userId) } }
+        check(getPrivacySettings(userId) == settings) { "Privacy settings update was not persisted." }
     }
 
     override suspend fun uploadAvatar(userId: String, bytes: ByteArray, mimeType: String, extension: String): String {
@@ -95,6 +101,8 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
         client().postgrest.from("profiles").update({ set("avatar_path", path) }) {
             filter { eq("id", userId) }
         }
+        val saved = getProfile(userId) ?: throw IllegalStateException("Profile photo update was not persisted.")
+        check(saved.avatarPath == path) { "Profile photo update was not persisted." }
     }
 
     override suspend fun deleteAvatar(path: String) {
