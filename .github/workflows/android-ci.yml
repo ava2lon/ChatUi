@@ -46,7 +46,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Kotlin compilation
-        run: ./gradlew :app:compileDebugKotlin --no-daemon
+        run: ./gradlew :app:compileDebugKotlin --stacktrace --info --no-daemon
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
