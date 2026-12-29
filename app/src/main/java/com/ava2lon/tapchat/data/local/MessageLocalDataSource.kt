@@ -10,6 +10,7 @@ import java.util.UUID
 class MessageLocalDataSource(private val dao:MessageDao){
  fun getMessages(id:UUID):Flow<List<MessageModel>> = dao.getForConversation(id).map{rows->rows.map(::toDomain)}
  suspend fun insert(row:Message)=dao.insert(row)
+ suspend fun insertAll(rows:List<Message>)=dao.insertAll(rows)
  suspend fun updateStatus(id:UUID,status:String)=dao.updateStatus(id,status)
  suspend fun pendingMessages()=dao.getPendingMessages()
  suspend fun reconcile(sender:UUID,client:UUID,row:Message)=dao.reconcile(sender,client,row)
