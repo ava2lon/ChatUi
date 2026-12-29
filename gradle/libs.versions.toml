@@ -84,4 +84,4 @@ com-android-application = { id = "com.android.application", version.ref = "agp" 
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 com-google-dagger-hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
-androidx-room-gradle-plugin = { id = "androidx.room", version.ref = "room" }
+
