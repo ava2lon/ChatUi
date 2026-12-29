@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.data.remote
 
+import com.ava2lon.tapchat.domain.model.PrivacySettingsModel
 import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -25,48 +26,60 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
             .select(Columns.list("id", "username", "display_name", "avatar_path", "about", "created_at", "updated_at")) {
                 filter { eq("id", userId) }
                 limit(1)
-            }
-            .decodeSingleOrNull<ProfileDto>()
+            }.decodeSingleOrNull<ProfileDto>()
 
     suspend fun updateProfile(userId: String, displayName: String, about: String?) {
         client().postgrest.from("profiles").update({
             set("display_name", displayName)
             set("about", about)
-        }) {
-            filter { eq("id", userId) }
-        }
+        }) { filter { eq("id", userId) } }
     }
 
     suspend fun setUsername(username: String) {
-        client().postgrest.rpc(
-            function = "set_my_username",
-            parameters = buildJsonObject { put("p_username", username) }
-        )
+        client().postgrest.rpc("set_my_username", buildJsonObject { put("p_username", username) })
     }
 
     suspend fun searchProfiles(query: String, limit: Int, offset: Int): List<ProfileSearchDto> =
-        client().postgrest.rpc(
-            function = "search_profiles_page",
-            parameters = buildJsonObject {
-                put("p_query", query)
-                put("p_limit", limit)
-                put("p_offset", offset)
-            }
-        ).decodeList<ProfileSearchDto>()
+        client().postgrest.rpc("search_profiles_page", buildJsonObject {
+            put("p_query", query)
+            put("p_limit", limit)
+            put("p_offset", offset)
+        }).decodeList<ProfileSearchDto>()
 
     suspend fun searchByPhone(phoneNumberE164: String): List<ProfileSearchDto> {
-        val response = client().functions.invoke(
-            function = "tapchat-phone-discovery",
-            body = PhoneLookupRequest(phoneNumberE164)
-        )
+        val response = client().functions.invoke("tapchat-phone-discovery", PhoneLookupRequest(phoneNumberE164))
         return json.decodeFromString<PhoneLookupResponse>(response.bodyAsText()).profiles
     }
 
+    suspend fun getPhoneDiscoverable(): Boolean =
+        client().postgrest.rpc("get_my_phone_discoverable").decodeAs<Boolean>()
+
     suspend fun setPhoneDiscoverable(enabled: Boolean) {
-        client().postgrest.rpc(
-            function = "set_my_phone_discoverable",
-            parameters = buildJsonObject { put("p_enabled", enabled) }
-        )
+        client().postgrest.rpc("set_my_phone_discoverable", buildJsonObject { put("p_enabled", enabled) })
+    }
+
+    suspend fun getPrivacySettings(userId: String): PrivacySettingsModel {
+        val dto = client().postgrest.from("user_settings")
+            .select(Columns.list(
+                "user_id", "read_receipts_enabled", "last_seen_visibility",
+                "profile_photo_visibility", "online_visibility", "notifications_enabled",
+                "notification_preferences"
+            )) {
+                filter { eq("user_id", userId) }
+                limit(1)
+            }.decodeSingleOrNull<UserSettingsDto>() ?: return PrivacySettingsModel()
+        return dto.toDomain()
+    }
+
+    suspend fun updatePrivacySettings(userId: String, settings: PrivacySettingsModel) {
+        client().postgrest.from("user_settings").update({
+            set("read_receipts_enabled", settings.readReceiptsEnabled)
+            set("last_seen_visibility", if (settings.lastSeenVisible) "everyone" else "nobody")
+            set("profile_photo_visibility", if (settings.profilePhotoVisible) "everyone" else "nobody")
+            set("online_visibility", if (settings.onlineVisible) "everyone" else "nobody")
+            set("notifications_enabled", settings.notificationsEnabled)
+            set("notification_preferences", settings.notificationPreferences)
+        }) { filter { eq("user_id", userId) } }
     }
 
     suspend fun uploadAvatar(userId: String, bytes: ByteArray, mimeType: String, extension: String): String {
@@ -79,9 +92,7 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
     }
 
     suspend fun updateAvatarPath(userId: String, path: String) {
-        client().postgrest.from("profiles").update({
-            set("avatar_path", path)
-        }) {
+        client().postgrest.from("profiles").update({ set("avatar_path", path) }) {
             filter { eq("id", userId) }
         }
     }
@@ -93,9 +104,15 @@ class SupabaseProfileRemoteDataSource @Inject constructor(
     suspend fun createAvatarUrl(path: String): String =
         client().storage.from(PROFILE_IMAGE_BUCKET).createSignedUrl(path, 15.minutes)
 
-    private fun client() = clientProvider.client ?: throw BackendUnavailableException()
+    private fun UserSettingsDto.toDomain() = PrivacySettingsModel(
+        readReceiptsEnabled = readReceiptsEnabled,
+        lastSeenVisible = lastSeenVisibility == "everyone",
+        profilePhotoVisible = profilePhotoVisibility == "everyone",
+        onlineVisible = onlineVisibility == "everyone",
+        notificationsEnabled = notificationsEnabled,
+        notificationPreferences = notificationPreferences
+    )
 
-    private companion object {
-        const val PROFILE_IMAGE_BUCKET = "profile-images"
-    }
+    private fun client() = clientProvider.client ?: throw BackendUnavailableException()
+    private companion object { const val PROFILE_IMAGE_BUCKET = "profile-images" }
 }

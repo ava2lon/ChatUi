@@ -23,6 +23,17 @@ data class ProfileSearchDto(
 )
 
 @Serializable
+data class UserSettingsDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("read_receipts_enabled") val readReceiptsEnabled: Boolean = true,
+    @SerialName("last_seen_visibility") val lastSeenVisibility: String = "everyone",
+    @SerialName("profile_photo_visibility") val profilePhotoVisibility: String = "everyone",
+    @SerialName("online_visibility") val onlineVisibility: String = "everyone",
+    @SerialName("notifications_enabled") val notificationsEnabled: Boolean = true,
+    @SerialName("notification_preferences") val notificationPreferences: Map<String, Boolean> = emptyMap()
+)
+
+@Serializable
 data class PhoneLookupRequest(val phoneNumber: String)
 
 @Serializable

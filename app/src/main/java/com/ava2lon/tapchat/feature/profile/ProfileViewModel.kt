@@ -2,6 +2,7 @@ package com.ava2lon.tapchat.feature.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ava2lon.tapchat.domain.model.PrivacySettingsModel
 import com.ava2lon.tapchat.domain.model.PublicProfileModel
 import com.ava2lon.tapchat.domain.model.UserProfileModel
 import com.ava2lon.tapchat.domain.repository.AuthRepository
@@ -24,6 +25,7 @@ enum class ProfileSearchMode { USERNAME, PHONE }
 data class ProfileUiState(
     val userId: UUID? = null,
     val profile: UserProfileModel? = null,
+    val privacySettings: PrivacySettingsModel? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val error: String? = null,
@@ -59,21 +61,21 @@ class ProfileViewModel @Inject constructor(
                     coroutineScope {
                         launch {
                             profileRepository.observeMyProfile(userId).collect { profile ->
-                                mutableState.update {
-                                    it.copy(profile = profile, isLoading = profile == null && it.error == null)
-                                }
+                                mutableState.update { it.copy(profile = profile, isLoading = profile == null && it.error == null) }
                             }
                         }
                         launch {
                             try {
                                 profileRepository.refreshMyProfile(userId)
-                                mutableState.update { it.copy(isLoading = false) }
+                                val settings = profileRepository.getPrivacySettings(userId)
+                                val discoverable = profileRepository.getPhoneDiscoverable()
+                                mutableState.update {
+                                    it.copy(isLoading = false, privacySettings = settings, phoneDiscoverable = discoverable)
+                                }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
-                                mutableState.update {
-                                    it.copy(isLoading = false, error = error.toUserMessage())
-                                }
+                                mutableState.update { it.copy(isLoading = false, error = error.toUserMessage()) }
                             }
                         }
                     }
@@ -83,18 +85,26 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun refreshProfile() {
-        val userId = mutableState.value.userId ?: return
+        val id = mutableState.value.userId ?: return
         viewModelScope.launch {
             mutableState.update { it.copy(isLoading = true, error = null) }
-            runCatching { profileRepository.refreshMyProfile(userId) }
-                .onFailure { mutableState.update { state -> state.copy(error = it.toUserMessage()) } }
-            mutableState.update { it.copy(isLoading = false) }
+            try {
+                profileRepository.refreshMyProfile(id)
+                mutableState.update {
+                    it.copy(
+                        privacySettings = profileRepository.getPrivacySettings(id),
+                        phoneDiscoverable = profileRepository.getPhoneDiscoverable(),
+                        isLoading = false
+                    )
+                }
+            } catch (error: Exception) {
+                mutableState.update { it.copy(isLoading = false, error = error.toUserMessage()) }
+            }
         }
     }
 
     fun setUsername(value: String) = save {
-        val userId = requireUserId()
-        profileRepository.setUsername(userId, value)
+        profileRepository.setUsername(requireUserId(), value)
         mutableState.update { it.copy(message = "Username saved.") }
     }
 
@@ -113,30 +123,30 @@ class ProfileViewModel @Inject constructor(
         mutableState.update { it.copy(phoneDiscoverable = enabled, message = "Phone discovery preference updated.") }
     }
 
+    fun updatePrivacySettings(settings: PrivacySettingsModel) = save {
+        profileRepository.updatePrivacySettings(requireUserId(), settings)
+        mutableState.update { it.copy(privacySettings = settings, message = "Privacy settings saved.") }
+    }
+
     fun search(query: String, mode: ProfileSearchMode) {
         searchJob?.cancel()
-        mutableState.update {
-            it.copy(searchQuery = query, searchMode = mode, searchError = null)
-        }
+        mutableState.update { it.copy(searchQuery = query, searchMode = mode, searchError = null) }
         searchJob = viewModelScope.launch {
-            val normalized = query.trim()
-            if (normalized.isEmpty() || (mode == ProfileSearchMode.USERNAME && normalized.length < 2)) {
+            val value = query.trim()
+            if (value.isEmpty() || (mode == ProfileSearchMode.USERNAME && value.length < 2)) {
                 mutableState.update { it.copy(searchResults = emptyList(), isSearching = false, searchHasMore = false, searchOffset = 0) }
                 return@launch
             }
             mutableState.update { it.copy(isSearching = true, searchError = null, searchResults = emptyList(), searchOffset = 0) }
             try {
-                val results = when (mode) {
-                    ProfileSearchMode.USERNAME -> profileRepository.searchProfiles(normalized, limit = 20, offset = 0)
-                    ProfileSearchMode.PHONE -> profileRepository.searchByPhone(normalized)
+                val results = if (mode == ProfileSearchMode.USERNAME) {
+                    profileRepository.searchProfiles(value, 20, 0)
+                } else {
+                    profileRepository.searchByPhone(value)
                 }
                 mutableState.update {
-                    it.copy(
-                        searchResults = results,
-                        searchOffset = results.size,
-                        searchHasMore = mode == ProfileSearchMode.USERNAME && results.size == 20,
-                        isSearching = false
-                    )
+                    it.copy(searchResults = results, searchOffset = results.size,
+                        searchHasMore = mode == ProfileSearchMode.USERNAME && results.size == 20, isSearching = false)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -153,14 +163,10 @@ class ProfileViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             mutableState.update { it.copy(isSearching = true, searchError = null) }
             try {
-                val next = profileRepository.searchProfiles(state.searchQuery, limit = 20, offset = state.searchOffset)
+                val next = profileRepository.searchProfiles(state.searchQuery, 20, state.searchOffset)
                 mutableState.update {
-                    it.copy(
-                        searchResults = it.searchResults + next,
-                        searchOffset = it.searchOffset + next.size,
-                        searchHasMore = next.size == 20,
-                        isSearching = false
-                    )
+                    it.copy(searchResults = it.searchResults + next, searchOffset = it.searchOffset + next.size,
+                        searchHasMore = next.size == 20, isSearching = false)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -173,26 +179,20 @@ class ProfileViewModel @Inject constructor(
     private fun save(block: suspend () -> Unit) {
         viewModelScope.launch {
             mutableState.update { it.copy(isSaving = true, error = null, message = null) }
-            try {
-                block()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                mutableState.update { it.copy(error = error.toUserMessage()) }
-            } finally {
-                mutableState.update { it.copy(isSaving = false) }
-            }
+            try { block() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { mutableState.update { it.copy(error = error.toUserMessage()) } }
+            finally { mutableState.update { it.copy(isSaving = false) } }
         }
     }
 
-    private fun requireUserId(): UUID =
-        mutableState.value.userId ?: throw IllegalStateException("No authenticated user session.")
+    private fun requireUserId(): UUID = mutableState.value.userId
+        ?: throw IllegalStateException("No authenticated user session.")
 
     private fun Exception.toUserMessage(): String = when {
         message?.contains("duplicate key", true) == true || message?.contains("unique", true) == true ->
             "That username is already taken."
-        message?.contains("network", true) == true ->
-            "Network request failed. Check your connection and retry."
+        message?.contains("network", true) == true -> "Network request failed. Check your connection and retry."
         else -> message?.takeIf { it.length in 1..180 } ?: "The profile request failed. Please retry."
     }
 }
