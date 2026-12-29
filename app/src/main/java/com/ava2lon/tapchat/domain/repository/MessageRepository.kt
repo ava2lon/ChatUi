@@ -9,4 +9,9 @@ interface MessageRepository{
  suspend fun loadOlderMessages(conversationId:String,cursorAt:Long,cursorId:UUID,limit:Int=50):List<MessageModel>
  suspend fun sendMessage(conversationId:String,body:String)
  suspend fun sendMessage(conversationId:String,body:String,clientMessageId:UUID,replyToMessageId:UUID?=null,forwardedFromMessageId:UUID?=null):UUID
+ suspend fun editMessage(messageId:UUID,body:String)
+ suspend fun deleteMessageForEveryone(messageId:UUID)
+ suspend fun deleteMessageForMe(messageId:UUID)
+ suspend fun setReaction(messageId:UUID,reaction:String)
+ suspend fun removeReaction(messageId:UUID,reaction:String)
 }
