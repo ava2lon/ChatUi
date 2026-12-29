@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.data.remote
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -10,6 +11,8 @@ import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+@Serializable
+private data class MessageReactionDto(@SerialName("message_id") val messageId:String,@SerialName("user_id") val userId:String,val reaction:String)
 @Serializable
 private data class ReceiptStatusDto(@SerialName("message_id") val messageId:String,@SerialName("delivered_count") val deliveredCount:Int,@SerialName("read_count") val readCount:Int,@SerialName("recipient_count") val recipientCount:Int)
 @Serializable
@@ -69,6 +72,14 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
  override suspend fun deleteMessageForMe(messageId:UUID) {
   val client=provider.client?:throw BackendUnavailableException()
   client.postgrest.rpc("delete_message_for_me",buildJsonObject { put("p_message_id",messageId.toString()) })
+ }
+ override suspend fun fetchReactions(messageIds:List<UUID>):List<RemoteMessageReaction> {
+  if(messageIds.isEmpty()) return emptyList()
+  require(messageIds.size<=100)
+  val client=provider.client?:throw BackendUnavailableException()
+  return client.postgrest.from("message_reactions").select(Columns.list("message_id","user_id","reaction")) {
+   filter { isIn("message_id",messageIds.map(UUID::toString)) }
+  }.decodeList<MessageReactionDto>().map { RemoteMessageReaction(UUID.fromString(it.messageId),UUID.fromString(it.userId),it.reaction) }
  }
  override suspend fun setReaction(messageId:UUID,reaction:String) {
   require(reaction.isNotBlank() && reaction.length<=16) { "Reaction must contain 1 to 16 characters." }
