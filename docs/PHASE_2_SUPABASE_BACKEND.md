@@ -21,7 +21,7 @@ Existing resources that must be preserved:
 
 The existing `profiles` table has `id`, `username`, `display_name`, `avatar_path`, `created_at`, and `updated_at`. It does not contain phone numbers. A read-only data check found 2 existing profile rows and **both have `username IS NULL`**. The migration preserves these records and leaves username selection to the account owners; it does not invent usernames. One existing device push-token record was found. No existing data was changed.
 
-The repository did not contain the 29 historical migration source files. This is a hard deployment gate: the new migration is explicitly marked prepared-only until remote migration history and the repository baseline are reconciled. Do not run `supabase db push` against production yet.
+The repository did not contain the 30 historical migration source files. This is a hard deployment gate: the new migration is explicitly marked prepared-only until remote migration history and the repository baseline are reconciled. Do not run `supabase db push` against production yet.
 
 ## 2. Implemented in the feature branch
 
