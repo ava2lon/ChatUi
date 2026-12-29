@@ -2,7 +2,7 @@ package com.ava2lon.tapchat.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ava2lon.tapchat.data.repository.BackendUnavailableException
+import com.ava2lon.tapchat.data.remote.BackendUnavailableException
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
