@@ -1,4 +1,4 @@
--- PREPARED ONLY. Do not deploy until the 29 remote migrations are reconciled locally.
+-- PREPARED ONLY. Do not deploy until the 30 remote migrations are reconciled locally.
 -- Additive account foundation. Existing conversations/messages/status/push/media remain intact.
 begin;
 
