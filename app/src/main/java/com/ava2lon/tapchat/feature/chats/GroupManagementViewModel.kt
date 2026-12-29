@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 
 data class GroupManagementUiState(
     val members: List<GroupMember> = emptyList(),
+    val myRole: String? = null,
     val title: String = "",
     val description: String = "",
     val newMemberId: String = "",
@@ -84,6 +85,11 @@ class GroupManagementViewModel @Inject constructor(
     fun removeMember(userId: String) = action("Member removed.") { repository.removeGroupMember(conversationId, userId) }
     fun setAdmin(userId: String, isAdmin: Boolean) = action(if (isAdmin) "Administrator promoted." else "Administrator role removed.") {
         repository.setGroupMemberAdmin(conversationId, userId, isAdmin)
+    }
+    fun transferOwnership() {
+        val id = _uiState.value.newMemberId.trim()
+        if (id.isBlank()) return
+        action("Group ownership transferred.") { repository.transferGroupOwnership(conversationId, id) }
     }
     fun saveMetadata() {
         val title = _uiState.value.title.trim()
