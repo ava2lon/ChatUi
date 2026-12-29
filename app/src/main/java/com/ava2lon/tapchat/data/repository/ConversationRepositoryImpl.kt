@@ -3,6 +3,7 @@ import com.ava2lon.tapchat.data.local.ConversationLocalDataSource
 import com.ava2lon.tapchat.data.remote.ConversationRemoteDataSource
 import com.ava2lon.tapchat.database.Conversation
 import com.ava2lon.tapchat.domain.model.ConversationSummary
+import com.ava2lon.tapchat.domain.model.GroupMember
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
@@ -22,6 +23,10 @@ class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,p
   local.insert(Conversation(id=id,title=title,isGroup=true,updatedAt=System.currentTimeMillis(),createdAt=System.currentTimeMillis(),description=description))
   return id.toString()
  }
+ override suspend fun getGroupMembers(conversationId:String):List<GroupMember> =
+  remote.listGroupMembers(UUID.fromString(conversationId)).map {
+   GroupMember(it.user_id,it.username,it.display_name,it.role,it.joined_at)
+  }
  override suspend fun addGroupMember(conversationId:String,userId:String)=remote.addGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
  override suspend fun removeGroupMember(conversationId:String,userId:String)=remote.removeGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
  override suspend fun setGroupMemberAdmin(conversationId:String,userId:String,isAdmin:Boolean)=remote.setGroupMemberAdmin(UUID.fromString(conversationId),UUID.fromString(userId),isAdmin)
