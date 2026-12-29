@@ -84,6 +84,20 @@ jobs:
             exit 1
           fi
 
+      - name: Apply Phase 3 messaging migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261229170000_phase3_messaging_engine.sql
+
+      - name: Run Phase 3 messaging pgTAP checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_messaging.test.sql)"
+          printf '%s\\n' "$output"
+          if grep -Eq '^[[:space:]]*not ok' <<<"$output"; then
+            echo "Phase 3 pgTAP reported failed assertions."
+            exit 1
+          fi
+
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
