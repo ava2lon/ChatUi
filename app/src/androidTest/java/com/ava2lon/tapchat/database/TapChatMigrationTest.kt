@@ -53,13 +53,13 @@ class TapChatMigrationTest {
             FOREIGN KEY(message_id) REFERENCES messages(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
         sqlite.execSQL("CREATE INDEX index_attachment_metadata_message_id ON attachment_metadata(message_id)")
         sqlite.execSQL("INSERT INTO user_profiles(user_id,display_name,phone_number,created_at,is_online,updated_at) VALUES(?,?,?,?,?,?)",
-            arrayOf(userId.toString(), "Migration User", "", 1L, 0, 1L))
+            arrayOf<Any>(userId.toString(), "Migration User", "", 1L, 0, 1L))
         sqlite.execSQL("INSERT INTO conversations(id,title,isGroup,updated_at,created_at) VALUES(?,?,?,?,?)",
-            arrayOf(conversationId.toString(), "Existing chat", 0, 2L, 1L))
+            arrayOf<Any>(conversationId.toString(), "Existing chat", 0, 2L, 1L))
         sqlite.execSQL("INSERT INTO conversation_participants(conversation_id,user_id,joined_at) VALUES(?,?,?)",
-            arrayOf(conversationId.toString(), userId.toString(), 1L))
+            arrayOf<Any>(conversationId.toString(), userId.toString(), 1L))
         sqlite.execSQL("INSERT INTO messages(id,conversation_id,sender_id,direction,status,body,created_at) VALUES(?,?,?,?,?,?,?)",
-            arrayOf(messageId.toString(), conversationId.toString(), userId.toString(), "Sent", "Sent", "keep this message", 3L))
+            arrayOf<Any>(messageId.toString(), conversationId.toString(), userId.toString(), "Sent", "Sent", "keep this message", 3L))
         sqlite.version = 2
         sqlite.close()
 
