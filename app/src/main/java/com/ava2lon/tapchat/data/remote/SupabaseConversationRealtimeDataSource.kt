@@ -1,4 +1,6 @@
 package com.ava2lon.tapchat.data.remote
+
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.realtime
@@ -6,26 +8,73 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class ConversationTypingEvent(val userId: UUID, val isTyping: Boolean)
+
 @Singleton
-class SupabaseConversationRealtimeDataSource @Inject constructor(private val provider:SupabaseClientProvider) {
- fun observe(conversationId:UUID):Flow<Unit> = flow {
-  val client=provider.client?:throw BackendUnavailableException()
-  val channel=client.realtime.channel("conversation:$conversationId"){isPrivate=true}
-  try {
-   channel.subscribe(blockUntilSubscribed=true)
-   emit(Unit)
-   emitAll(merge(
-    channel.broadcastFlow<JsonObject>("INSERT"),
-    channel.broadcastFlow<JsonObject>("UPDATE"),
-    channel.broadcastFlow<JsonObject>("DELETE")
-   ).map{Unit})
-  } finally {
-   runCatching { client.realtime.removeChannel(channel) }
-  }
- }
+class SupabaseConversationRealtimeDataSource @Inject constructor(
+    private val provider: SupabaseClientProvider
+) {
+    fun observe(conversationId: UUID): Flow<Unit> = flow {
+        val client = provider.client ?: throw BackendUnavailableException()
+        val channel = client.realtime.channel("conversation:$conversationId") { isPrivate = true }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            emit(Unit)
+            emitAll(
+                merge(
+                    channel.broadcastFlow<JsonObject>("INSERT"),
+                    channel.broadcastFlow<JsonObject>("UPDATE"),
+                    channel.broadcastFlow<JsonObject>("DELETE")
+                ).map { Unit }
+            )
+        } finally {
+            runCatching { client.realtime.removeChannel(channel) }
+        }
+    }
+
+    fun observeTyping(conversationId: UUID): Flow<ConversationTypingEvent> = flow {
+        val client = provider.client ?: throw BackendUnavailableException()
+        val ownUserId = client.auth.currentSessionOrNull()?.user?.id
+        val channel = client.realtime.channel("conversation:$conversationId") { isPrivate = true }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            emitAll(
+                channel.broadcastFlow<JsonObject>("typing").mapNotNull { payload ->
+                    val userId = payload["user_id"]?.jsonPrimitive?.contentOrNull
+                        ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                    val isTyping = payload["is_typing"]?.jsonPrimitive?.booleanOrNull
+                    if (userId == null || userId.toString() == ownUserId || isTyping == null) {
+                        null
+                    } else {
+                        ConversationTypingEvent(userId, isTyping)
+                    }
+                }
+            )
+        } finally {
+            runCatching { client.realtime.removeChannel(channel) }
+        }
+    }
+
+    suspend fun setTypingStatus(conversationId: UUID, isTyping: Boolean) {
+        val client = provider.client ?: throw BackendUnavailableException()
+        client.postgrest.rpc(
+            "broadcast_typing_status",
+            buildJsonObject {
+                put("p_conversation_id", conversationId.toString())
+                put("p_is_typing", isTyping)
+            }
+        )
+    }
 }
