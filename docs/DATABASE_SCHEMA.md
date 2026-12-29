@@ -1,7 +1,7 @@
 # TapChat Database Schema — Phase 2
 
 **Migration:** `supabase/migrations/20261229120000_phase2_account_security.sql`  
-**State:** Prepared only; not deployed. The existing production migration ledger has 29 records whose source files are not in this repository. Do not run production `db push` until baseline parity is resolved.
+**State:** Prepared only; not deployed. The existing production migration ledger has 30 records whose source files are not in this repository. Do not run production `db push` until baseline parity is resolved.
 
 ## Existing tables preserved
 
