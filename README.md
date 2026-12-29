@@ -9,7 +9,7 @@ TapChat is a native Android messaging application built with Kotlin and Jetpack 
 | Android Gradle Plugin | 9.0.0 |
 | Gradle Wrapper | 9.1.0 |
 | Kotlin / Compose compiler plugin | 2.4.0 |
-| Hilt | 2.57.1 |
+| Hilt | 2.61 |
 | Supabase Kotlin SDK | 3.8.0 |
 | Ktor | 3.5.1 |
 | Room | 2.8.5 |
