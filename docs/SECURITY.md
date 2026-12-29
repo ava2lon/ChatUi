@@ -52,4 +52,4 @@ Supabase Security Advisor reported leaked-password protection disabled. Verify a
 
 ## Deployment gate
 
-The 29 remote migration records have no matching migration source files in this repository. The Phase 2 migration is marked prepared-only. Do not apply it to production until the full remote schema/migration baseline is reconciled and the migration passes tests against an isolated clone.
+The 30 remote migration records have no matching migration source files in this repository. The Phase 2 migration is marked prepared-only. Do not apply it to production until the full remote schema/migration baseline is reconciled and the migration passes tests against an isolated clone.
