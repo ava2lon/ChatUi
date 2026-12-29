@@ -396,7 +396,7 @@ begin
     request_count=case when private.phone_discovery_limits.window_started_at<now()-interval '1 hour'
       then 1 else private.phone_discovery_limits.request_count+1 end
   returning request_count into v_count;
-  if v_count>30 then return; end if;
+  if v_count>30 then raise exception 'Phone discovery rate limit exceeded' using errcode='P0001'; end if;
   return query
   select p.id,p.username,p.display_name,
     case when coalesce(s.profile_photo_visibility,'everyone')='everyone' then p.avatar_path else null end
