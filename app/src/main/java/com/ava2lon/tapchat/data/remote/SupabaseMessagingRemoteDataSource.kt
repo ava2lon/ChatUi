@@ -54,6 +54,37 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
    put("p_message_ids",kotlinx.serialization.json.buildJsonArray{messageIds.forEach{add(it.toString())}})
   })
  }
+ override suspend fun editMessage(messageId:UUID,body:String) {
+  require(body.isNotBlank() && body.length<=10000) { "Message must contain 1 to 10000 characters." }
+  val client=provider.client?:throw BackendUnavailableException()
+  client.postgrest.rpc("edit_message",buildJsonObject {
+   put("p_message_id",messageId.toString())
+   put("p_body",body)
+  })
+ }
+ override suspend fun deleteMessageForEveryone(messageId:UUID) {
+  val client=provider.client?:throw BackendUnavailableException()
+  client.postgrest.rpc("delete_message_for_everyone",buildJsonObject { put("p_message_id",messageId.toString()) })
+ }
+ override suspend fun deleteMessageForMe(messageId:UUID) {
+  val client=provider.client?:throw BackendUnavailableException()
+  client.postgrest.rpc("delete_message_for_me",buildJsonObject { put("p_message_id",messageId.toString()) })
+ }
+ override suspend fun setReaction(messageId:UUID,reaction:String) {
+  require(reaction.isNotBlank() && reaction.length<=16) { "Reaction must contain 1 to 16 characters." }
+  val client=provider.client?:throw BackendUnavailableException()
+  client.postgrest.rpc("set_message_reaction",buildJsonObject {
+   put("p_message_id",messageId.toString())
+   put("p_reaction",reaction)
+  })
+ }
+ override suspend fun removeReaction(messageId:UUID,reaction:String) {
+  val client=provider.client?:throw BackendUnavailableException()
+  client.postgrest.rpc("remove_message_reaction",buildJsonObject {
+   put("p_message_id",messageId.toString())
+   put("p_reaction",reaction)
+  })
+ }
  override suspend fun fetchOlderMessages(conversationId:UUID,beforeAt:Long,beforeId:UUID,limit:Int):List<RemoteMessage>{
   require(limit in 1..100)
   val client=provider.client?:throw BackendUnavailableException()
