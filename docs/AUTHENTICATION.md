@@ -3,7 +3,7 @@
 ## Provider and SDK
 
 - Provider: Supabase Auth.
-- Android SDK line: Supabase Kotlin 3.6.0 (stable), with Ktor 3.4.3.
+- Android SDK line: Supabase Kotlin 3.8.0, with Ktor 3.5.1.
 - Auth methods: email registration, email/password login, email confirmation pending state, password reset, password update and sign-out.
 - Passwords are never copied into application tables or Room.
 
