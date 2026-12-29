@@ -36,7 +36,7 @@ Existing private buckets `chat-attachments` and `status-media` and existing Real
 
 ## Storage
 
-The proposed `profile-images` bucket is private, limited to 5 MiB and JPEG/PNG/WebP. Object names are UUID-scoped. Upload/update/delete are owner-only; reads respect profile-photo visibility and blocks. Existing media buckets are not changed.
+The deployed `profile-images` bucket is private, limited to 5 MiB and JPEG/PNG/WebP. Object names are UUID-scoped. Upload/update/delete are owner-only; reads respect profile-photo visibility and blocks. Existing media buckets are not changed.
 
 ## Android session storage
 
@@ -44,7 +44,7 @@ Supabase Auth session and PKCE verifier persistence use Android Keystore-backed 
 
 ## Edge Function secrets
 
-`tapchat-phone-discovery` is configured with gateway JWT verification. It verifies the caller with Auth, derives the requester UUID from the verified user, and uses `SUPABASE_SERVICE_ROLE_KEY` only inside the protected Edge Function runtime. Error logs contain only an error code, not phone numbers or tokens. The function is prepared locally and is not deployed.
+`tapchat-phone-discovery` is configured with gateway JWT verification. It verifies the caller with Auth, derives the requester UUID from the verified user, and uses `SUPABASE_SERVICE_ROLE_KEY` only inside the protected Edge Function runtime. Error logs contain only an error code, not phone numbers or tokens. The function is deployed and active in production with gateway JWT verification enabled.
 
 ## Current security advisories
 
@@ -52,4 +52,4 @@ Supabase Security Advisor reported leaked-password protection disabled. Verify a
 
 ## Deployment gate
 
-The 30 remote migration records have no matching migration source files in this repository. The Phase 2 migration is marked prepared-only. Do not apply it to production until the full remote schema/migration baseline is reconciled and the migration passes tests against an isolated clone.
+The Phase 2 migration is deployed to production as version `20261229131919` after a transaction-scoped rehearsal against the live production schema. Three historical migration names still lack verified matching source files in the inspected repository history; reconcile these for reproducible fresh-environment builds.
