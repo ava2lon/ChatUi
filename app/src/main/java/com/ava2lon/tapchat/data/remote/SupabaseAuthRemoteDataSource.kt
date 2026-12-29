@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.data.remote
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import io.github.jan.supabase.auth.OtpType
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
