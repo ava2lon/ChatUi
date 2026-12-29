@@ -1,127 +1,193 @@
 package com.ava2lon.tapchat.feature.chats
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.ava2lon.tapchat.domain.repository.MessageRepository
-import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
 import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
-import java.util.UUID
+import com.ava2lon.tapchat.domain.repository.ConversationRepository
+import com.ava2lon.tapchat.domain.repository.MessageRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.retryWhen
 import kotlin.random.Random
+
 @HiltViewModel
 class ChatViewModel @Inject constructor(
- savedStateHandle:SavedStateHandle,
- private val repository:MessageRepository,
- private val conversationRepository:ConversationRepository,
- private val realtime:SupabaseConversationRealtimeDataSource,
- private val syncScheduler:MessageSyncScheduler
-):ViewModel(){
- private val conversationId=savedStateHandle.get<String>("conversationId").orEmpty()
- private val draft=MutableStateFlow("")
- private val sending=MutableStateFlow(false)
- private val loadingOlder=MutableStateFlow(false)
- private val error=MutableStateFlow<String?>(null)
- private val otherUserTyping=MutableStateFlow(false)
- private var typingStopJob:Job?=null
- private var typingExpiryJob:Job?=null
- private var typingActive=false
- private val messages=repository.getMessages(conversationId)
- init { syncScheduler.enqueue(); viewModelScope.launch {
-  runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
-  runCatching {
-   realtime.observe(UUID.fromString(conversationId))
-    .retryWhen { _, attempt ->
-     val exponent=attempt.coerceAtMost(5).toInt()
-     val baseDelay=1_000L*(1L shl exponent)
-     delay(baseDelay+Random.nextLong(0L,(baseDelay/4).coerceAtLeast(1L)))
-     true
+    savedStateHandle: SavedStateHandle,
+    private val repository: MessageRepository,
+    private val conversationRepository: ConversationRepository,
+    private val realtime: SupabaseConversationRealtimeDataSource,
+    private val syncScheduler: MessageSyncScheduler
+) : ViewModel() {
+    private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
+    private val draft = MutableStateFlow("")
+    private val sending = MutableStateFlow(false)
+    private val loadingOlder = MutableStateFlow(false)
+    private val error = MutableStateFlow<String?>(null)
+    private val otherUserTyping = MutableStateFlow(false)
+    private val otherUserOnline = MutableStateFlow(false)
+    private var typingStopJob: Job? = null
+    private var typingExpiryJob: Job? = null
+    private var typingActive = false
+    private val messages = repository.getMessages(conversationId)
+
+    init {
+        syncScheduler.enqueue()
+        viewModelScope.launch {
+            runCatching {
+                repository.syncLatestMessages(conversationId)
+                conversationRepository.markAsRead(conversationId)
+            }
+            runCatching {
+                realtime.observe(UUID.fromString(conversationId))
+                    .retryWhen { _, attempt ->
+                        val exponent = attempt.coerceAtMost(5).toInt()
+                        val baseDelay = 1_000L * (1L shl exponent)
+                        delay(baseDelay + Random.nextLong(0L, (baseDelay / 4).coerceAtLeast(1L)))
+                        true
+                    }
+                    .collect {
+                        runCatching {
+                            repository.syncLatestMessages(conversationId)
+                            conversationRepository.markAsRead(conversationId)
+                        }
+                    }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                realtime.observeTyping(UUID.fromString(conversationId))
+                    .retryWhen { _, attempt ->
+                        val exponent = attempt.coerceAtMost(5).toInt()
+                        val baseDelay = 1_000L * (1L shl exponent)
+                        delay(baseDelay + Random.nextLong(0L, (baseDelay / 4).coerceAtLeast(1L)))
+                        true
+                    }
+                    .collect { event ->
+                        typingExpiryJob?.cancel()
+                        otherUserTyping.value = event.isTyping
+                        if (event.isTyping) {
+                            typingExpiryJob = viewModelScope.launch {
+                                delay(4_000)
+                                otherUserTyping.value = false
+                            }
+                        }
+                    }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                realtime.observePresence(UUID.fromString(conversationId))
+                    .retryWhen { _, attempt ->
+                        val exponent = attempt.coerceAtMost(5).toInt()
+                        val baseDelay = 1_000L * (1L shl exponent)
+                        delay(baseDelay + Random.nextLong(0L, (baseDelay / 4).coerceAtLeast(1L)))
+                        true
+                    }
+                    .collect { online -> otherUserOnline.value = online }
+            }.onFailure {
+                otherUserOnline.value = false
+            }
+        }
     }
-    .collect {
-     runCatching { repository.syncLatestMessages(conversationId); conversationRepository.markAsRead(conversationId) }
+
+    private val coreUiState = combine(messages, draft, sending, error, loadingOlder) {
+            items, text, isSending, messageError, isLoadingOlder ->
+        ChatScreenUiState(
+            conversationId = conversationId,
+            messages = items,
+            draft = text,
+            isSending = isSending,
+            error = messageError,
+            isLoadingOlder = isLoadingOlder
+        )
     }
-  }
- } }
- viewModelScope.launch {
-  runCatching {
-   realtime.observeTyping(UUID.fromString(conversationId))
-    .retryWhen { _, attempt ->
-     val exponent=attempt.coerceAtMost(5).toInt()
-     val baseDelay=1_000L*(1L shl exponent)
-     delay(baseDelay+Random.nextLong(0L,(baseDelay/4).coerceAtLeast(1L)))
-     true
+
+    private val typingUiState = combine(coreUiState, otherUserTyping) { state, isTyping ->
+        state.copy(isOtherUserTyping = isTyping)
     }
-    .collect { event ->
-     typingExpiryJob?.cancel()
-     otherUserTyping.value=event.isTyping
-     if(event.isTyping) {
-      typingExpiryJob=viewModelScope.launch {
-       delay(4_000)
-       otherUserTyping.value=false
-      }
-     }
+
+    val uiState = combine(typingUiState, otherUserOnline) { state, isOnline ->
+        state.copy(isOtherUserOnline = isOnline)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ChatScreenUiState(conversationId)
+    )
+
+    fun loadOlderMessages() {
+        val oldest = uiState.value.messages.firstOrNull() ?: return
+        if (loadingOlder.value) return
+        viewModelScope.launch {
+            loadingOlder.value = true
+            try {
+                repository.loadOlderMessages(conversationId, oldest.createdAt, oldest.messageId, 50)
+            } catch (exception: Exception) {
+                error.value = exception.message ?: "Older messages could not be loaded."
+            } finally {
+                loadingOlder.value = false
+            }
+        }
     }
-  }
- }
- val uiState=combine(messages,draft,sending,error,loadingOlder,otherUserTyping){items,text,isSending,messageError,isLoadingOlder,isTyping->
-  ChatScreenUiState(conversationId,items,text,isSending,messageError,isLoadingOlder,isTyping)
- }.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5_000),ChatScreenUiState(conversationId))
- fun loadOlderMessages(){
-  val oldest=uiState.value.messages.firstOrNull()?:return
-  if(loadingOlder.value)return
-  viewModelScope.launch{
-   loadingOlder.value=true
-   try{repository.loadOlderMessages(conversationId,oldest.createdAt,oldest.messageId,50)}
-   catch(e:Exception){error.value=e.message?: "Older messages could not be loaded."}
-   finally{loadingOlder.value=false}
-  }
- }
- fun onDraftChanged(value:String){
-  draft.value=value
-  error.value=null
-  if(value.isBlank()) {
-   stopTyping()
-  } else {
-   if(!typingActive) {
-    typingActive=true
-    viewModelScope.launch {
-     runCatching { realtime.setTypingStatus(UUID.fromString(conversationId),true) }
+
+    fun onDraftChanged(value: String) {
+        draft.value = value
+        error.value = null
+        if (value.isBlank()) {
+            stopTyping()
+        } else {
+            if (!typingActive) {
+                typingActive = true
+                viewModelScope.launch {
+                    runCatching {
+                        realtime.setTypingStatus(UUID.fromString(conversationId), true)
+                    }
+                }
+            }
+            typingStopJob?.cancel()
+            typingStopJob = viewModelScope.launch {
+                delay(2_500)
+                stopTyping()
+            }
+        }
     }
-   }
-   typingStopJob?.cancel()
-   typingStopJob=viewModelScope.launch {
-    delay(2_500)
-    stopTyping()
-   }
-  }
- }
- private fun stopTyping(){
-  typingStopJob?.cancel()
-  typingStopJob=null
-  if(!typingActive)return
-  typingActive=false
-  viewModelScope.launch {
-   runCatching { realtime.setTypingStatus(UUID.fromString(conversationId),false) }
-  }
- }
- fun send(){
-  val body=draft.value.trim()
-  if(body.isEmpty()||sending.value)return
-  viewModelScope.launch{
-   stopTyping()
-   sending.value=true;error.value=null
-   try{repository.sendMessage(conversationId,body);draft.value=""}
-   catch(e:Exception){error.value=e.message?: "Message could not be sent."}
-   finally{sending.value=false}
-  }
- }
+
+    private fun stopTyping() {
+        typingStopJob?.cancel()
+        typingStopJob = null
+        if (!typingActive) return
+        typingActive = false
+        viewModelScope.launch {
+            runCatching {
+                realtime.setTypingStatus(UUID.fromString(conversationId), false)
+            }
+        }
+    }
+
+    fun send() {
+        val body = draft.value.trim()
+        if (body.isEmpty() || sending.value) return
+        viewModelScope.launch {
+            stopTyping()
+            sending.value = true
+            error.value = null
+            try {
+                repository.sendMessage(conversationId, body)
+                draft.value = ""
+            } catch (exception: Exception) {
+                error.value = exception.message ?: "Message could not be sent."
+            } finally {
+                sending.value = false
+            }
+        }
+    }
 }
