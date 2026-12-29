@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.domain.model.GroupMember
+import com.ava2lon.tapchat.domain.model.PublicProfileModel
+import com.ava2lon.tapchat.domain.repository.ProfileRepository
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -12,13 +14,17 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 data class GroupManagementUiState(
     val members: List<GroupMember> = emptyList(),
     val myRole: String? = null,
     val title: String = "",
     val description: String = "",
-    val newMemberId: String = "",
+    val memberSearchQuery: String = "",
+    val searchResults: List<PublicProfileModel> = emptyList(),
+    val isSearching: Boolean = false,
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
     val error: String? = null,
@@ -29,12 +35,15 @@ data class GroupManagementUiState(
 class GroupManagementViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: ConversationRepository,
+    private val profileRepository: ProfileRepository,
     private val provider: SupabaseClientProvider
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
     private val myUserId = provider.client?.auth?.currentSessionOrNull()?.user?.id
     private val _uiState = MutableStateFlow(GroupManagementUiState())
     val uiState = _uiState.asStateFlow()
+
+    private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -59,7 +68,23 @@ class GroupManagementViewModel @Inject constructor(
 
     fun onTitleChanged(value: String) { _uiState.value = _uiState.value.copy(title = value) }
     fun onDescriptionChanged(value: String) { _uiState.value = _uiState.value.copy(description = value) }
-    fun onNewMemberIdChanged(value: String) { _uiState.value = _uiState.value.copy(newMemberId = value) }
+    fun searchMembers(value: String) {
+        searchJob?.cancel()
+        _uiState.value = _uiState.value.copy(memberSearchQuery = value, searchResults = emptyList())
+        if (value.trim().length < 2) return
+        searchJob = viewModelScope.launch {
+            delay(300)
+            _uiState.value = _uiState.value.copy(isSearching = true)
+            runCatching { profileRepository.searchProfiles(value.trim(), 20, 0) }
+                .onSuccess { results ->
+                    _uiState.value = _uiState.value.copy(
+                        searchResults = results.filterNot { candidate -> _uiState.value.members.any { it.userId == candidate.userId.toString() } },
+                        isSearching = false
+                    )
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(isSearching = false, error = it.message ?: "Member search failed.") }
+        }
+    }
 
     private fun action(success: String, block: suspend () -> Unit) {
         if (_uiState.value.isBusy) return
@@ -76,20 +101,18 @@ class GroupManagementViewModel @Inject constructor(
         }
     }
 
-    fun addMember() {
-        val id = _uiState.value.newMemberId.trim()
-        if (id.isBlank()) return
-        action("Member added.") { repository.addGroupMember(conversationId, id) }
+    fun addMember(userId: String) {
+        action("Member added.") {
+            repository.addGroupMember(conversationId, userId)
+            _uiState.value = _uiState.value.copy(searchResults = emptyList(), memberSearchQuery = "")
+        }
     }
     fun removeMember(userId: String) = action("Member removed.") { repository.removeGroupMember(conversationId, userId) }
     fun setAdmin(userId: String, isAdmin: Boolean) = action(if (isAdmin) "Administrator promoted." else "Administrator role removed.") {
         repository.setGroupMemberAdmin(conversationId, userId, isAdmin)
     }
-    fun transferOwnership() {
-        val id = _uiState.value.newMemberId.trim()
-        if (id.isBlank()) return
-        action("Group ownership transferred.") { repository.transferGroupOwnership(conversationId, id) }
-    }
+    fun transferOwnership(userId: String) =
+        action("Group ownership transferred.") { repository.transferGroupOwnership(conversationId, userId) }
     fun saveMetadata() {
         val title = _uiState.value.title.trim()
         if (title.isBlank()) {
