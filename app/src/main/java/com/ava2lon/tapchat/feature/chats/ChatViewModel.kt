@@ -113,16 +113,18 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private val coreUiState = combine(messages, draft, sending, error, loadingOlder, reactions) {
-            items, text, isSending, messageError, isLoadingOlder, reactionCounts ->
+    private val messagesWithReactions = combine(messages, reactions) { items, reactionCounts -> items to reactionCounts }
+
+    private val coreUiState = combine(messagesWithReactions, draft, sending, error, loadingOlder) {
+            messageData, text, isSending, messageError, isLoadingOlder ->
         ChatScreenUiState(
             conversationId = conversationId,
-            messages = items,
+            messages = messageData.first,
             draft = text,
             isSending = isSending,
             error = messageError,
             isLoadingOlder = isLoadingOlder,
-            reactions = reactionCounts
+            reactions = messageData.second
         )
     }
 
