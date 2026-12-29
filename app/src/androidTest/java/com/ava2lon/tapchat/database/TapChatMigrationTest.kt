@@ -75,11 +75,11 @@ class TapChatMigrationTest {
                 assertEquals(messageId.toString(), it.getString(1))
             }
             val receiptTable = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='message_receipts'")
-            receiptTable.use { assertEquals(true, it.moveToFirst()) }
+            receiptTable.use { assertTrue(it.moveToFirst()) }
             val reactionTable = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='message_reactions'")
-            reactionTable.use { assertEquals(true, it.moveToFirst()) }
+            reactionTable.use { assertTrue(it.moveToFirst()) }
             val count = db.query("SELECT COUNT(*) FROM conversation_participants")
-            count.use { assertEquals(true, it.moveToFirst()); assertEquals(1, it.getInt(0)) }
+            count.use { assertTrue(it.moveToFirst()); assertEquals(1, it.getInt(0)) }
         } finally {
             database.close()
             context.deleteDatabase(name)
