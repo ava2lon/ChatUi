@@ -1,0 +1,1 @@
+# Realtime synchronization\n\nPrivate channels use conversation:<uuid>. RLS checks active membership. Treat events as invalidation signals; PostgreSQL remains authoritative. Reconcile with cursor pagination after subscribe and reconnect. Typing/presence are ephemeral Broadcast/Presence events and must expire client-side.\n

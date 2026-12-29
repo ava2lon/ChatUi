@@ -1,0 +1,18 @@
+begin;
+select plan(14);
+select has_table('public','message_receipts','message receipts table exists');
+select has_table('public','message_reactions','message reactions table exists');
+select has_table('public','conversation_settings','participant settings table exists');
+select has_table('public','message_user_deletions','per-user tombstones exist');
+select ok((select relrowsecurity from pg_class where oid='public.message_receipts'::regclass),'receipt RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.message_reactions'::regclass),'reaction RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.conversation_settings'::regclass),'settings RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.message_user_deletions'::regclass),'deletion RLS enabled');
+select has_function('public','start_direct_conversation',array['uuid'],'direct conversation RPC exists');
+select has_function('public','create_group_conversation',array['text','text','uuid[]'],'group creation RPC exists');
+select has_function('public','send_message_v2',array['uuid','uuid','text','uuid','uuid'],'idempotent send RPC exists');
+select has_function('public','acknowledge_message_delivery',array['uuid'],'delivery RPC exists');
+select has_function('public','mark_conversation_read',array['uuid'],'read RPC exists');
+select ok(not has_table_privilege('authenticated','public.message_receipts','INSERT'),'clients cannot forge receipts');
+select * from finish();
+rollback;

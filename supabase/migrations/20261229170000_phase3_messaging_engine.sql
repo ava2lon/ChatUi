@@ -1,0 +1,276 @@
+-- TapChat Phase 3 additive schema. Reuses conversation_members and messages.
+begin;
+alter table public.conversations add column if not exists description text, add column if not exists avatar_url text, add column if not exists last_message_id uuid, add column if not exists last_message_at timestamptz, add column if not exists direct_pair_key text;
+alter table public.conversation_members add column if not exists is_active boolean not null default true, add column if not exists muted_until timestamptz, add column if not exists archived_at timestamptz, add column if not exists pinned_at timestamptz;
+alter table public.messages add column if not exists updated_at timestamptz, add column if not exists forwarded_from_message_id uuid;
+do $$ begin
+ if not exists(select 1 from pg_constraint where conname='messages_forwarded_from_message_id_fkey') then
+  alter table public.messages add constraint messages_forwarded_from_message_id_fkey foreign key(forwarded_from_message_id) references public.messages(id) on delete set null;
+ end if;
+ if not exists(select 1 from pg_constraint where conname='conversations_last_message_id_fkey') then
+  alter table public.conversations add constraint conversations_last_message_id_fkey foreign key(last_message_id) references public.messages(id) on delete set null;
+ end if;
+ if not exists(select 1 from pg_constraint where conname='conversation_members_role_phase3_check') then
+  alter table public.conversation_members drop constraint if exists conversation_members_role_check;
+  alter table public.conversation_members add constraint conversation_members_role_phase3_check check(role in ('owner','admin','member'));
+ end if;
+end $$;
+create unique index if not exists conversations_direct_pair_key_uidx on public.conversations(direct_pair_key) where kind='direct' and direct_pair_key is not null;
+create index if not exists conversations_last_message_at_idx on public.conversations(last_message_at desc,id desc);
+create index if not exists conversation_members_active_user_idx on public.conversation_members(user_id,conversation_id) where is_active;
+create index if not exists messages_conversation_cursor_idx on public.messages(conversation_id,created_at desc,id desc);
+create table if not exists public.message_receipts(
+ id uuid primary key default gen_random_uuid(), message_id uuid not null references public.messages(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade, delivered_at timestamptz, read_at timestamptz,
+ created_at timestamptz not null default now(), unique(message_id,user_id),
+ check(read_at is null or delivered_at is not null));
+create index if not exists message_receipts_user_read_idx on public.message_receipts(user_id,read_at,message_id);
+create table if not exists public.message_reactions(
+ id uuid primary key default gen_random_uuid(), message_id uuid not null references public.messages(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade, reaction text not null check(char_length(reaction) between 1 and 16),
+ created_at timestamptz not null default now(), unique(message_id,user_id));
+create index if not exists message_reactions_message_idx on public.message_reactions(message_id,created_at);
+create table if not exists public.message_user_deletions(
+ message_id uuid not null references public.messages(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade, deleted_at timestamptz not null default now(),
+ primary key(message_id,user_id));
+create table if not exists public.conversation_settings(
+ conversation_id uuid not null references public.conversations(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade, muted_until timestamptz, archived_at timestamptz,
+ pinned_at timestamptz, notifications_enabled boolean not null default true,
+ notification_preferences jsonb not null default '{"messages":true,"mentions":true}'::jsonb check(jsonb_typeof(notification_preferences)='object'),
+ updated_at timestamptz not null default now(), primary key(conversation_id,user_id));
+create index if not exists conversation_settings_user_pinned_idx on public.conversation_settings(user_id,pinned_at desc,archived_at);
+alter table public.message_receipts enable row level security;
+alter table public.message_reactions enable row level security;
+alter table public.message_user_deletions enable row level security;
+alter table public.conversation_settings enable row level security;
+create policy "Participants read message receipts" on public.message_receipts for select to authenticated using(exists(select 1 from public.messages m where m.id=message_id and private.is_conversation_member(m.conversation_id)));
+create policy "Participants read message reactions" on public.message_reactions for select to authenticated using(exists(select 1 from public.messages m where m.id=message_id and private.is_conversation_member(m.conversation_id)));
+create policy "Users read own message deletions" on public.message_user_deletions for select to authenticated using(user_id=(select auth.uid()));
+create policy "Users read own conversation settings" on public.conversation_settings for select to authenticated using(user_id=(select auth.uid()) and private.is_conversation_member(conversation_id));
+revoke all on public.message_receipts,public.message_reactions,public.message_user_deletions,public.conversation_settings from anon,authenticated;
+grant select on public.message_receipts,public.message_reactions,public.message_user_deletions,public.conversation_settings to authenticated;
+create or replace function private.is_active_conversation_member(p_id uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and exists(select 1 from public.conversation_members cm where cm.conversation_id=p_id and cm.user_id=auth.uid() and cm.is_active);
+$$;
+revoke all on function private.is_active_conversation_member(uuid) from public,anon;
+grant execute on function private.is_active_conversation_member(uuid) to authenticated;
+
+create or replace function public.start_direct_conversation(p_other_user_id uuid) returns uuid language plpgsql security definer set search_path='' as $$
+declare v_me uuid:=auth.uid(); v_pair text; v_id uuid;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if p_other_user_id is null or p_other_user_id=v_me or not exists(select 1 from public.profiles where id=p_other_user_id) then raise exception 'User is unavailable' using errcode='22023'; end if;
+ if exists(select 1 from public.user_blocks where (blocker_id=v_me and blocked_id=p_other_user_id) or (blocker_id=p_other_user_id and blocked_id=v_me)) then raise exception 'Conversation cannot be started' using errcode='P0001'; end if;
+ v_pair:=least(v_me::text,p_other_user_id::text)||':'||greatest(v_me::text,p_other_user_id::text);
+ perform pg_advisory_xact_lock(hashtextextended(v_pair,0));
+ select id into v_id from public.conversations where kind='direct' and direct_pair_key=v_pair limit 1;
+ if v_id is null then
+  insert into public.conversations(kind,created_by,direct_pair_key) values('direct',v_me,v_pair) returning id into v_id;
+  insert into public.conversation_members(conversation_id,user_id,role,is_active) values(v_id,v_me,'owner',true),(v_id,p_other_user_id,'member',true);
+  insert into public.conversation_settings(conversation_id,user_id) values(v_id,v_me),(v_id,p_other_user_id);
+ end if;
+ return v_id;
+end $$;
+revoke all on function public.start_direct_conversation(uuid) from public,anon;
+grant execute on function public.start_direct_conversation(uuid) to authenticated;
+
+create or replace function public.create_group_conversation(p_title text,p_description text default null,p_member_ids uuid[] default '{}') returns uuid language plpgsql security definer set search_path='' as $$
+declare v_me uuid:=auth.uid(); v_id uuid; v_user uuid;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if p_title is null or length(trim(p_title)) not between 1 and 80 then raise exception 'Invalid group title' using errcode='22023'; end if;
+ if coalesce(cardinality(p_member_ids),0)>199 then raise exception 'Group member limit exceeded' using errcode='22023'; end if;
+ if exists(select 1 from unnest(coalesce(p_member_ids,'{}'::uuid[])) x where not exists(select 1 from public.profiles p where p.id=x)) then raise exception 'User unavailable' using errcode='P0001'; end if;
+ insert into public.conversations(kind,title,description,created_by) values('group',trim(p_title),nullif(trim(p_description),''),v_me) returning id into v_id;
+ insert into public.conversation_members(conversation_id,user_id,role,is_active) values(v_id,v_me,'owner',true);
+ insert into public.conversation_settings(conversation_id,user_id) values(v_id,v_me);
+ for v_user in select distinct x from unnest(coalesce(p_member_ids,'{}'::uuid[])) x where x<>v_me loop
+  insert into public.conversation_members(conversation_id,user_id,role,is_active) values(v_id,v_user,'member',true) on conflict do nothing;
+  insert into public.conversation_settings(conversation_id,user_id) values(v_id,v_user) on conflict do nothing;
+ end loop;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata) values(v_id,v_me,gen_random_uuid(),'created the group','system',jsonb_build_object('event','group_created','actor_id',v_me));
+ return v_id;
+end $$;
+revoke all on function public.create_group_conversation(text,text,uuid[]) from public,anon;
+grant execute on function public.create_group_conversation(text,text,uuid[]) to authenticated;
+
+create or replace function public.send_message_v2(p_conversation_id uuid,p_client_message_id uuid,p_body text,p_reply_to_message_id uuid default null,p_forwarded_from_message_id uuid default null) returns setof public.messages language plpgsql security definer set search_path='' as $$
+declare v_me uuid:=auth.uid(); v_row public.messages%rowtype;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if p_conversation_id is null or p_client_message_id is null or p_body is null or length(trim(p_body)) not between 1 and 10000 then raise exception 'Invalid message payload' using errcode='22023'; end if;
+ if not private.is_active_conversation_member(p_conversation_id) then raise exception 'Conversation not found' using errcode='P0001'; end if;
+ if p_reply_to_message_id is not null and not exists(select 1 from public.messages where id=p_reply_to_message_id and conversation_id=p_conversation_id and deleted_at is null) then raise exception 'Reply target unavailable' using errcode='22023'; end if;
+ if p_forwarded_from_message_id is not null and not exists(select 1 from public.messages m where m.id=p_forwarded_from_message_id and private.is_active_conversation_member(m.conversation_id) and m.deleted_at is null) then raise exception 'Forward source unavailable' using errcode='22023'; end if;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,reply_to_id,forwarded_from_message_id)
+ values(p_conversation_id,v_me,p_client_message_id,p_body,'text',p_reply_to_message_id,p_forwarded_from_message_id) on conflict(sender_id,client_message_id) do nothing;
+ select * into v_row from public.messages where sender_id=v_me and client_message_id=p_client_message_id;
+ if v_row.id is null or v_row.conversation_id<>p_conversation_id or v_row.body<>p_body or v_row.reply_to_id is distinct from p_reply_to_message_id or v_row.forwarded_from_message_id is distinct from p_forwarded_from_message_id then raise exception 'Idempotency key reused with different payload' using errcode='P0001'; end if;
+ return next v_row;
+end $$;
+revoke all on function public.send_message_v2(uuid,uuid,text,uuid,uuid) from public,anon;
+grant execute on function public.send_message_v2(uuid,uuid,text,uuid,uuid) to authenticated;
+
+create or replace function public.acknowledge_message_delivery(p_message_id uuid) returns void language plpgsql security definer set search_path='' as $$
+declare v_me uuid:=auth.uid(); v_conversation uuid; v_sender uuid;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ select conversation_id,sender_id into v_conversation,v_sender from public.messages where id=p_message_id and deleted_at is null;
+ if v_conversation is null or not private.is_active_conversation_member(v_conversation) or v_sender=v_me then raise exception 'Message unavailable' using errcode='P0001'; end if;
+ insert into public.message_receipts(message_id,user_id,delivered_at) values(p_message_id,v_me,now())
+ on conflict(message_id,user_id) do update set delivered_at=coalesce(message_receipts.delivered_at,excluded.delivered_at);
+end $$;
+revoke all on function public.acknowledge_message_delivery(uuid) from public,anon;
+grant execute on function public.acknowledge_message_delivery(uuid) to authenticated;
+
+create or replace function public.mark_conversation_read(p_conversation_id uuid) returns integer language plpgsql security definer set search_path='' as $$
+declare v_me uuid:=auth.uid(); v_enabled boolean:=true; v_count integer:=0;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not private.is_active_conversation_member(p_conversation_id) then raise exception 'Conversation not found' using errcode='P0001'; end if;
+ select coalesce(read_receipts_enabled,true) into v_enabled from public.user_settings where user_id=v_me;
+ if v_enabled then
+  insert into public.message_receipts(message_id,user_id,delivered_at,read_at)
+  select m.id,v_me,now(),now() from public.messages m where m.conversation_id=p_conversation_id and m.sender_id<>v_me and m.deleted_at is null
+  on conflict(message_id,user_id) do update set delivered_at=coalesce(message_receipts.delivered_at,excluded.delivered_at),read_at=coalesce(message_receipts.read_at,excluded.read_at);
+  get diagnostics v_count=row_count;
+ end if;
+ update public.conversation_members set last_read_at=now() where conversation_id=p_conversation_id and user_id=v_me and is_active;
+ return v_count;
+end $$;
+revoke all on function public.mark_conversation_read(uuid) from public,anon;
+grant execute on function public.mark_conversation_read(uuid) to authenticated;
+
+create or replace function public.edit_message(p_message_id uuid,p_body text) returns public.messages language plpgsql security definer set search_path='' as $$
+declare v_me uuid:=auth.uid(); v_row public.messages%rowtype;
+begin
+ if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if p_body is null or length(trim(p_body)) not between 1 and 10000 then raise exception 'Invalid body' using errcode='22023'; end if;
+ update public.messages set body=p_body,edited_at=now(),updated_at=now() where id=p_message_id and sender_id=v_me and deleted_at is null and created_at>now()-interval '15 minutes' returning * into v_row;
+ if v_row.id is null then raise exception 'Message cannot be edited' using errcode='P0001'; end if;
+ return v_row;
+end $$;
+revoke all on function public.edit_message(uuid,text) from public,anon;
+grant execute on function public.edit_message(uuid,text) to authenticated;
+
+create or replace function public.delete_message_for_everyone(p_message_id uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ update public.messages set body='',metadata='{}'::jsonb,deleted_at=now(),updated_at=now() where id=p_message_id and sender_id=auth.uid() and deleted_at is null and created_at>now()-interval '1 hour';
+ if not found then raise exception 'Message cannot be deleted for everyone' using errcode='P0001'; end if;
+end $$;
+revoke all on function public.delete_message_for_everyone(uuid) from public,anon;
+grant execute on function public.delete_message_for_everyone(uuid) to authenticated;
+
+create or replace function public.delete_message_for_me(p_message_id uuid) returns void language plpgsql security definer set search_path='' as $$
+declare v_conversation uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ select conversation_id into v_conversation from public.messages where id=p_message_id;
+ if v_conversation is null or not private.is_active_conversation_member(v_conversation) then raise exception 'Message unavailable' using errcode='P0001'; end if;
+ insert into public.message_user_deletions(message_id,user_id) values(p_message_id,auth.uid()) on conflict do nothing;
+end $$;
+revoke all on function public.delete_message_for_me(uuid) from public,anon;
+grant execute on function public.delete_message_for_me(uuid) to authenticated;
+
+create or replace function public.set_message_reaction(p_message_id uuid,p_reaction text) returns void language plpgsql security definer set search_path='' as $$
+declare v_conversation uuid;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if p_reaction is null or char_length(p_reaction) not between 1 and 16 then raise exception 'Invalid reaction' using errcode='22023'; end if;
+ select conversation_id into v_conversation from public.messages where id=p_message_id and deleted_at is null;
+ if v_conversation is null or not private.is_active_conversation_member(v_conversation) then raise exception 'Message unavailable' using errcode='P0001'; end if;
+ insert into public.message_reactions(message_id,user_id,reaction) values(p_message_id,auth.uid(),p_reaction)
+ on conflict(message_id,user_id) do update set reaction=excluded.reaction,created_at=now();
+end $$;
+revoke all on function public.set_message_reaction(uuid,text) from public,anon;
+grant execute on function public.set_message_reaction(uuid,text) to authenticated;
+create or replace function public.remove_message_reaction(p_message_id uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ delete from public.message_reactions where message_id=p_message_id and user_id=auth.uid();
+end $$;
+revoke all on function public.remove_message_reaction(uuid) from public,anon;
+grant execute on function public.remove_message_reaction(uuid) to authenticated;
+
+create or replace function public.set_conversation_settings(p_conversation_id uuid,p_muted_until timestamptz,p_archived boolean,p_pinned boolean,p_notifications_enabled boolean default true) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not private.is_active_conversation_member(p_conversation_id) then raise exception 'Conversation not found' using errcode='P0001'; end if;
+ insert into public.conversation_settings(conversation_id,user_id,muted_until,archived_at,pinned_at,notifications_enabled,updated_at)
+ values(p_conversation_id,auth.uid(),p_muted_until,case when p_archived then now() end,case when p_pinned then now() end,p_notifications_enabled,now())
+ on conflict(conversation_id,user_id) do update set muted_until=excluded.muted_until,archived_at=excluded.archived_at,pinned_at=excluded.pinned_at,notifications_enabled=excluded.notifications_enabled,updated_at=now();
+end $$;
+revoke all on function public.set_conversation_settings(uuid,timestamptz,boolean,boolean,boolean) from public,anon;
+grant execute on function public.set_conversation_settings(uuid,timestamptz,boolean,boolean,boolean) to authenticated;
+
+create or replace function public.add_group_member(p_conversation_id uuid,p_user_id uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not exists(select 1 from public.conversations where id=p_conversation_id and kind='group') or not exists(select 1 from public.conversation_members where conversation_id=p_conversation_id and user_id=auth.uid() and is_active and role in ('owner','admin')) then raise exception 'Group admin required' using errcode='42501'; end if;
+ if not exists(select 1 from public.profiles where id=p_user_id) then raise exception 'User unavailable' using errcode='P0001'; end if;
+ insert into public.conversation_members(conversation_id,user_id,role,is_active) values(p_conversation_id,p_user_id,'member',true)
+ on conflict(conversation_id,user_id) do update set is_active=true,joined_at=now(),role='member';
+ insert into public.conversation_settings(conversation_id,user_id) values(p_conversation_id,p_user_id) on conflict do nothing;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata) values(p_conversation_id,auth.uid(),gen_random_uuid(),'added a member','system',jsonb_build_object('event','member_added','member_id',p_user_id));
+end $$;
+revoke all on function public.add_group_member(uuid,uuid) from public,anon;
+grant execute on function public.add_group_member(uuid,uuid) to authenticated;
+
+create or replace function public.remove_group_member(p_conversation_id uuid,p_user_id uuid) returns void language plpgsql security definer set search_path='' as $$
+declare v_role text;
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ select role into v_role from public.conversation_members where conversation_id=p_conversation_id and user_id=p_user_id and is_active;
+ if not exists(select 1 from public.conversations where id=p_conversation_id and kind='group') or not exists(select 1 from public.conversation_members where conversation_id=p_conversation_id and user_id=auth.uid() and is_active and role in ('owner','admin')) then raise exception 'Group admin required' using errcode='42501'; end if;
+ if v_role='owner' or (v_role='admin' and not exists(select 1 from public.conversation_members where conversation_id=p_conversation_id and user_id=auth.uid() and role='owner')) then raise exception 'Cannot remove this administrator' using errcode='42501'; end if;
+ update public.conversation_members set is_active=false where conversation_id=p_conversation_id and user_id=p_user_id and is_active;
+ if not found then raise exception 'Member unavailable' using errcode='P0001'; end if;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata) values(p_conversation_id,auth.uid(),gen_random_uuid(),'removed a member','system',jsonb_build_object('event','member_removed','member_id',p_user_id));
+end $$;
+revoke all on function public.remove_group_member(uuid,uuid) from public,anon;
+grant execute on function public.remove_group_member(uuid,uuid) to authenticated;
+
+create or replace function public.leave_group(p_conversation_id uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if exists(select 1 from public.conversation_members where conversation_id=p_conversation_id and user_id=auth.uid() and role='owner' and is_active) then raise exception 'Transfer ownership before leaving' using errcode='P0001'; end if;
+ update public.conversation_members set is_active=false where conversation_id=p_conversation_id and user_id=auth.uid() and is_active;
+ if not found then raise exception 'Membership not found' using errcode='P0001'; end if;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata) values(p_conversation_id,auth.uid(),gen_random_uuid(),'left the group','system',jsonb_build_object('event','member_left'));
+end $$;
+revoke all on function public.leave_group(uuid) from public,anon;
+grant execute on function public.leave_group(uuid) to authenticated;
+
+create or replace function public.transfer_group_ownership(p_conversation_id uuid,p_new_owner_id uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required' using errcode='28000'; end if;
+ if not exists(select 1 from public.conversation_members where conversation_id=p_conversation_id and user_id=auth.uid() and role='owner' and is_active) then raise exception 'Only owner can transfer ownership' using errcode='42501'; end if;
+ if not exists(select 1 from public.conversation_members where conversation_id=p_conversation_id and user_id=p_new_owner_id and is_active) then raise exception 'New owner must be active member' using errcode='22023'; end if;
+ update public.conversation_members set role='admin' where conversation_id=p_conversation_id and user_id=auth.uid();
+ update public.conversation_members set role='owner' where conversation_id=p_conversation_id and user_id=p_new_owner_id;
+ insert into public.messages(conversation_id,sender_id,client_message_id,body,message_type,metadata) values(p_conversation_id,auth.uid(),gen_random_uuid(),'transferred group ownership','system',jsonb_build_object('event','ownership_transferred','new_owner_id',p_new_owner_id));
+end $$;
+revoke all on function public.transfer_group_ownership(uuid,uuid) from public,anon;
+grant execute on function public.transfer_group_ownership(uuid,uuid) to authenticated;
+
+drop policy if exists "TapChat members receive private conversation events" on realtime.messages;
+create policy "TapChat members receive private conversation events" on realtime.messages for select to authenticated using(
+ extension in ('broadcast','presence') and split_part(realtime.topic(),':',1)='conversation'
+ and (select private.is_active_conversation_member(nullif(split_part(realtime.topic(),':',2),'')::uuid)));
+drop policy if exists "TapChat members publish ephemeral conversation events" on realtime.messages;
+create policy "TapChat members publish ephemeral conversation events" on realtime.messages for insert to authenticated with check(
+ extension in ('broadcast','presence') and split_part(realtime.topic(),':',1)='conversation'
+ and (select private.is_active_conversation_member(nullif(split_part(realtime.topic(),':',2),'')::uuid)));
+
+create or replace function private.touch_conversation_after_message() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ update public.conversations set last_message_id=new.id,last_message_at=new.created_at,updated_at=now() where id=new.conversation_id;
+ return new;
+end $$;
+revoke all on function private.touch_conversation_after_message() from public,anon,authenticated;
+drop trigger if exists tapchat_touch_conversation_after_message on public.messages;
+create trigger tapchat_touch_conversation_after_message after insert on public.messages for each row execute function private.touch_conversation_after_message();
+commit;
