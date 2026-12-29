@@ -27,7 +27,7 @@ Three historical production migration names still have no verified matching SQL 
 
 ### Database migration
 
-Production-applied migration: `supabase/migrations/20261229120000_phase2_account_security.sql` (remote version `20261229131919`).
+Production-applied migration: `supabase/migrations/20261229131919_phase2_account_security.sql` (remote version `20261229131919`).
 
 The additive migration defines:
 
