@@ -95,11 +95,46 @@ drop policy if exists "Members can read conversation membership" on public.conve
 create policy "Active members can read conversation membership" on public.conversation_members
 for select to authenticated using (private.is_active_conversation_member(conversation_id));
 
+-- Keep legacy list RPCs aligned with active-membership authorization.
+create or replace function public.list_my_conversations()
+returns table(id uuid,kind text,title text,updated_at timestamptz,unread_count integer,last_read_at timestamptz)
+language sql stable set search_path=''
+as $function$
+ select c.id,c.kind,
+  case when c.kind='direct' then coalesce(nullif(other_profile.display_name,''),other_profile.username) else c.title end,
+  c.updated_at,
+  (select count(*)::integer from public.messages m where m.conversation_id=c.id and m.sender_id<>auth.uid()
+   and m.deleted_at is null and m.created_at>coalesce(cm.last_read_at,cm.joined_at)),
+  cm.last_read_at
+ from public.conversations c
+ join public.conversation_members cm on cm.conversation_id=c.id
+ left join lateral (
+  select p.display_name,p.username from public.conversation_members other_member
+  join public.profiles p on p.id=other_member.user_id
+  where other_member.conversation_id=c.id and other_member.user_id<>auth.uid()
+   and other_member.is_active order by other_member.joined_at asc limit 1
+ ) other_profile on c.kind='direct'
+ where cm.user_id=auth.uid() and cm.is_active
+ order by c.updated_at desc,c.created_at desc;
+$function$;
+
+create or replace function public.list_group_members(p_conversation_id uuid)
+returns table(user_id uuid,username text,display_name text,role text,joined_at timestamptz)
+language sql stable set search_path=''
+as $function$
+ select cm.user_id,p.username,p.display_name,cm.role,cm.joined_at
+ from public.conversation_members cm join public.profiles p on p.id=cm.user_id
+ join public.conversations c on c.id=cm.conversation_id
+ where cm.conversation_id=p_conversation_id and c.kind='group'
+  and cm.is_active and private.is_conversation_member(p_conversation_id)
+ order by case when cm.role in ('owner','admin') then 0 else 1 end,cm.joined_at,cm.user_id;
+$function$;
+
 create or replace function public.start_direct_conversation(p_other_user_id uuid) returns uuid language plpgsql security definer set search_path='' as $$
 declare v_me uuid:=auth.uid(); v_pair text; v_id uuid;
 begin
  if v_me is null then raise exception 'Authentication required' using errcode='28000'; end if;
- if p_other_user_id is null or p_other_user_id=v_me or not exists(select 1 from public.profiles where id=p_other_user_id) then raise exception 'User is unavailable' using errcode='22023'; end if;
+ if p_other_user_id is null or p_other_user_id=v_me or not exists(select 1 from public.profiles where id=p_other_user_id and username is not null) then raise exception 'User is unavailable' using errcode='22023'; end if;
  if exists(select 1 from public.user_blocks where (blocker_id=v_me and blocked_id=p_other_user_id) or (blocker_id=p_other_user_id and blocked_id=v_me)) then raise exception 'Conversation cannot be started' using errcode='P0001'; end if;
  v_pair:=least(v_me::text,p_other_user_id::text)||':'||greatest(v_me::text,p_other_user_id::text);
  perform pg_advisory_xact_lock(hashtextextended(v_pair,0));
