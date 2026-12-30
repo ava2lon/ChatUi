@@ -109,6 +109,9 @@ class MediaUploadProcessor @Inject constructor(
                 var lastPersisted = operation.bytes_uploaded
                 try {
                     remote.upload(attachment.id, storagePath, file).collect { progress ->
+                        if (remote.currentUserId() != expectedAccountId) {
+                            throw CancellationException("Signed-in account changed during media upload.")
+                        }
                         val stateChanged = progress.state != MediaTransferState.UPLOADING
                         if (stateChanged || progress.transferredBytes - lastPersisted >= PROGRESS_PERSIST_INTERVAL_BYTES) {
                             transfers.updateUpload(
@@ -158,6 +161,9 @@ class MediaUploadProcessor @Inject constructor(
             operations.forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
             return
         }
+        if (remote.currentUserId() != expectedAccountId) {
+            throw CancellationException("Signed-in account changed before media finalization.")
+        }
         remote.finalizeMessage(
             MediaMessageFinalization(
                 conversationId = message.conversation_id,
@@ -170,6 +176,9 @@ class MediaUploadProcessor @Inject constructor(
                 attachmentIds = attachmentIds
             )
         )
+        if (remote.currentUserId() != expectedAccountId) {
+            throw CancellationException("Signed-in account changed after media finalization.")
+        }
         attachmentIds.forEach { id ->
             val path = attachments.getById(id)?.storage_path ?: error("Registered attachment path is missing.")
             mediaRepository.markAttachmentSent(id, path)
