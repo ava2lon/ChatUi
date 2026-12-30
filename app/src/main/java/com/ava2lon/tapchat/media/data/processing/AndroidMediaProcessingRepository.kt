@@ -59,7 +59,7 @@ class AndroidMediaProcessingRepository @Inject constructor(
             val actualSize = staged.length()
             val mime = detectMime(staged, selection.declaredMimeType)
             val verifiedSelection = selection.copy(sizeBytes = actualSize)
-            val validation = MediaValidationPolicy.validateSource(verifiedSelection, mime)
+            val validation = if (selection.requestedType == com.ava2lon.tapchat.media.domain.model.AttachmentType.VOICE) MediaValidationPolicy.validateVoice(verifiedSelection, mime) else MediaValidationPolicy.validateSource(verifiedSelection, mime)
             require(validation.accepted) { validation.reason ?: "Unsupported media." }
             val dimensions = if (validation.attachmentType?.name == "IMAGE") imageDimensions(staged) else null
             val duration = if (validation.attachmentType?.name == "VIDEO" || validation.attachmentType?.name == "AUDIO") {
