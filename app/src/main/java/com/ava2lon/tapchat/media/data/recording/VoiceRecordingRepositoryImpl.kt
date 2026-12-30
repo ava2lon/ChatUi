@@ -40,6 +40,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     private var recordingJob: Job? = null
     private var startedAt = 0L
     private var activeOutputPath: String? = null
+    private var recordingOwnerAccountId: String? = null
 
     override val state: StateFlow<VoiceRecordingState> = mutableState.asStateFlow()
 
@@ -62,6 +63,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
                 active.prepare()
                 active.start()
                 recorder = active
+                recordingOwnerAccountId = context.getSharedPreferences("tapchat_media_session", Context.MODE_PRIVATE).getString("active_account_id", null)
                 activeOutputPath = output.absolutePath
                 startedAt = SystemClock.elapsedRealtime()
                 mutableState.value = VoiceRecordingState(isRecording = true, outputPath = output.absolutePath)
@@ -72,6 +74,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
                 output.delete()
                 recorder = null
                 activeOutputPath = null
+                recordingOwnerAccountId = null
                 startedAt = 0L
                 mutableState.value = VoiceRecordingState(error = error.message ?: "Unable to start voice recording.")
                 throw error
@@ -82,6 +85,11 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     override suspend fun finish(): String = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             val active = recorder ?: error("No voice recording is active.")
+            val currentOwner = context.getSharedPreferences("tapchat_media_session", Context.MODE_PRIVATE).getString("active_account_id", null)
+            if (recordingOwnerAccountId != currentOwner) {
+                cancelLocked()
+                error("Voice recording cancelled because the signed-in account changed.")
+            }
             val path = activeOutputPath ?: error("Voice recording output is unavailable.")
             val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
             recordingJob?.cancel()
@@ -97,6 +105,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
                 runCatching { active.release() }
                 recorder = null
                 activeOutputPath = null
+                recordingOwnerAccountId = null
                 startedAt = 0L
             }
             val output = File(path)
@@ -117,18 +126,23 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
 
     override suspend fun cancel() = withContext(Dispatchers.IO) {
         operationMutex.withLock {
-            recordingJob?.cancel()
-            recordingJob = null
-            val active = recorder
-            recorder = null
-            runCatching { active?.stop() }
-            runCatching { active?.reset() }
-            runCatching { active?.release() }
-            activeOutputPath?.let { File(it).delete() }
-            activeOutputPath = null
-            startedAt = 0L
-            mutableState.value = VoiceRecordingState()
+            cancelLocked()
         }
+    }
+
+    private fun cancelLocked() {
+        recordingJob?.cancel()
+        recordingJob = null
+        val active = recorder
+        recorder = null
+        runCatching { active?.stop() }
+        runCatching { active?.reset() }
+        runCatching { active?.release() }
+        activeOutputPath?.let { File(it).delete() }
+        activeOutputPath = null
+        recordingOwnerAccountId = null
+        startedAt = 0L
+        mutableState.value = VoiceRecordingState()
     }
 
     override fun onStop(owner: LifecycleOwner) {
