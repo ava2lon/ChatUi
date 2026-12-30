@@ -266,8 +266,9 @@ class ChatViewModel @Inject constructor(
             var path: String? = null
             val messageId = UUID.randomUUID()
             try {
-                path = voiceRecordingRepository.finish()
-                val file = File(path)
+                val completedPath = voiceRecordingRepository.finish()
+                path = completedPath
+                val file = File(completedPath)
                 val selection = MediaSelection(
                     sourceUri = Uri.fromFile(file).toString(),
                     displayName = file.name,
@@ -278,9 +279,12 @@ class ChatViewModel @Inject constructor(
                 repository.createPendingMediaMessage(conversationId, draft.value, "voice", messageId)
                 val attachment = mediaRepository.stageAttachment(UUID.fromString(conversationId), messageId, selection)
                 mediaUploadRepository.enqueue(attachment.id)
+                file.delete()
+                voiceRecordingRepository.cancel()
                 draft.value = ""
             } catch (failure: Exception) {
                 path?.let { File(it).delete() }
+                runCatching { voiceRecordingRepository.cancel() }
                 runCatching { repository.updateMediaMessageStatus(messageId, "Failed") }
                 error.value = failure.message ?: "Unable to send the voice message."
             }
