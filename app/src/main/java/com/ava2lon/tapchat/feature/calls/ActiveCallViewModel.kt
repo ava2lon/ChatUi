@@ -7,6 +7,7 @@ import com.ava2lon.tapchat.calling.domain.model.CallState
 import com.ava2lon.tapchat.calling.domain.repository.CallAudioRouteRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallRepository
+import com.ava2lon.tapchat.calling.media.CallVideoRendererRepository
 import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import livekit.org.webrtc.SurfaceViewRenderer
 
 @HiltViewModel
 class ActiveCallViewModel @Inject constructor(
@@ -24,7 +26,8 @@ class ActiveCallViewModel @Inject constructor(
     private val coordinator: CallSessionCoordinator,
     private val audioRoutes: CallAudioRouteRepository,
     private val notifications: CallNotificationRepository,
-    private val supabaseProvider: SupabaseClientProvider
+    private val supabaseProvider: SupabaseClientProvider,
+    private val videoRenderers: CallVideoRendererRepository
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ActiveCallUiState())
     val uiState = mutableState.asStateFlow()
@@ -94,6 +97,21 @@ class ActiveCallViewModel @Inject constructor(
 
     fun selectRoute(routeId: String) = launchAction {
         coordinator.selectAudioRoute(routeId)
+    }
+
+    fun attachLocalVideoRenderer(renderer: SurfaceViewRenderer) = launchAction {
+        videoRenderers.attachLocalRenderer(requireNotNull(boundCallId), renderer)
+    }
+
+    fun attachRemoteVideoRenderer(renderer: SurfaceViewRenderer) = launchAction {
+        videoRenderers.attachRemoteRenderer(requireNotNull(boundCallId), renderer)
+    }
+
+    fun detachVideoRenderer(renderer: SurfaceViewRenderer) {
+        val callId = boundCallId ?: return
+        viewModelScope.launch {
+            runCatching { videoRenderers.detachRenderer(callId, renderer) }
+        }
     }
 
     private suspend fun currentUserId() = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
