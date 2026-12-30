@@ -39,6 +39,7 @@ data class AttachmentMetadata(
     @ColumnInfo(name = "height") val height: Int? = null,
     @ColumnInfo(name = "duration_ms") val duration_ms: Long? = null,
     @ColumnInfo(name = "thumbnail_storage_path") val thumbnail_storage_path: String? = null,
+    @ColumnInfo(name = "thumbnail_local_path") val thumbnail_local_path: String? = null,
     @ColumnInfo(name = "checksum_sha256") val checksum_sha256: String? = null,
     @ColumnInfo(name = "waveform_json", defaultValue = "'[]'") val waveform_json: String = "[]",
     @ColumnInfo(name = "transfer_state", defaultValue = "'AVAILABLE'") val transfer_state: String = "AVAILABLE",
