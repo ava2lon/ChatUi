@@ -50,6 +50,8 @@ The implementation now covers the primary media path end-to-end in source: conte
 
 A follow-up hardening change makes media finalization compare the complete attachment-ID list on message retries and reject an attachment ID that already refers to different metadata. This prevents idempotency-key reuse from silently accepting a different attachment payload.
 
+Permanent upload failures now also attempt to cancel each outstanding server reservation and delete its partial Storage object before the local attachment is marked failed. Cleanup is deliberately best-effort so a cleanup outage does not hide the original upload failure; the reservation remains constrained by the authenticated cancellation and Storage delete policies.
+
 Full Android/Supabase test execution and cross-account/device/microphone acceptance testing remain deferred until all phases are complete, as instructed. No test result is claimed here.
 
 ## Initial limits and explicit non-goals
