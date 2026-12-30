@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(28);
+select plan(31);
 
 select has_table('public','message_attachments','attachment metadata table exists');
 select has_table('public','media_uploads','upload reservation table exists');
@@ -21,8 +21,10 @@ select ok(has_function_privilege('authenticated','public.finalize_media_message(
 select ok(not has_function_privilege('anon','public.finalize_media_message(uuid,uuid,uuid,text,text,uuid,uuid,uuid[])','EXECUTE'),'anonymous users cannot finalize media messages');
 select ok(position('media_uploads' in pg_get_functiondef('private.can_upload_chat_attachment_path(text)'::regprocedure))>0,'Storage upload helper requires a matching reservation');
 select ok(position('message_attachments' in pg_get_functiondef('private.can_read_chat_attachment_path(text)'::regprocedure))>0,'Storage read helper requires a registered attachment');
+select has_function('private','can_delete_chat_attachment_path',array['text'],'abandoned object deletion helper exists');
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat media reservation uploads' and cmd='INSERT'),'Storage upload policy is reservation-scoped');
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat registered media reads' and cmd='SELECT'),'Storage download policy is registration-scoped');
+select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat owners delete cancelled uploads' and cmd='DELETE'),'pending object deletion is uploader-scoped');
 select is((select public from storage.buckets where id='chat-attachments'),false,'chat attachment bucket remains private');
 select is((select file_size_limit from storage.buckets where id='chat-attachments'),52428800::bigint,'chat attachment bucket retains 50 MiB cap');
 
