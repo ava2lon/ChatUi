@@ -37,6 +37,9 @@ class MediaUploadProcessor @Inject constructor(
         }
         val operations = transfers.getUploadsForMessage(messageId)
         require(operations.isNotEmpty()) { "Media message has no staged attachments." }
+        // Room is shared across sessions. Never let a WorkManager job created by
+        // account A reserve/upload/finalize while account B is currently signed in.
+        requireCurrentAccountOwns(operations.map { it.attachment_id })
         messageRepository.updateMediaMessageStatus(messageId, "Sending")
 
         val attachmentIds = ArrayList<UUID>(operations.size)
@@ -195,10 +198,12 @@ class MediaUploadProcessor @Inject constructor(
         // The server reservation expires after 24 hours. Use local inactivity rather
         // than creation time so an actively progressing upload is never selected.
         val cutoff = System.currentTimeMillis() - STALE_UPLOAD_AGE_MS
+        val currentUserId = remote.currentUserId() ?: return
         transfers.getStaleUploads(cutoff).forEach { operation ->
-            // The server only transitions this owner's still-reserved operation to
-            // cancelled. If finalization already won the race, its Storage object is
-            // protected by the Storage DELETE policy and remains intact.
+            // Local metadata can outlive a login. Only the owning session may cancel
+            // this reservation; server-side expiry sweep handles missing/offline owners.
+            val attachment = attachments.getById(operation.attachment_id) ?: return@forEach
+            if (attachment.uploader_id != currentUserId) return@forEach
             remote.cancelUpload(operation.operation_id, operation.storage_path)
         }
     }
@@ -223,6 +228,17 @@ class MediaUploadProcessor @Inject constructor(
         messageRepository.updateMediaMessageStatus(messageId, "Failed")
     }
 
+    private suspend fun requireCurrentAccountOwns(attachmentIds: List<UUID>) {
+        val currentUserId = remote.currentUserId() ?: throw MediaUploadSessionUnavailableException()
+        for (attachmentId in attachmentIds) {
+            val attachment = attachments.getById(attachmentId)
+                ?: throw CancellationException("Media attachment no longer exists.")
+            if (attachment.uploader_id != currentUserId) {
+                throw MediaUploadAccountMismatchException()
+            }
+        }
+    }
+
     private suspend fun ensureUploadActive(messageId: UUID, operationId: UUID) {
         val operation = transfers.getUpload(operationId)
         if (operation == null || operation.status == MediaTransferState.CANCELLED.name ||
@@ -230,6 +246,7 @@ class MediaUploadProcessor @Inject constructor(
         ) {
             throw CancellationException("Media upload was cancelled because its message was deleted.")
         }
+        requireCurrentAccountOwns(listOf(operation.attachment_id))
     }
 
     private fun Exception.isStorageObjectAlreadyExists(): Boolean {
@@ -244,3 +261,9 @@ class MediaUploadProcessor @Inject constructor(
         const val MAX_THUMBNAIL_BYTES = 2L * 1024L * 1024L
     }
 }
+
+
+/** Work is paused, not failed, when the currently signed-in account cannot own it. */
+class MediaUploadSessionUnavailableException : Exception("Media upload is waiting for the owning account session.")
+
+class MediaUploadAccountMismatchException : Exception("Media upload belongs to a different signed-in account.")
