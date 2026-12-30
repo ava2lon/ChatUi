@@ -76,6 +76,9 @@ interface MediaAttachmentDao {
     @Query("SELECT * FROM message_attachments WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
     fun observeForMessage(messageId: UUID): Flow<List<AttachmentMetadata>>
 
+    @Query("SELECT * FROM message_attachments WHERE conversation_id = :conversationId ORDER BY created_at")
+    fun observeForConversation(conversationId: UUID): Flow<List<AttachmentMetadata>>
+
     @Query("SELECT * FROM message_attachments WHERE id = :attachmentId LIMIT 1")
     suspend fun getById(attachmentId: UUID): AttachmentMetadata?
 
