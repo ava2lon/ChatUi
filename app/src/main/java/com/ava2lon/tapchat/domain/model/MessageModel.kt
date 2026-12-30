@@ -18,5 +18,6 @@ data class MessageModel(
     val replyToMessageId: UUID? = null,
     val forwardedFromMessageId: UUID? = null,
     val editedAt: Long? = null,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val messageType: String = "text"
 )
