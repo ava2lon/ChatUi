@@ -1,6 +1,8 @@
 package com.ava2lon.tapchat.calling.domain.session
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import com.ava2lon.tapchat.calling.domain.model.Call
 import com.ava2lon.tapchat.calling.domain.model.CallConnectionState
 import com.ava2lon.tapchat.calling.domain.model.CallEndReason
@@ -50,9 +52,35 @@ class CallSessionCoordinator @Inject constructor(
     private val setupMutex = Mutex()
     private val activeCallIds = mutableSetOf<UUID>()
     private val observerJobs = mutableMapOf<UUID, List<kotlinx.coroutines.Job>>()
+    private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var lastAvailableNetwork: Network? = null
+    private val restartJobs = mutableMapOf<UUID, kotlinx.coroutines.Job>()
 
     fun observeCall(callId: UUID): Flow<Call?> = calls.observeCall(callId)
     fun observeWebRtcEvents(callId: UUID): Flow<WebRtcEvent> = webRtc.observeEvents(callId)
+
+    init {
+        runCatching {
+            connectivityManager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    val changed = lastAvailableNetwork != null && lastAvailableNetwork != network
+                    lastAvailableNetwork = network
+                    if (changed) scope.launch { restartActiveCalls() }
+                }
+
+                override fun onLost(network: Network) {
+                    if (connectivityManager.activeNetwork == null) {
+                        lastAvailableNetwork = null
+                        scope.launch {
+                            activeCallSnapshot().forEach { callId ->
+                                runCatching { calls.reportConnectionState(callId, CallConnectionState.DISCONNECTED) }
+                            }
+                        }
+                    }
+                }
+            })
+        }
+    }
 
     suspend fun startOutgoing(
         conversationId: UUID,
@@ -120,6 +148,7 @@ class CallSessionCoordinator @Inject constructor(
         acceptAfterSetup: Boolean = false
     ) {
         setupMutex.withLock {
+            check(activeCallIds.isEmpty()) { "Another call is already active on this device." }
             check(activeCallIds.add(call.id)) { "Call media is already initialized." }
         }
         try {
@@ -191,11 +220,38 @@ class CallSessionCoordinator @Inject constructor(
             ?: error("Current account is not an active call participant.")
     }
 
+    private suspend fun restartActiveCalls() {
+        activeCallSnapshot().forEach { callId ->
+            if (restartJobs[callId]?.isActive != true) {
+                restartJobs[callId] = scope.launch {
+                    var recovered = false
+                    RESTART_DELAYS_MS.forEach { delayMs ->
+                        kotlinx.coroutines.delay(delayMs)
+                        if (connectivityManager.activeNetwork == null) return@forEach
+                        val result = runCatching { webRtc.restartIce(callId) }
+                        if (result.isSuccess) {
+                            recovered = true
+                            return@launch
+                        }
+                    }
+                    if (!recovered && callId in activeCallSnapshot()) {
+                        runCatching { calls.endCall(callId, CallEndReason.NETWORK) }
+                        releaseLocalResources(callId)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun activeCallSnapshot(): List<UUID> =
+        setupMutex.withLock { activeCallIds.toList() }
+
     private suspend fun setupCallExists(callId: UUID): Boolean =
         setupMutex.withLock { callId in activeCallIds }
 
     private suspend fun releaseLocalResources(callId: UUID) {
         setupMutex.withLock { activeCallIds.remove(callId) }
+        restartJobs.remove(callId)?.cancel()
         observerJobs.remove(callId)?.forEach { it.cancel() }
         runCatching { webRtc.closeSession(callId) }
         runCatching { audioRoutes.stopCallAudio() }
@@ -203,6 +259,8 @@ class CallSessionCoordinator @Inject constructor(
         runCatching { CallForegroundService.stop(context) }
     }
 }
+
+private val RESTART_DELAYS_MS = longArrayOf(1_000L, 2_000L, 4_000L)
 
 private object CallStateTerminal {
     fun isTerminal(state: CallState) = state in setOf(
