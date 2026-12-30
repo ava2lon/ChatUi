@@ -12,11 +12,11 @@ select ok(not has_table_privilege('authenticated','public.message_attachments','
 select ok(not has_table_privilege('authenticated','public.media_uploads','SELECT'),'clients cannot inspect upload reservations directly');
 select ok(not has_table_privilege('authenticated','public.media_uploads','INSERT'),'clients cannot create upload reservations directly');
 select ok(position('voice' in pg_get_constraintdef((select oid from pg_constraint where conname='messages_message_type_check'))) > 0,'voice is an allowed message type');
-select has_function('public','create_media_upload',array['uuid','uuid','uuid','uuid','text','text','text','bigint'],'upload reservation RPC exists');
+select has_function('public','create_media_upload',array['uuid','uuid','uuid','uuid','text','text','text','bigint','integer','integer','bigint','text'],'upload reservation RPC exists');
 select has_function('public','finalize_media_message',array['uuid','uuid','uuid','text','text','uuid','uuid','uuid[]'],'media message finalization RPC exists');
 select has_function('public','cancel_media_upload',array['uuid'],'upload cancellation RPC exists');
-select ok(has_function_privilege('authenticated','public.create_media_upload(uuid,uuid,uuid,uuid,text,text,text,bigint)','EXECUTE'),'authenticated can reserve uploads');
-select ok(not has_function_privilege('anon','public.create_media_upload(uuid,uuid,uuid,uuid,text,text,text,bigint)','EXECUTE'),'anonymous users cannot reserve uploads');
+select ok(has_function_privilege('authenticated','public.create_media_upload(uuid,uuid,uuid,uuid,text,text,text,bigint,integer,integer,bigint,text)','EXECUTE'),'authenticated can reserve uploads');
+select ok(not has_function_privilege('anon','public.create_media_upload(uuid,uuid,uuid,uuid,text,text,text,bigint,integer,integer,bigint,text)','EXECUTE'),'anonymous users cannot reserve uploads');
 select ok(has_function_privilege('authenticated','public.finalize_media_message(uuid,uuid,uuid,text,text,uuid,uuid,uuid[])','EXECUTE'),'authenticated can finalize media messages');
 select ok(not has_function_privilege('anon','public.finalize_media_message(uuid,uuid,uuid,text,text,uuid,uuid,uuid[])','EXECUTE'),'anonymous users cannot finalize media messages');
 select ok(position('media_uploads' in pg_get_functiondef('private.can_upload_chat_attachment_path(text)'::regprocedure))>0,'Storage upload helper requires a matching reservation');
@@ -45,7 +45,7 @@ select is(
         '70000000-0000-4000-8000-000000000001',
         '90000000-0000-4000-8000-000000000001',
         'a0000000-0000-4000-8000-000000000001',
-        'IMAGE','photo.jpg','image/jpeg',1024
+        'IMAGE','photo.jpg','image/jpeg',1024,null,null,null,null
     )),
     '70000000-0000-4000-8000-000000000001/60000000-0000-4000-8000-000000000001/90000000-0000-4000-8000-000000000001/a0000000-0000-4000-8000-000000000001.jpg',
     'server constructs the collision-resistant path from authorized IDs'
@@ -59,7 +59,7 @@ select is(
         '70000000-0000-4000-8000-000000000001',
         '90000000-0000-4000-8000-000000000001',
         'a0000000-0000-4000-8000-000000000001',
-        'IMAGE','photo.jpg','image/jpeg',1024
+        'IMAGE','photo.jpg','image/jpeg',1024,null,null,null,null
     )),
     '70000000-0000-4000-8000-000000000001/60000000-0000-4000-8000-000000000001/90000000-0000-4000-8000-000000000001/a0000000-0000-4000-8000-000000000001.jpg',
     'repeated upload reservation is idempotent'
@@ -70,7 +70,7 @@ select throws_ok(
         '70000000-0000-4000-8000-000000000001',
         '90000000-0000-4000-8000-000000000002',
         'a0000000-0000-4000-8000-000000000002',
-        'IMAGE','bad.exe','application/octet-stream',1024
+        'IMAGE','bad.exe','application/octet-stream',1024,null,null,null,null
     )$$,
     '22023',null,'unsupported MIME types are rejected by the reservation RPC'
 );
@@ -87,7 +87,7 @@ select throws_ok(
         '70000000-0000-4000-8000-000000000001',
         '90000000-0000-4000-8000-000000000003',
         'a0000000-0000-4000-8000-000000000003',
-        'IMAGE','photo.jpg','image/jpeg',1024
+        'IMAGE','photo.jpg','image/jpeg',1024,null,null,null,null
     )$$,
     'P0001',null,'non-members cannot reserve uploads for a conversation'
 );
