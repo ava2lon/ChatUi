@@ -88,7 +88,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         return MediaUploadReservation(
             storagePath = reservation.storagePath,
             thumbnailStoragePath = reservation.thumbnailStoragePath,
-            isFinalized = reservation.uploadStatus == MediaTransferState.SENT.name
+            isFinalized = reservation.uploadStatus == "finalized"
         )
     }
 
