@@ -138,6 +138,21 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         }
     }
 
+    override suspend fun downloadThumbnail(storagePath: String, destination: File): Long {
+        destination.parentFile?.mkdirs()
+        destination.delete()
+        var completed = false
+        client().storage.from(CHAT_ATTACHMENTS_BUCKET)
+            .downloadAuthenticatedToAsFlow(storagePath, destination)
+            .collect { status ->
+                if (status == io.github.jan.supabase.storage.DownloadStatus.Success) completed = true
+            }
+        check(completed && destination.isFile) { "Thumbnail download did not complete." }
+        val size = destination.length()
+        check(size in 1..MAX_THUMBNAIL_BYTES) { "Downloaded thumbnail failed size verification." }
+        return size
+    }
+
     override suspend fun finalizeMessage(request: MediaMessageFinalization) {
         val rows = client().postgrest.rpc(
             "finalize_media_message",
