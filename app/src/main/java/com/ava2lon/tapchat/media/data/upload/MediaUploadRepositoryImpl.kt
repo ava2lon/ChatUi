@@ -178,6 +178,7 @@ class MediaUploadCleanupWorker(
             MediaUploadWorkerEntryPoint::class.java
         ).processor()
         return try {
+            processor.recoverInterruptedUploads()
             processor.cleanupStaleUploads()
             Result.success()
         } catch (cancelled: CancellationException) {
