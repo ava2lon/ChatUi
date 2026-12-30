@@ -144,7 +144,17 @@ class MediaUploadProcessor @Inject constructor(
         transfers.getRecoverableUploads()
             .map { it.message_id }
             .distinct()
-            .forEach { messageId -> processMessage(messageId) }
+            .forEach { messageId ->
+                val operations = transfers.getUploadsForMessage(messageId)
+                val resumable = operations.isNotEmpty() && operations.all {
+                    it.status in setOf(
+                        MediaTransferState.QUEUED.name,
+                        MediaTransferState.UPLOADING.name,
+                        MediaTransferState.UPLOADED.name
+                    )
+                }
+                if (resumable) processMessage(messageId)
+            }
     }
 
     suspend fun cleanupStaleUploads() {
@@ -167,6 +177,13 @@ class MediaUploadProcessor @Inject constructor(
             runCatching {
                 remote.cancelUpload(operation.operation_id, operation.storage_path)
             }
+            transfers.updateUpload(
+                operation.operation_id,
+                MediaTransferState.FAILED.name,
+                operation.bytes_uploaded,
+                System.currentTimeMillis(),
+                error = reason.take(300)
+            )
             mediaRepository.markAttachmentFailed(operation.attachment_id, reason)
         }
         messageRepository.updateMediaMessageStatus(messageId, "Failed")
