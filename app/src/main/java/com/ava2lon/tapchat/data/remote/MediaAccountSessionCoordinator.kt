@@ -48,6 +48,10 @@ class MediaAccountSessionCoordinator @Inject constructor(
                 if (previous != null && previous != currentAccountId) {
                     try {
                         workManager.cancelAllWorkByTag(previous.toString())
+                    } catch (error: Exception) {
+                        Log.w("TapChatMedia", "Previous account download cancellation failed", error)
+                    }
+                    try {
                         playback.stop()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
