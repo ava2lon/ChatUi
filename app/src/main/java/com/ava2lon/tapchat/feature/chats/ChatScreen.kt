@@ -132,6 +132,8 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
        onSpeed = viewModel::setPlaybackSpeed,
        onImageClick = { viewingImage = it },
        onVideoClick = { viewingVideo = it; viewModel.playAttachment(it) },
+       onAcquireMediaLease = viewModel::acquireMediaLease,
+       onReleaseMediaLease = viewModel::releaseMediaLease,
        onOpen = { attachment ->
         runCatching {
          val file = File(attachment.localPath ?: error("File is not downloaded."))
@@ -268,6 +270,8 @@ private fun MessageBubble(
     onSpeed: (Float) -> Unit,
     onImageClick: (MediaAttachment) -> Unit,
     onVideoClick: (MediaAttachment) -> Unit,
+    onAcquireMediaLease: (java.util.UUID) -> Unit,
+    onReleaseMediaLease: (java.util.UUID) -> Unit,
     onOpen: (MediaAttachment) -> Unit
 ) {
     val outgoing = message.direction == MessageDirection.Sent
@@ -300,6 +304,8 @@ private fun MessageBubble(
                             onSpeed = onSpeed,
                             onImageClick = { onImageClick(attachment) },
                             onVideoClick = { onVideoClick(attachment) },
+                            onAcquireMediaLease = onAcquireMediaLease,
+                            onReleaseMediaLease = onReleaseMediaLease,
                             onOpen = { onOpen(attachment) }
                         )
                     }
@@ -341,9 +347,15 @@ private fun MediaAttachmentCard(
     onSpeed: (Float) -> Unit,
     onImageClick: () -> Unit,
     onVideoClick: () -> Unit,
+    onAcquireMediaLease: (java.util.UUID) -> Unit,
+    onReleaseMediaLease: (java.util.UUID) -> Unit,
     onOpen: () -> Unit
 ) {
     val localPath = attachment.localPath
+    androidx.compose.runtime.DisposableEffect(attachment.id, localPath) {
+        if (localPath != null) onAcquireMediaLease(attachment.id)
+        onDispose { if (localPath != null) onReleaseMediaLease(attachment.id) }
+    }
     val transferState = progress?.state ?: attachment.transferState
     val progressFraction = if (progress != null && progress.totalBytes > 0L) {
         (progress.transferredBytes.toFloat() / progress.totalBytes).coerceIn(0f, 1f)
