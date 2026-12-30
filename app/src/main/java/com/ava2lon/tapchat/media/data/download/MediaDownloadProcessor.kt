@@ -136,13 +136,20 @@ class MediaDownloadProcessor @Inject constructor(
     }
 
     suspend fun recoverInterruptedDownloads() {
+        val accountId = remote.currentUserId() ?: return
         val cutoff = System.currentTimeMillis() - RECOVERY_STALE_AGE_MS
-        transfers.getRecoverableDownloads(cutoff).forEach { row ->
+        // Filter in SQL before LIMIT so another account's pending rows cannot
+        // consume the recovery batch or be resumed under the current session.
+        transfers.getRecoverableDownloads(cutoff, accountId).forEach { row ->
+            if (remote.currentUserId() != accountId) return
             process(row.attachment_id)
         }
     }
 
     suspend fun markFailed(attachmentId: UUID, reason: String) {
+        val accountId = remote.currentUserId() ?: return
+        val attachment = attachments.getById(attachmentId) ?: return
+        if (attachment.uploader_id != accountId) return
         val row = transfers.getDownload(attachmentId) ?: return
         transfers.updateDownload(
             attachmentId,
