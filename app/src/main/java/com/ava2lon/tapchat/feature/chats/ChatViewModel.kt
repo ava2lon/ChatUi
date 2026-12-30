@@ -239,15 +239,32 @@ class ChatViewModel @Inject constructor(
 
     fun deleteMessageForEveryone(messageId: UUID) {
         viewModelScope.launch {
-            runCatching { mediaUploadRepository.cancelMessage(messageId); repository.deleteMessageForEveryone(messageId) }
-                .onFailure { error.value = it.message ?: "Message could not be deleted." }
+            runCatching {
+                val attachments = mediaRepository.getAttachmentsForMessage(messageId)
+                mediaUploadRepository.cancelMessage(messageId)
+                repository.deleteMessageForEveryone(messageId)
+                cleanupDeletedMessageMedia(attachments)
+            }.onFailure { error.value = it.message ?: "Message could not be deleted." }
         }
     }
 
     fun deleteMessageForMe(messageId: UUID) {
         viewModelScope.launch {
-            runCatching { mediaUploadRepository.cancelMessage(messageId); repository.deleteMessageForMe(messageId) }
-                .onFailure { error.value = it.message ?: "Message could not be deleted." }
+            runCatching {
+                val attachments = mediaRepository.getAttachmentsForMessage(messageId)
+                mediaUploadRepository.cancelMessage(messageId)
+                repository.deleteMessageForMe(messageId)
+                cleanupDeletedMessageMedia(attachments)
+            }.onFailure { error.value = it.message ?: "Message could not be deleted." }
+        }
+    }
+
+    private suspend fun cleanupDeletedMessageMedia(attachments: List<MediaAttachment>) {
+        attachments.forEach { attachment ->
+            // A download may still be writing its .part file. Cancel it before
+            // removing the verified cache/staging files and Room parent rows.
+            runCatching { mediaDownloadRepository.cancel(attachment.id) }
+            mediaCacheManager.removeAttachmentFiles(attachment)
         }
     }
 
