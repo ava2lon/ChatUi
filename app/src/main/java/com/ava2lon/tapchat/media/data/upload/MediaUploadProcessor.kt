@@ -79,7 +79,8 @@ class MediaUploadProcessor @Inject constructor(
             )
 
             if (operation.status != MediaTransferState.UPLOADED.name &&
-                operation.status != MediaTransferState.SENT.name
+                operation.status != MediaTransferState.SENT.name &&
+                !reservation.isFinalized
             ) {
                 val localPath = operation.staged_path ?: attachment.local_path
                     ?: error("Staged media file path is missing.")
