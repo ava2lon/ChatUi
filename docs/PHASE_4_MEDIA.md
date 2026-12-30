@@ -32,16 +32,25 @@
 - [x] Read current Supabase Storage and Android Photo Picker / MediaRecorder / Media3 documentation.
 - [x] Create `feat/tapchat-media` from `main`.
 - [x] Record this implementation plan before database or Storage changes.
-- [ ] Add pinned Media3 dependencies and media domain/data/storage interfaces.
-- [ ] Add additive Supabase migration for attachment metadata, upload reservations, RPC finalization and Storage RLS hardening; validate in disposable local Supabase before requesting production deployment.
-- [ ] Add Room v4 entities, DAOs, converters, and v3→v4 migration tests.
-- [ ] Implement URI inspection, allowlist/size validation, streaming copy, safe filenames, image processing and thumbnails.
-- [ ] Implement private Storage upload/download, integrity verification, signed/authenticated access and progress.
-- [ ] Implement idempotent upload scheduling and offline recovery.
-- [ ] Integrate typed media messages with existing message delivery and Realtime.
-- [ ] Implement Compose attachment picker, previews, image viewer, document UI, video playback and voice recorder/player.
-- [ ] Add unit/repository/security/integration test coverage and CI jobs.
-- [ ] Complete the required documentation set, push branch and open a draft PR targeting `main`.
+- [x] Add pinned Media3 dependencies and media domain/data/storage interfaces.
+- [x] Author additive Supabase migration for attachment metadata, upload reservations, typed-message finalization and Storage RLS hardening.
+- [x] Add Room v4 attachment/transfer entities, DAOs, and v3→v4 migration coverage.
+- [x] Implement URI inspection, allowlist/size validation, private staging, safe filenames, image processing and video thumbnails.
+- [x] Implement private Storage upload/download, checksum and exact-size verification, and transfer progress.
+- [x] Implement unique WorkManager upload/download work, retry/backoff, cancellation and durable Room transfer state.
+- [x] Integrate typed media messages with the existing message row, receipt and Realtime lifecycle.
+- [x] Implement Compose picker actions, attachment previews, image viewer, document opening, video playback and voice recorder/player.
+- [ ] Run disposable Supabase migration/pgTAP validation and Android CI after the implementation sequence is complete, per user direction.
+- [ ] Complete repository-level edge-case review, remaining tests, and Phase 4 documentation.
+- [x] Open draft PR #13 targeting `main`; keep it unmerged pending final verification and explicit approval.
+
+## Current implementation checkpoint
+
+The implementation now covers the primary media path end-to-end in source: content URI staging, client-side media inspection, upload reservation, authenticated Storage transfer, server-side finalization into the existing typed message table, Room-backed transfer state, downloads, playback and voice recording. The migration is present on `feat/tapchat-media` but has **not** been applied to production. No production Storage policy or bucket change has been deployed.
+
+A follow-up hardening change makes media finalization compare the complete attachment-ID list on message retries and reject an attachment ID that already refers to different metadata. This prevents idempotency-key reuse from silently accepting a different attachment payload.
+
+Full Android/Supabase test execution and cross-account/device/microphone acceptance testing remain deferred until all phases are complete, as instructed. No test result is claimed here.
 
 ## Initial limits and explicit non-goals
 
