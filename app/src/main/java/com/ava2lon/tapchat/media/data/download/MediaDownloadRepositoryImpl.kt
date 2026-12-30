@@ -87,16 +87,17 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         val current = preferences.value
         if (!manual && !shouldAutoDownload(attachment.type, attachment.size_bytes, current)) return
         val existing = transfers.getDownload(attachmentId)
+        val existingForAccount = existing?.takeIf { it.account_id == accountId }
         val accountCacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
         val accountCachePrefix = accountCacheRoot.canonicalPath + File.separator
-        val existingFileIsAccountScoped = existing?.account_id == accountId && existing.destination_path?.let { raw ->
+        val existingFileIsAccountScoped = existingForAccount?.destination_path?.let { raw ->
             runCatching { File(raw).canonicalFile }.getOrNull()?.let { file ->
                 file.isFile && file.canonicalPath.startsWith(accountCachePrefix)
             }
         } == true
         if (existing?.status == MediaTransferState.AVAILABLE.name && existingFileIsAccountScoped) return
-        if (existing?.account_id == accountId &&
-            (existing.status == MediaTransferState.QUEUED.name || existing.status == MediaTransferState.DOWNLOADING.name)
+        if (existingForAccount != null &&
+            (existingForAccount.status == MediaTransferState.QUEUED.name || existingForAccount.status == MediaTransferState.DOWNLOADING.name)
         ) return
         val networkType = if (!manual && current.policy == AutomaticDownloadPolicy.WIFI_ONLY) {
             NetworkType.UNMETERED
@@ -114,8 +115,8 @@ class MediaDownloadRepositoryImpl @Inject constructor(
                 destination_path = if (existingFileIsAccountScoped) existing?.destination_path else destination.absolutePath,
                 status = MediaTransferState.QUEUED.name,
                 bytes_total = attachment.size_bytes,
-                bytes_downloaded = existing?.takeIf { it.account_id == accountId }?.bytes_downloaded ?: 0L,
-                attempt_count = existing?.takeIf { it.account_id == accountId }?.attempt_count ?: 0,
+                bytes_downloaded = existingForAccount?.bytes_downloaded ?: 0L,
+                attempt_count = existingForAccount?.attempt_count ?: 0,
                 updated_at = System.currentTimeMillis()
             )
         )
