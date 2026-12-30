@@ -142,6 +142,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         row.destination_path?.let { File(it + ".part").delete() }
         transfers.updateDownload(
             attachmentId,
+            accountId,
             MediaTransferState.CANCELLED.name,
             row.bytes_downloaded,
             System.currentTimeMillis(),
