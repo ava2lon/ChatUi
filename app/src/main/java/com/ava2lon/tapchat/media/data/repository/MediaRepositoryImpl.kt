@@ -195,8 +195,8 @@ class MediaRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun markAttachmentAvailable(attachmentId: UUID, localPath: String, thumbnailLocalPath: String?) {
-        attachments.updateDownloadedFile(attachmentId, localPath, thumbnailLocalPath)
+    override suspend fun markAttachmentAvailable(attachmentId: UUID, accountId: UUID, localPath: String, thumbnailLocalPath: String?) {
+        attachments.updateDownloadedFile(attachmentId, accountId, localPath, thumbnailLocalPath)
     }
 
     override suspend fun markAttachmentFailed(attachmentId: UUID, reason: String?) {
