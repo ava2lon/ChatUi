@@ -1,8 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const cronSecret = Deno.env.get("TAPCHAT_MEDIA_CLEANUP_CRON_SECRET") ?? "";
 const BUCKET = "chat-attachments";
 const BATCH_SIZE = 25;
 const MAX_BATCHES_PER_INVOCATION = 4;
@@ -24,17 +23,6 @@ function response(status: number, payload: Record<string, unknown>): Response {
   });
 }
 
-function constantTimeEqual(left: string, right: string): boolean {
-  const a = new TextEncoder().encode(left);
-  const b = new TextEncoder().encode(right);
-  let difference = a.length ^ b.length;
-  const length = Math.max(a.length, b.length);
-  for (let i = 0; i < length; i++) {
-    difference |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  }
-  return difference === 0;
-}
-
 function validObjectPath(path: string): boolean {
   if (!path || path.startsWith("/") || path.includes("\\") || path.includes("\0")) return false;
   const segments = path.split("/");
@@ -47,16 +35,13 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") {
     return response(405, { error: "method_not_allowed" });
   }
-  if (!cronSecret || !serviceRoleKey || !supabaseUrl) {
+  if (!serviceRoleKey || !supabaseUrl) {
     console.error("tapchat-media-cleanup configuration missing");
     return response(503, { error: "cleanup_unavailable" });
   }
 
-  const authorization = request.headers.get("authorization") ?? "";
-  const suppliedSecret = authorization.startsWith("Bearer ")
-    ? authorization.slice("Bearer ".length)
-    : "";
-  if (!constantTimeEqual(suppliedSecret, cronSecret)) {
+  const suppliedSecret = request.headers.get("x-tapchat-cleanup-secret") ?? "";
+  if (!suppliedSecret) {
     return response(401, { error: "unauthorized" });
   }
 
@@ -67,6 +52,19 @@ Deno.serve(async (request: Request) => {
       detectSessionInUrl: false,
     },
   });
+  const { data: authorized, error: authorizationError } = await admin.rpc(
+    "verify_media_cleanup_cron_secret",
+    { p_secret: suppliedSecret },
+  );
+  if (authorizationError) {
+    console.error("tapchat-media-cleanup authorization check failed", {
+      code: authorizationError.code,
+    });
+    return response(503, { error: "cleanup_authorization_unavailable" });
+  }
+  if (authorized !== true) {
+    return response(401, { error: "unauthorized" });
+  }
 
   const { data: expiredReservations, error: expiryError } = await admin.rpc(
     "expire_media_upload_reservations_service",

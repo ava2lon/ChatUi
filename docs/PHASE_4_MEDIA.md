@@ -128,13 +128,13 @@ Removing one participant from a conversation does not delete shared media: remai
 
 Added a server-only cleanup path for queue records whose uploader has been deleted and can no longer authenticate from Android:
 
-- `supabase/functions/tapchat-media-cleanup/index.ts` accepts POST only and requires a dedicated high-entropy `TAPCHAT_MEDIA_CLEANUP_CRON_SECRET` bearer token. The function endpoint has platform JWT verification disabled only because it uses this separate shared secret.
+- `supabase/functions/tapchat-media-cleanup/index.ts` accepts POST only and requires the `x-tapchat-cleanup-secret` header. The function verifies its value through `public.verify_media_cleanup_cron_secret(text)`, which compares it with a high-entropy secret stored in Supabase Vault and is executable only by `service_role`. The function endpoint has platform JWT verification disabled because this independent request-authentication check is enforced inside the handler.
 - The function uses the Edge Function's server-side `SUPABASE_SERVICE_ROLE_KEY`; it is never bundled into Android or returned to clients.
 - Dedicated service-only RPCs claim jobs across uploader IDs, acknowledge deletion only after the database confirms the exact Storage object is absent, and reschedule failures with capped exponential backoff. The RPCs check the JWT role claim and grant EXECUTE only to `service_role`.
 - Each service-worker success and retry is recorded in `media_object_cleanup_audit`. The audit table has RLS enabled and no client/service-role table grants; writes occur inside trusted security-definer RPCs.
-- Each invocation claims at most 100 jobs (four batches of 25). The supplied optional scheduler template runs every 10 minutes using `pg_cron` + `pg_net` and Vault-held project URL, publishable/anon API key, and cron bearer secret.
+- Each invocation claims at most 100 jobs (four batches of 25). Production scheduling runs every five minutes using `pg_cron` + `pg_net`; the cron command reads the dedicated request secret from Vault and passes it in `x-tapchat-cleanup-secret`.
 
-**Deployment is intentionally not automatic.** Configure the Edge Function secret `TAPCHAT_MEDIA_CLEANUP_CRON_SECRET` to the same high-entropy value stored in Vault, verify the platform-provided `SUPABASE_SERVICE_ROLE_KEY` is available to the function, deploy the function, apply reviewed migrations in order, then enable the scheduler using `supabase/operations/phase4_media_cleanup_schedule.sql`. The template contains placeholders only. Do not store a service-role key in Vault for the cron caller; the Edge Function already obtains it server-side.
+**Production deployment is complete for the cleanup runtime.** The production Edge Function is ACTIVE and obtains `SUPABASE_SERVICE_ROLE_KEY` from its server-side runtime. The dedicated cron secret is stored in Vault and is checked by the service-role-only RPC; it is not configured as a separate Edge Function environment variable. The active `pg_cron` job is `tapchat-media-cleanup-every-five-minutes`. The cron caller does not hold or transmit a service-role key.
 
 Operational checks: inspect `cron.job` and `cron.job_run_details`; query the audit table through an authorized operator SQL session; alert on sustained `retry_scheduled` growth or old queue rows. Do not expose the audit table through the Data API.
 
@@ -143,7 +143,7 @@ Operational checks: inspect `cron.job` and `cron.job_run_details`; query the aud
 
 A shared Room database and WorkManager queue can outlive an authentication session. Upload processing now reads the active Supabase session user ID and compares it with each staged attachment's persisted `uploader_id` before changing message status, reserving, uploading, or finalizing. The ownership check is repeated at upload lifecycle checkpoints. If the session is absent or belongs to another account, the worker exits without marking the message failed or mutating another account's transfer. Periodic recovery only resumes operations owned by the currently signed-in user. Stale local reservation cancellation is also restricted to the matching uploader; missing local metadata is left to server-side expiry cleanup.
 
-Added `20261230160000_phase4_media_reservation_expiry.sql`:
+Added `20261230142951_phase4_media_reservation_expiry.sql` (production ledger version):
 
 - A service-role-only RPC selects expired `reserved` reservations and older `cancelled` reservations using bounded `FOR UPDATE SKIP LOCKED` batches.
 - It enqueues original and optional thumbnail paths into the same durable object cleanup queue before changing expired reservations to `expired`.
@@ -179,3 +179,14 @@ Account-boundary cleanup is coordinated from `TapChatApplication` through `Media
 Voice recording now captures the authenticated Supabase user UUID at start and revalidates it before finalization. A session mismatch cancels the recorder and deletes the incomplete staged output. `MediaAccountSessionCoordinator` also cancels an active recording on logout/account replacement. Existing foreground lifecycle behavior remains privacy-first: backgrounding the app cancels an unfinished recording. Upload WorkManager requests now include the originating account UUID, use account-qualified unique work names and account tags, and verify that the live session and every attachment uploader match that expected account before processing. Worker failure handling is bound to the expected account, and upload cancellation refuses to mutate another account's staged operations.
 
 The upload processor additionally rechecks the expected account inside every upload-progress callback and immediately before finalization and before publishing local SENT state after server finalization. If the session changes during an in-flight upload, it stops local progress writes; a remotely finalized message remains recoverable when its owning account signs in again.
+## Production deployment status — 2026-12-30
+
+This operational status supersedes earlier historical notes in this document that describe Phase 4 migrations or the trusted cleanup worker as undeployed:
+
+- All six Phase 4 media migrations and the cleanup-cron authorization migration are applied to the production TapChat Supabase project.
+- The production `tapchat-media-cleanup` Edge Function is ACTIVE (version 1). It uses the platform-provided service-role credential only inside the Edge Function. The cleanup bearer secret is generated and stored in Supabase Vault; the function validates it through a SECURITY DEFINER RPC executable only by `service_role`. The function does not require a separate Edge Function environment secret.
+- A `pg_cron` job named `tapchat-media-cleanup-every-five-minutes` invokes the function every five minutes through `pg_net`, passing the Vault-held secret in the `x-tapchat-cleanup-secret` header.
+- Verified: the authenticated cleanup path returned HTTP 200; a request without the secret returned HTTP 401; the scheduled invocation at 14:40 UTC returned HTTP 200. The smoke tests found no pending work and did not delete or modify media objects or user records.
+- The migration filenames tracked by the reconciliation branch now match the production migration versions exactly. Do not run `supabase db push` from `main` until PR #14 is merged; its branch contains the filename and CI workflow reconciliation.
+- Full cross-account/device Android acceptance and media cleanup under real queued workloads remain unverified. The production worker is operational, but no claim is made that a non-empty cleanup batch has been exercised in production.
+
