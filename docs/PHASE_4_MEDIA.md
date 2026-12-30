@@ -179,3 +179,14 @@ Account-boundary cleanup is coordinated from `TapChatApplication` through `Media
 Voice recording now captures the authenticated Supabase user UUID at start and revalidates it before finalization. A session mismatch cancels the recorder and deletes the incomplete staged output. `MediaAccountSessionCoordinator` also cancels an active recording on logout/account replacement. Existing foreground lifecycle behavior remains privacy-first: backgrounding the app cancels an unfinished recording. Upload WorkManager requests now include the originating account UUID, use account-qualified unique work names and account tags, and verify that the live session and every attachment uploader match that expected account before processing. Worker failure handling is bound to the expected account, and upload cancellation refuses to mutate another account's staged operations.
 
 The upload processor additionally rechecks the expected account inside every upload-progress callback and immediately before finalization and before publishing local SENT state after server finalization. If the session changes during an in-flight upload, it stops local progress writes; a remotely finalized message remains recoverable when its owning account signs in again.
+## Production deployment status — 2026-12-30
+
+This operational status supersedes earlier historical notes in this document that describe Phase 4 migrations or the trusted cleanup worker as undeployed:
+
+- All six Phase 4 media migrations and the cleanup-cron authorization migration are applied to the production TapChat Supabase project.
+- The production `tapchat-media-cleanup` Edge Function is ACTIVE (version 1). It uses the platform-provided service-role credential only inside the Edge Function. The cleanup bearer secret is generated and stored in Supabase Vault; the function validates it through a SECURITY DEFINER RPC executable only by `service_role`. The function does not require a separate Edge Function environment secret.
+- A `pg_cron` job named `tapchat-media-cleanup-every-five-minutes` invokes the function every five minutes through `pg_net`, passing the Vault-held secret in the `x-tapchat-cleanup-secret` header.
+- Verified: the authenticated cleanup path returned HTTP 200; a request without the secret returned HTTP 401; the scheduled invocation at 14:40 UTC returned HTTP 200. The smoke tests found no pending work and did not delete or modify media objects or user records.
+- The migration filenames tracked by the reconciliation branch now match the production migration versions exactly. Do not run `supabase db push` from `main` until PR #14 is merged; its branch contains the filename and CI workflow reconciliation.
+- Full cross-account/device Android acceptance and media cleanup under real queued workloads remain unverified. The production worker is operational, but no claim is made that a non-empty cleanup batch has been exercised in production.
+
