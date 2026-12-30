@@ -372,7 +372,6 @@ declare
     v_call_status text;
     v_now timestamptz := now();
     v_connected_count integer;
-    v_active_count integer;
     v_event_type text := 'connection_state_changed';
 begin
     if v_actor is null then
@@ -416,9 +415,8 @@ begin
         raise exception 'Accepted call participant required' using errcode = '42501';
     end if;
 
-    select count(*) filter (where participant_status = 'joined' and connection_state = 'connected'),
-           count(*) filter (where participant_status in ('accepted', 'joined'))
-      into v_connected_count, v_active_count
+    select count(*) filter (where participant_status = 'joined' and connection_state = 'connected')
+      into v_connected_count
       from public.call_participants
      where call_id = p_call_id;
 
