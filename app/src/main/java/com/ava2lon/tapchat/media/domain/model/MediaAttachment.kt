@@ -5,7 +5,7 @@ import java.util.UUID
 enum class AttachmentType { IMAGE, VIDEO, AUDIO, VOICE, DOCUMENT }
 
 enum class MediaTransferState {
-    LOCAL, QUEUED, UPLOADING, UPLOADED, SENT, DOWNLOADING, AVAILABLE, FAILED
+    LOCAL, QUEUED, UPLOADING, UPLOADED, SENT, DOWNLOADING, AVAILABLE, FAILED, CANCELLED
 }
 
 data class MediaAttachment(
