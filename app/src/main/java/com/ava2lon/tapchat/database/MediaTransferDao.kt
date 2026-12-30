@@ -85,6 +85,9 @@ interface MediaAttachmentDao {
     @Query("SELECT * FROM message_attachments WHERE id = :attachmentId LIMIT 1")
     suspend fun getById(attachmentId: UUID): AttachmentMetadata?
 
+    @Query("SELECT * FROM message_attachments WHERE message_id = :messageId ORDER BY created_at")
+    suspend fun getForMessage(messageId: UUID): List<AttachmentMetadata>
+
     @Query("UPDATE message_attachments SET storage_path = :storagePath, thumbnail_storage_path = :thumbnailStoragePath WHERE id = :attachmentId")
     suspend fun updateStoragePaths(attachmentId: UUID, storagePath: String, thumbnailStoragePath: String?)
 
