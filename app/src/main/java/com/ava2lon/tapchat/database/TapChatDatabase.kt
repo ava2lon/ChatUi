@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserProfile::class, AttachmentMetadata::class, MessageReceiptEntity::class,
         MessageReactionEntity::class, MediaUploadEntity::class, MediaDownloadEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(TapChatTypeConverters::class)
@@ -84,9 +84,9 @@ abstract class TapChatDatabase : RoomDatabase() {
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'text'")
-            db.execSQL("ALTER TABLE message_attachments ADD COLUMN waveform_json TEXT NOT NULL DEFAULT '[]'")
                 db.execSQL("DROP INDEX IF EXISTS index_attachment_metadata_message_id")
                 db.execSQL("ALTER TABLE attachment_metadata RENAME TO message_attachments")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN waveform_json TEXT NOT NULL DEFAULT '[]'")
                 db.execSQL("ALTER TABLE message_attachments ADD COLUMN conversation_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
                 db.execSQL("ALTER TABLE message_attachments ADD COLUMN uploader_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
                 db.execSQL("ALTER TABLE message_attachments ADD COLUMN attachment_type TEXT NOT NULL DEFAULT 'DOCUMENT'")
@@ -141,10 +141,15 @@ abstract class TapChatDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_media_downloads_updated_at ON media_downloads(updated_at)")
             }
         }
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN thumbnail_local_path TEXT")
+            }
+        }
         @Volatile private var instance: TapChatDatabase? = null
         fun getInstance(context: Context): TapChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, TapChatDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build().also { instance = it }
         }
     }
