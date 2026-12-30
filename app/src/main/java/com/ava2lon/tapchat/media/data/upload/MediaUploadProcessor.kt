@@ -55,7 +55,8 @@ class MediaUploadProcessor @Inject constructor(
                     width = attachment.width,
                     height = attachment.height,
                     durationMs = attachment.duration_ms,
-                    checksumSha256 = attachment.checksum_sha256
+                    checksumSha256 = attachment.checksum_sha256,
+                    waveform = attachment.waveform_json.removePrefix("[").removeSuffix("]").split(",").mapNotNull { it.trim().toFloatOrNull() }.filter { it in 0f..1f }.take(80)
                 )
             )
 
