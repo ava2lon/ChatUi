@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(36);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -28,6 +28,9 @@ select ok(position('message_user_deletions' in pg_get_functiondef('public.list_m
 select ok(position('is_active_conversation_member' in pg_get_functiondef('public.remove_message_reaction(uuid,text)'::regprocedure))>0,'reaction removal requires active conversation membership');
 select ok((select position('presence' in with_check)>0 and position('broadcast' in with_check)=0 from pg_policies where schemaname='realtime' and tablename='messages' and policyname='TapChat members publish conversation presence'),'clients can publish presence but cannot forge Broadcast events');
 select has_function('public','list_my_deleted_message_ids',array['uuid'],'users can reconcile their own deleted message ids');
+select ok(not has_function_privilege('anon','public.list_my_deleted_message_ids(uuid)','EXECUTE'),'anonymous users cannot inspect deletion ids');
+select ok(has_function_privilege('authenticated','public.list_my_deleted_message_ids(uuid)','EXECUTE'),'authenticated users can reconcile their own deletion ids');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.message_user_deletions'::regclass and tgname='tapchat_broadcast_message_visibility_change' and not tgisinternal),'message deletion emits a Realtime invalidation');
 select ok(position('realtime.send' in pg_get_functiondef('private.broadcast_message_visibility_change()'::regprocedure))>0,'message deletion broadcasts only a visibility invalidation');
 select ok((select qual like '%is_active_conversation_member%' from pg_policies where schemaname='public' and tablename='messages' and policyname='Active members can read messages'),'message reads require active membership');
 select ok(not has_table_privilege('authenticated','public.message_reactions','INSERT'),'clients cannot forge reactions');
