@@ -187,22 +187,36 @@ class AndroidMediaProcessingRepository @Inject constructor(
             starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/png"
             count >= 6 && String(header, 0, 3, Charsets.US_ASCII) == "GIF" -> "image/gif"
             count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp"
-            count >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" &&
-                String(header, 8, 4, Charsets.US_ASCII) in setOf("M4A ", "M4B ", "M4P ") -> "audio/mp4"
+            count >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" && String(header, 8, 4, Charsets.US_ASCII) in setOf("M4A ", "M4B ", "M4P ") -> "audio/mp4"
+            count >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" && String(header, 8, 4, Charsets.US_ASCII) == "qt  " -> "video/quicktime"
             count >= 8 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" -> "video/mp4"
+            count >= 4 && starts(0x1a, 0x45, 0xdf, 0xa3) && normalized in setOf("video/webm", "audio/webm") -> normalized!!
             count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "WAVE" -> "audio/wav"
-            count >= 4 && String(header, 0, 4, Charsets.US_ASCII) == "OggS" -> "audio/ogg"
+            starts(0x4f, 0x67, 0x67, 0x53) -> "audio/ogg"
             count >= 3 && String(header, 0, 3, Charsets.US_ASCII) == "ID3" -> "audio/mpeg"
+            count >= 2 && (header[0].toInt() and 0xff) == 0xff && (header[1].toInt() and 0xf6) == 0xf0 -> "audio/aac"
             starts(0x25, 0x50, 0x44, 0x46, 0x2d) -> "application/pdf"
+            starts(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1) && normalized in setOf("application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint") -> normalized!!
             starts(0x50, 0x4b, 0x03, 0x04) && normalized in setOf(
                 "application/zip",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             ) -> normalized!!
-            else -> normalized ?: "application/octet-stream"
+            normalized == "text/plain" && isUtf8Text(file) -> "text/plain"
+            else -> "application/octet-stream"
         }
     }
+
+    private fun isUtf8Text(file: File): Boolean = runCatching {
+        val sample = file.inputStream().use { it.readNBytes(8192) }
+        if (sample.any { it == 0.toByte() }) return@runCatching false
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(sample))
+        true
+    }.getOrDefault(false)
 
     private fun imageDimensions(file: File): Pair<Int, Int>? {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
