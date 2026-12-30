@@ -157,6 +157,9 @@ class MediaUploadWorker(
             // Do not mutate or fail another account's local message state.
             Result.success()
         } catch (error: Exception) {
+            // A session can change while an upload request is in flight. Do not
+            // mark the previous account's durable operation failed on a 401/403.
+            if (!processor.isOwnedByCurrentAccount(messageId)) return Result.success()
             val permanent = error.isPermanentMediaFailure()
             if (permanent || runAttemptCount >= MAX_ATTEMPTS - 1) {
                 processor.markFailed(messageId, error.message ?: "Media upload failed.")
