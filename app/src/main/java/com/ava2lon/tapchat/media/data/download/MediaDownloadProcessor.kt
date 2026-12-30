@@ -29,7 +29,7 @@ class MediaDownloadProcessor @Inject constructor(
     suspend fun process(attachmentId: UUID) {
         val attachment = attachments.getById(attachmentId) ?: return
         val accountId = remote.currentUserId()
-            ?: error("Sign in before downloading media.")
+            ?: throw CancellationException("Media download paused until an account is signed in.")
         val storagePath = attachment.storage_path ?: error("Attachment is not registered on the server.")
         require(attachment.size_bytes in 1..MAX_MEDIA_BYTES) { "Invalid attachment download size." }
         val directory = File(File(context.filesDir, "media/cache"), accountId.toString()).apply { mkdirs() }
