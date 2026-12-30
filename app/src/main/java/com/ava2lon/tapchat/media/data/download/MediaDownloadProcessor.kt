@@ -63,6 +63,7 @@ class MediaDownloadProcessor @Inject constructor(
                 ) {
                     transfers.updateDownload(
                         attachmentId = attachmentId,
+                        accountId = accountId,
                         // Keep the durable row DOWNLOADING until checksum validation
                         // and the .part -> final-file rename both complete below. Marking
                         // AVAILABLE from the remote flow here can strand a missing final
@@ -98,6 +99,7 @@ class MediaDownloadProcessor @Inject constructor(
             mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath, thumbnailDestination?.absolutePath)
             transfers.updateDownload(
                 attachmentId = attachmentId,
+                accountId = accountId,
                 status = MediaTransferState.AVAILABLE.name,
                 bytesDownloaded = attachment.size_bytes,
                 updatedAt = System.currentTimeMillis(),
@@ -132,6 +134,7 @@ class MediaDownloadProcessor @Inject constructor(
             )
             transfers.updateDownload(
                 attachmentId = attachmentId,
+                accountId = accountId,
                 status = MediaTransferState.FAILED.name,
                 bytesDownloaded = 0L,
                 updatedAt = System.currentTimeMillis(),
@@ -160,6 +163,7 @@ class MediaDownloadProcessor @Inject constructor(
         if (row.account_id != expectedAccountId) return
         transfers.updateDownload(
             attachmentId,
+            expectedAccountId,
             MediaTransferState.FAILED.name,
             row.bytes_downloaded,
             System.currentTimeMillis(),
