@@ -7,6 +7,10 @@ import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
 import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
+import com.ava2lon.tapchat.media.domain.model.AttachmentType
+import com.ava2lon.tapchat.media.domain.model.MediaSelection
+import com.ava2lon.tapchat.media.domain.repository.MediaRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -26,13 +30,16 @@ class ChatViewModel @Inject constructor(
     private val repository: MessageRepository,
     private val conversationRepository: ConversationRepository,
     private val realtime: SupabaseConversationRealtimeDataSource,
-    private val syncScheduler: MessageSyncScheduler
+    private val syncScheduler: MessageSyncScheduler,
+    private val mediaRepository: MediaRepository,
+    private val mediaUploadRepository: MediaUploadRepository
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
     private val draft = MutableStateFlow("")
     private val sending = MutableStateFlow(false)
     private val loadingOlder = MutableStateFlow(false)
     private val error = MutableStateFlow<String?>(null)
+    private val selectedMedia = MutableStateFlow<List<MediaSelection>>(emptyList())
     private val otherUserTyping = MutableStateFlow(false)
     private val otherUserOnline = MutableStateFlow(false)
     private val isGroup = MutableStateFlow(false)
@@ -115,8 +122,8 @@ class ChatViewModel @Inject constructor(
 
     private val messagesWithReactions = combine(messages, reactions) { items, reactionCounts -> items to reactionCounts }
 
-    private val coreUiState = combine(messagesWithReactions, draft, sending, error, loadingOlder) {
-            messageData, text, isSending, messageError, isLoadingOlder ->
+    private val coreUiState = combine(messagesWithReactions, draft, sending, error, loadingOlder, selectedMedia) {
+            messageData, text, isSending, messageError, isLoadingOlder, media ->
         ChatScreenUiState(
             conversationId = conversationId,
             messages = messageData.first,
@@ -124,7 +131,8 @@ class ChatViewModel @Inject constructor(
             isSending = isSending,
             error = messageError,
             isLoadingOlder = isLoadingOlder,
-            reactions = messageData.second
+            reactions = messageData.second,
+            selectedMedia = media
         )
     }
 
