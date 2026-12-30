@@ -26,10 +26,11 @@ class MediaDownloadProcessor @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val cacheManager: MediaCacheManager
 ) {
-    suspend fun process(attachmentId: UUID) {
-        val attachment = attachments.getById(attachmentId) ?: return
+    suspend fun process(attachmentId: UUID, expectedAccountId: UUID) {
         val accountId = remote.currentUserId()
             ?: throw CancellationException("Media download paused until an account is signed in.")
+        if (accountId != expectedAccountId) throw CancellationException("Download belongs to a different signed-in account.")
+        val attachment = attachments.getById(attachmentId) ?: return
         val storagePath = attachment.storage_path ?: error("Attachment is not registered on the server.")
         require(attachment.size_bytes in 1..MAX_MEDIA_BYTES) { "Invalid attachment download size." }
         val directory = File(File(context.filesDir, "media/cache"), accountId.toString()).apply { mkdirs() }
@@ -143,14 +144,15 @@ class MediaDownloadProcessor @Inject constructor(
         // consume the recovery batch or be resumed under the current session.
         transfers.getRecoverableDownloads(cutoff, accountId).forEach { row ->
             if (remote.currentUserId() != accountId) return
-            process(row.attachment_id)
+            process(row.attachment_id, accountId)
         }
     }
 
-    suspend fun markFailed(attachmentId: UUID, reason: String) {
+    suspend fun markFailed(attachmentId: UUID, expectedAccountId: UUID, reason: String) {
         val accountId = remote.currentUserId() ?: return
+        if (accountId != expectedAccountId) return
         val row = transfers.getDownload(attachmentId) ?: return
-        if (row.account_id != accountId) return
+        if (row.account_id != expectedAccountId) return
         transfers.updateDownload(
             attachmentId,
             MediaTransferState.FAILED.name,
