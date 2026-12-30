@@ -2,7 +2,7 @@ name: Supabase SQL CI
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "feat/**"]
   pull_request:
     branches: [main]
 
@@ -46,6 +46,8 @@ jobs:
           mv supabase/migrations/20261230142949_phase4_media_cleanup_audit.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230142951_phase4_media_reservation_expiry.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230143647_phase4_media_cleanup_cron_auth.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230150000_phase5_calling_schema.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230151000_phase5_calling_lifecycle.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
@@ -140,6 +142,12 @@ jobs:
       - name: Apply Phase 4 reservation expiry migration to local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230142951_phase4_media_reservation_expiry.sql
 
+      - name: Apply Phase 5 call schema migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230150000_phase5_calling_schema.sql
+
+      - name: Apply Phase 5 call lifecycle migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230151000_phase5_calling_lifecycle.sql
+
       - name: Run Phase 3 messaging pgTAP checks
         shell: bash
         run: |
@@ -159,6 +167,17 @@ jobs:
           printf '%s\\n' "$output"
           if grep -Eq '^[[:space:]]*not ok' <<<"$output"; then
             echo "Phase 4 media pgTAP reported failed assertions."
+            exit 1
+          fi
+
+      - name: Run Phase 5 calling pgTAP checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase5_calling.test.sql)"
+          printf '%s\\n' "$output"
+          if grep -Eq '^[[:space:]]*not ok' <<<"$output"; then
+            echo "Phase 5 calling pgTAP reported failed assertions."
             exit 1
           fi
 
