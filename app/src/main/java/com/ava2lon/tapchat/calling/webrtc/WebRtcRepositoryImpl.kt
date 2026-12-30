@@ -275,8 +275,9 @@ class WebRtcRepositoryImpl @Inject constructor(
 
     private suspend fun handleSignal(session: Session, signal: CallSignal) {
         if (signal.callId != session.callId) return
-        if (signal.sequence <= (session.lastSequenceByActor[signal.actorId] ?: 0L)) return
-        session.lastSequenceByActor[signal.actorId] = signal.sequence
+        val sequenceKey = "${signal.actorId}:${signal.deviceId}"
+        if (signal.sequence <= (session.lastSequenceByDevice[sequenceKey] ?: 0L)) return
+        session.lastSequenceByDevice[sequenceKey] = signal.sequence
         when (signal.type) {
             CallSignalType.SDP_OFFER -> signal.sdp?.let { acceptOffer(session.callId, it) }
             CallSignalType.SDP_ANSWER -> signal.sdp?.let { acceptAnswer(session.callId, it) }
@@ -356,6 +357,6 @@ class WebRtcRepositoryImpl @Inject constructor(
         var signalJob: kotlinx.coroutines.Job? = null
         var remoteDescriptionSet: Boolean = false
         val pendingCandidates = mutableListOf<IceCandidate>()
-        val lastSequenceByActor = mutableMapOf<UUID, Long>()
+        val lastSequenceByDevice = mutableMapOf<String, Long>()
     }
 }
