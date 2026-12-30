@@ -68,8 +68,12 @@ class MediaUploadRepositoryImpl @Inject constructor(
 
     override suspend fun cancel(attachmentId: UUID) {
         val selected = transfers.getUploadForAttachment(attachmentId) ?: return
-        workManager.cancelUniqueWork(workName(selected.message_id))
-        transfers.getUploadsForMessage(selected.message_id).forEach { operation ->
+        cancelMessage(selected.message_id)
+    }
+
+    override suspend fun cancelMessage(messageId: UUID) {
+        workManager.cancelUniqueWork(workName(messageId))
+        transfers.getUploadsForMessage(messageId).forEach { operation ->
             runCatching { remote.cancelUpload(operation.operation_id, operation.storage_path) }
             transfers.updateUpload(
                 operation.operation_id,
