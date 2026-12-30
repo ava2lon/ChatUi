@@ -132,6 +132,9 @@ class MediaRepositoryImpl @Inject constructor(
                 uploader_id = uploaderId,
                 attachment_type = finalValidation.attachmentType?.name ?: error("Attachment type missing."),
                 checksum_sha256 = prepared.checksumSha256,
+                width = prepared.width,
+                height = prepared.height,
+                duration_ms = prepared.durationMs,
                 transfer_state = MediaTransferState.QUEUED.name
             )
             val upload = MediaUploadEntity(
