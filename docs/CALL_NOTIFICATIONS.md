@@ -1,21 +1,15 @@
 # Call notifications
 
-## Existing infrastructure
-The production tapchat-push Edge Function sends FCM data notifications for new message rows. The device_push_tokens table has owner-scoped RLS. The deployed function currently handles messages, not call invitations. Android source currently lacks Firebase Messaging registration and token synchronization.
+## Current source state
+The existing `tapchat-push` Edge Function sends message notifications. The new call-control function publishes incoming call invitations to private Realtime user topics while the client is connected. This does not wake a terminated app and is not a reliable incoming-call push path.
 
-## Call delivery
-Extend the existing FCM sender to deliver high-priority data messages for authorized incoming calls and missed calls. Use a call-specific event payload with call UUID, caller identity, call type and invitation expiry; never include SDP, ICE, TURN credentials or private profile data.
-
-Android receives the FCM message, verifies the invitation against the authenticated backend, then posts an Android call-style notification with secure accept/reject PendingIntents. A full-screen intent is used only where OS policy and user settings allow it; otherwise the notification remains actionable without forcibly launching an activity.
+## Required production implementation
+- Extend the trusted FCM sender to dispatch high-priority call data messages from the server after the call row and invitees are committed.
+- Use call ID, caller ID, call type and expiry only; never include SDP, ICE, TURN credentials or secrets.
+- Register/refresh FCM tokens against the authenticated owner and remove or invalidate them on sign-out/account change.
+- Android must verify the invitation against the backend before presenting accept/reject actions.
+- Use Android CallStyle and full-screen intent only when OS policy, permission and user settings permit. Otherwise retain an actionable notification.
+- Use explicit immutable PendingIntents, deduplicate by call ID, and expire notifications when the server invitation expires.
 
 ## Android requirements
-- Firebase Messaging SDK and app config.
-- Owner-bound FCM token registration and removal on logout/account change.
-- POST_NOTIFICATIONS runtime permission on Android 13+.
-- Notification channel and CallStyle notification.
-- Immutable, explicit PendingIntents.
-- Duplicate call-ID suppression and server expiry checks.
-- Doze/background/terminated-app verification on physical devices.
-
-## Current blocker
-Firebase server credentials are configured in the deployed Edge Function, but the Android Firebase app configuration is not present in the repository. Provide the Firebase Android app's API key, app ID, project ID and sender ID through local/CI secrets before expecting FCM token registration to work. No FCM delivery guarantee is claimed until tested on devices.
+The manifest declares POST_NOTIFICATIONS and microphone/camera foreground service permissions. Runtime notification permission request, FCM service/token registration, CallStyle incoming notifications, accept/reject receivers and terminated-app verification remain outstanding. Do not claim guaranteed incoming-call delivery until physical-device tests cover Doze, background and terminated states.
