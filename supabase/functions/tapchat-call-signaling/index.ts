@@ -81,11 +81,21 @@ Deno.serve(async (request) => {
   if (candidate !== undefined && (typeof candidate !== "string" || candidate.length > MAX_CANDIDATE_CHARS)) {
     return respond(413, { error: "invalid_candidate" });
   }
-  if (["sdp_offer", "sdp_answer"].includes(type) && (typeof sdp !== "string" || !sdp.length)) {
+  if (["sdp_offer", "sdp_answer", "ice_restart"].includes(type) && (typeof sdp !== "string" || !sdp.length)) {
     return respond(400, { error: "sdp_required" });
   }
   if (type === "ice_candidate" && (typeof candidate !== "string" || !candidate.length)) {
     return respond(400, { error: "candidate_required" });
+  }
+  if (body.protocol_version !== undefined && body.protocol_version !== 1) {
+    return respond(400, { error: "unsupported_protocol_version" });
+  }
+  if (body.sdp_mid !== undefined && (typeof body.sdp_mid !== "string" || body.sdp_mid.length > 256)) {
+    return respond(400, { error: "invalid_sdp_mid" });
+  }
+  if (body.sdp_mline_index !== undefined &&
+      (!Number.isInteger(body.sdp_mline_index) || (body.sdp_mline_index as number) < 0 || (body.sdp_mline_index as number) > 64)) {
+    return respond(400, { error: "invalid_sdp_mline_index" });
   }
 
   const admin = createClient(url, serviceRoleKey, {
