@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(31);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -26,6 +26,7 @@ select has_function('public','update_group_metadata',array['uuid','text','text',
 select has_function('public','remove_message_reaction',array['uuid','text'],'reaction removal RPC exists');
 select ok(position('message_user_deletions' in pg_get_functiondef('public.list_messages(uuid,timestamp with time zone,uuid,integer)'::regprocedure))>0,'message history excludes per-user deleted messages');
 select ok(position('is_active_conversation_member' in pg_get_functiondef('public.remove_message_reaction(uuid,text)'::regprocedure))>0,'reaction removal requires active conversation membership');
+select ok((select position('presence' in with_check)>0 and position('broadcast' in with_check)=0 from pg_policies where schemaname='realtime' and tablename='messages' and policyname='TapChat members publish conversation presence'),'clients can publish presence but cannot forge Broadcast events');
 select ok((select qual like '%is_active_conversation_member%' from pg_policies where schemaname='public' and tablename='messages' and policyname='Active members can read messages'),'message reads require active membership');
 select ok(not has_table_privilege('authenticated','public.message_reactions','INSERT'),'clients cannot forge reactions');
 select ok(not has_table_privilege('authenticated','public.conversation_settings','UPDATE'),'clients cannot directly alter settings');
