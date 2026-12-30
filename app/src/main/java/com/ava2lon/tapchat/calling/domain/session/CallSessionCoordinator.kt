@@ -156,7 +156,7 @@ class CallSessionCoordinator @Inject constructor(
             val servers = iceServers.getIceServers(call.id)
             webRtc.createSession(call.id, call.type, servers)
             if (acceptAfterSetup) calls.acceptCall(call.id)
-            CallForegroundService.start(context, call.id, call.type == CallType.VIDEO)
+            CallForegroundService.start(context, call.id, call.type == CallType.VIDEO, cameraActive = call.type == CallType.VIDEO && media.hasCameraPermission())
 
             val callJob = scope.launch {
                 var offerCreated = false
