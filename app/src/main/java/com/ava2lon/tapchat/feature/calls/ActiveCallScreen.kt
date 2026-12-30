@@ -186,7 +186,7 @@ fun ActiveCallScreen(
                     IconButton(onClick = viewModel::toggleMicrophone, modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)) {
                         Icon(if (state.microphoneEnabled) Icons.Default.Mic else Icons.Default.MicOff, contentDescription = "Toggle microphone")
                     }
-                    if (isVideo) {
+                    if (isVideo && !isIncoming) {
                         IconButton(onClick = viewModel::toggleCamera, modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)) {
                             Icon(if (state.cameraEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff, contentDescription = "Toggle camera")
                         }
