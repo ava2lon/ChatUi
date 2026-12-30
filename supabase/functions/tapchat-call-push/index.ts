@@ -96,7 +96,7 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const { data: call } = await admin.from("calls")
-    .select("id,initiated_by,call_type,status,invitation_expires_at")
+    .select("id,initiated_by,conversation_id,call_type,status,invitation_expires_at")
     .eq("id", callId)
     .eq("initiated_by", callerId)
     .eq("call_type", callType)
@@ -138,6 +138,7 @@ Deno.serve(async (request) => {
                 type: "tapchat_call_invite",
                 call_id: callId,
                 caller_id: callerId,
+                conversation_id: call.conversation_id,
                 call_type: callType,
                 expires_at: expiresAt,
               },
