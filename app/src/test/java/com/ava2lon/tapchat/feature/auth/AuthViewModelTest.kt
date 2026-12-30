@@ -29,7 +29,7 @@ class AuthViewModelTest {
     @Test
     fun rejectsInvalidRegistrationBeforeNetworkCall() = runTest {
         val repository = FakeAuthRepository(MutableStateFlow(AuthSessionState.SignedOut))
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, mock<PushTokenRegistrationCoordinator>())
 
         viewModel.register("invalid-email","short","")
         advanceUntilIdle()
@@ -42,7 +42,7 @@ class AuthViewModelTest {
     fun successfulLoginUpdatesObservedSession() = runTest {
         val userId = "c7b24d16-4d5f-4b75-bc17-66b09f0ef42c"
         val repository = FakeAuthRepository(MutableStateFlow(AuthSessionState.SignedOut)).apply { loginUserId=userId }
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, mock<PushTokenRegistrationCoordinator>())
 
         viewModel.signIn("ava@example.invalid","correct-horse-battery")
         advanceUntilIdle()
