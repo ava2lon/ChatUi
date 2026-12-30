@@ -47,7 +47,8 @@ class SupabaseConversationRealtimeDataSource @Inject constructor(
                 merge(
                     channel.broadcastFlow<JsonObject>("INSERT"),
                     channel.broadcastFlow<JsonObject>("UPDATE"),
-                    channel.broadcastFlow<JsonObject>("DELETE")
+                    channel.broadcastFlow<JsonObject>("DELETE"),
+                    channel.broadcastFlow<JsonObject>("message_visibility_changed")
                 ).map { Unit }
             )
         } finally {
