@@ -100,6 +100,7 @@ class SupabaseCallSignalingRepository @Inject constructor(
             callId = UUID.fromString(payload.string("call_id")),
             eventId = UUID.fromString(payload.string("event_id")),
             actorId = UUID.fromString(payload.string("actor_id")),
+            deviceId = UUID.fromString(payload.string("device_id")),
             sequence = payload.long("sequence") ?: error("Missing signal sequence."),
             protocolVersion = payload.int("protocol_version") ?: 1,
             type = CallSignalType.valueOf(payload.string("type").uppercase().replace('-', '_')),
