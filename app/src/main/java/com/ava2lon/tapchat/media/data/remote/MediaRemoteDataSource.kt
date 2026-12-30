@@ -18,7 +18,8 @@ data class MediaUploadReservationRequest(
     val width: Int?,
     val height: Int?,
     val durationMs: Long?,
-    val checksumSha256: String?
+    val checksumSha256: String?,
+    val waveform: List<Float>
 )
 
 data class MediaMessageFinalization(
