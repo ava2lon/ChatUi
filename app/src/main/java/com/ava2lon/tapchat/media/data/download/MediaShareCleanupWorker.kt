@@ -1,11 +1,8 @@
 package com.ava2lon.tapchat.media.data.download
 
 import android.content.Context
-import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 
 class MediaShareCleanupWorker(
@@ -13,7 +10,7 @@ class MediaShareCleanupWorker(
     parameters: WorkerParameters
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        val manager = androidx.hilt.android.EntryPointAccessors.fromApplication(
+        val manager = dagger.hilt.android.EntryPointAccessors.fromApplication(
             applicationContext,
             MediaShareCleanupEntryPoint::class.java
         ).shareFileManager()
