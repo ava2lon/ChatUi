@@ -124,6 +124,7 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
         exoPlayer.pause()
         mutableState.update { it.copy(isPlaying = false, positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)) }
         progressJob?.cancel()
+        Unit
     }
 
     override suspend fun seekTo(positionMs: Long) = withContext(Dispatchers.Main.immediate) {
