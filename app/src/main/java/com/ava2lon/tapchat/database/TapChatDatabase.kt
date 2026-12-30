@@ -83,6 +83,7 @@ abstract class TapChatDatabase : RoomDatabase() {
         }
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN message_type TEXT NOT NULL DEFAULT 'text'")
                 db.execSQL("DROP INDEX IF EXISTS index_attachment_metadata_message_id")
                 db.execSQL("ALTER TABLE attachment_metadata RENAME TO message_attachments")
                 db.execSQL("ALTER TABLE message_attachments ADD COLUMN conversation_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
