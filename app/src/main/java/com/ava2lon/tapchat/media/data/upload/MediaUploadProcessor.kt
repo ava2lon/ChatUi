@@ -1,6 +1,5 @@
 package com.ava2lon.tapchat.media.data.upload
 
-import com.ava2lon.tapchat.data.remote.MessageRemoteDataSource
 import com.ava2lon.tapchat.database.MediaAttachmentDao
 import com.ava2lon.tapchat.database.MediaTransferDao
 import com.ava2lon.tapchat.database.MessageDao
@@ -27,7 +26,11 @@ class MediaUploadProcessor @Inject constructor(
     private val messageRepository: MessageRepository
 ) {
     suspend fun processMessage(messageId: UUID) {
-        val message = messages.getById(messageId) ?: return
+        val message = messages.getById(messageId)
+        if (message == null) {
+            transfers.getUploadsForMessage(messageId).forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
+            return
+        }
         require(message.message_type in setOf("image", "video", "audio", "voice", "document")) {
             "Message is not a media message."
         }
@@ -109,6 +112,10 @@ class MediaUploadProcessor @Inject constructor(
             attachmentIds += attachment.id
         }
 
+        if (messages.getById(messageId) == null) {
+            operations.forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
+            return
+        }
         remote.finalizeMessage(
             MediaMessageFinalization(
                 conversationId = message.conversation_id,
