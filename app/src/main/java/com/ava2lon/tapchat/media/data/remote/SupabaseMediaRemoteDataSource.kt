@@ -63,7 +63,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         }
     }
 
-    override suspend fun reserveUpload(request: MediaUploadReservationRequest): String {
+    override suspend fun reserveUpload(request: MediaUploadReservationRequest): MediaUploadReservation {
         val result = client().postgrest.rpc(
             "create_media_upload",
             buildJsonObject {
@@ -79,11 +79,13 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
                 put("p_height", request.height)
                 put("p_duration_ms", request.durationMs)
                 put("p_checksum_sha256", request.checksumSha256)
+                put("p_thumbnail_size_bytes", request.thumbnailSizeBytes)
                 put("p_waveform", JsonArray(request.waveform.take(80).map { JsonPrimitive(it.coerceIn(0f, 1f)) }))
             }
         ).decodeList<MediaUploadReservationDto>()
-        return result.singleOrNull()?.storagePath
+        val reservation = result.singleOrNull()
             ?: error("Supabase did not return a valid media upload reservation.")
+        return MediaUploadReservation(reservation.storagePath, reservation.thumbnailStoragePath)
     }
 
     override fun upload(
@@ -121,6 +123,21 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         }
     }
 
+    override suspend fun uploadThumbnail(storagePath: String, file: File) {
+        require(file.isFile && file.length() in 1..MAX_THUMBNAIL_BYTES) {
+            "Video thumbnail is missing or exceeds its size limit."
+        }
+        val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
+        val upload = bucket.resumable.createOrContinueUpload(storagePath, file)
+        try {
+            upload.startOrResumeUploading()
+            check(upload.stateFlow.value.isDone) { "Thumbnail upload ended before remote completion." }
+        } catch (cancelled: CancellationException) {
+            runCatching { upload.pause() }
+            throw cancelled
+        }
+    }
+
     override suspend fun finalizeMessage(request: MediaMessageFinalization) {
         val rows = client().postgrest.rpc(
             "finalize_media_message",
@@ -148,10 +165,11 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
             "cancel_media_upload",
             buildJsonObject { put("p_operation_id", operationId.toString()) }
         ).decodeList<MediaUploadCancellationDto>()
-        val resolvedPath = cancelled.singleOrNull()?.storagePath ?: storagePath
-        if (!resolvedPath.isNullOrBlank()) {
-            runCatching { client.storage.from(CHAT_ATTACHMENTS_BUCKET).delete(resolvedPath) }
-        }
+        val reservation = cancelled.singleOrNull()
+        val paths = listOfNotNull(reservation?.storagePath ?: storagePath, reservation?.thumbnailStoragePath)
+            .filter(String::isNotBlank)
+            .distinct()
+        paths.forEach { path -> runCatching { client.storage.from(CHAT_ATTACHMENTS_BUCKET).delete(path) } }
     }
 
     override fun download(
@@ -216,12 +234,14 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
     private data class MediaUploadReservationDto(
         @SerialName("attachment_id") val attachmentId: String,
         @SerialName("storage_path") val storagePath: String,
+        @SerialName("thumbnail_storage_path") val thumbnailStoragePath: String? = null,
         @SerialName("expires_at") val expiresAt: String
     )
 
     @Serializable
     private data class MediaUploadCancellationDto(
-        @SerialName("storage_path") val storagePath: String
+        @SerialName("storage_path") val storagePath: String,
+        @SerialName("thumbnail_storage_path") val thumbnailStoragePath: String? = null
     )
 
     @Serializable
@@ -233,5 +253,6 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
     private companion object {
         const val CHAT_ATTACHMENTS_BUCKET = "chat-attachments"
         const val MAX_DOWNLOAD_BYTES = 50L * 1024L * 1024L
+        const val MAX_THUMBNAIL_BYTES = 2L * 1024L * 1024L
     }
 }
