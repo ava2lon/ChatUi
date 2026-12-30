@@ -22,7 +22,7 @@ interface MediaRepository {
 }
 
 interface MediaUploadRepository {
-    fun upload(attachmentId: UUID): Flow<MediaTransferProgress>
+    fun observeProgress(attachmentId: UUID): Flow<MediaTransferProgress>
     suspend fun enqueue(attachmentId: UUID)
     suspend fun cancel(attachmentId: UUID)
 }
