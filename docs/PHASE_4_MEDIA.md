@@ -88,3 +88,6 @@ Video thumbnails now follow the attachment's private Storage lifecycle. Video st
 
 
 Voice-recording output is now constrained to the canonical app-private `filesDir/media/staging` directory and the generated `voice-<UUID>.m4a` filename pattern. The repository validates the canonical parent and regular-file type before deleting a pre-existing output, preventing an invalid caller path or symlink from redirecting cleanup outside staging. This is a source-level path-safety hardening change; device and microphone acceptance tests remain deferred.
+
+
+Download completion ordering is crash-consistent: after the verified media and optional thumbnail are renamed into the cache, Room first receives the attachment's local media/thumbnail paths, and only then is the transfer row marked `AVAILABLE`. A process death between those writes leaves the transfer recoverable as `DOWNLOADING` rather than exposing a completed transfer with a missing attachment path.
