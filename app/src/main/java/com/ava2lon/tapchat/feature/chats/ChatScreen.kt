@@ -3,6 +3,7 @@ import androidx.compose.foundation.layout.Arrangement
 import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -104,8 +105,9 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
  var requestedCallType by remember { mutableStateOf<CallType?>(null) }
  val callPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
   val requested = requestedCallType
-  if (requested != null && result[Manifest.permission.RECORD_AUDIO] == true &&
-      (requested == CallType.VOICE || result[Manifest.permission.CAMERA] == true)) {
+  if (requested != null &&
+      ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+      (requested == CallType.VOICE || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)) {
    viewModel.startCall(requested)
   }
   requestedCallType = null
@@ -114,6 +116,7 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
   val required = buildList {
    add(Manifest.permission.RECORD_AUDIO)
    if (type == CallType.VIDEO) add(Manifest.permission.CAMERA)
+   if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
   }
   val missing = required.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
   if (missing.isEmpty()) viewModel.startCall(type)
