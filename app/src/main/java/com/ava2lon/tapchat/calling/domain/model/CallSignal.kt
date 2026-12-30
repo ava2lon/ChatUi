@@ -41,6 +41,7 @@ sealed interface WebRtcEvent {
     data object Connecting : WebRtcEvent
     data object Connected : WebRtcEvent
     data object Reconnecting : WebRtcEvent
+    data object VideoUnavailable : WebRtcEvent
     data class Failed(val reason: String) : WebRtcEvent
     data class IceCandidateDiscovered(
         val candidate: String,
