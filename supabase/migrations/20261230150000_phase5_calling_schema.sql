@@ -54,7 +54,7 @@ create table public.call_events (
     actor_id uuid references auth.users(id) on delete set null,
     event_type text not null check (event_type in (
         'call_created', 'call_accepted', 'call_rejected', 'call_cancelled',
-        'call_ended', 'call_missed', 'call_failed', 'participant_joined',
+        'call_ended', 'call_missed', 'call_failed', 'call_connected', 'call_reconnecting', 'call_reconnected', 'participant_joined',
         'participant_left', 'participant_missed', 'media_state_changed',
         'connection_state_changed'
     )),
