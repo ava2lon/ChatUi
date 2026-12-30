@@ -63,18 +63,14 @@ class AndroidCallTelecomRepository @Inject constructor(
                     manager.addCall(
                         attributes,
                         onAnswer = { callType ->
-                            scope.launch {
-                                onAnswer(if (callType == CallAttributesCompat.CALL_TYPE_VIDEO_CALL) CallType.VIDEO else CallType.VOICE)
-                            }
+                            onAnswer(if (callType == CallAttributesCompat.CALL_TYPE_VIDEO_CALL) CallType.VIDEO else CallType.VOICE)
                         },
                         onDisconnect = {
-                            scope.launch {
-                                onDisconnect()
-                                mutex.withLock { controls.remove(callId); jobs.remove(callId) }
-                            }
+                            onDisconnect()
+                            mutex.withLock { controls.remove(callId); jobs.remove(callId) }
                         },
-                        onSetActive = { scope.launch { onSetActive() } },
-                        onSetInactive = { scope.launch { onSetInactive() } }
+                        onSetActive = { onSetActive() },
+                        onSetInactive = { onSetInactive() }
                     ) {
                         controls[callId] = this
                         ready.complete(Unit)
