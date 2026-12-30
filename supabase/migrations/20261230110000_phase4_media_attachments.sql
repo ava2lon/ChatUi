@@ -367,6 +367,18 @@ begin
     end if;
 
     v_expected_type := upper(p_message_type);
+
+    -- Serialize finalization against cancellation/expiry cleanup. Once this
+    -- transaction owns the reservation rows, cleanup cannot mark or delete
+    -- their objects until finalization commits.
+    perform u.id
+    from public.media_uploads u
+    where u.attachment_id = any(p_attachment_ids)
+      and u.uploader_id = v_user
+      and u.conversation_id = p_conversation_id
+      and u.message_id = p_message_id
+    for update;
+
     select count(*) into v_count
     from public.media_uploads u
     where u.attachment_id = any(p_attachment_ids)
