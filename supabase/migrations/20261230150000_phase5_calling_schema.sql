@@ -142,6 +142,7 @@ revoke all on public.calls from anon, authenticated;
 revoke all on public.call_participants from anon, authenticated;
 revoke all on public.call_events from anon, authenticated;
 grant select on public.calls, public.call_participants, public.call_events to authenticated;
+grant all on public.calls, public.call_participants, public.call_events to service_role;
 
 create policy "TapChat participants receive private call signals"
     on realtime.messages for select to authenticated
