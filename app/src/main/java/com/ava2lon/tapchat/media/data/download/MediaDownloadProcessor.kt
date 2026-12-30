@@ -38,6 +38,8 @@ class MediaDownloadProcessor @Inject constructor(
             .ifBlank { "bin" }
         val destination = File(directory, "$attachmentId.$extension")
         val partial = File(directory, "$attachmentId.$extension.part")
+        val thumbnailDestination = attachment.thumbnail_storage_path?.let { File(directory, "$attachmentId.thumb.jpg") }
+        val thumbnailPartial = thumbnailDestination?.let { File(it.absolutePath + ".part") }
         val now = System.currentTimeMillis()
         transfers.upsertDownload(
             MediaDownloadEntity(
@@ -77,6 +79,11 @@ class MediaDownloadProcessor @Inject constructor(
             }
             destination.delete()
             check(partial.renameTo(destination)) { "Unable to finalize downloaded media file." }
+            if (attachment.thumbnail_storage_path != null && thumbnailDestination != null && thumbnailPartial != null) {
+                remote.downloadThumbnail(attachment.thumbnail_storage_path, thumbnailPartial)
+                thumbnailDestination.delete()
+                check(thumbnailPartial.renameTo(thumbnailDestination)) { "Unable to finalize downloaded video thumbnail." }
+            }
             transfers.updateDownload(
                 attachmentId = attachmentId,
                 status = MediaTransferState.AVAILABLE.name,
@@ -84,13 +91,19 @@ class MediaDownloadProcessor @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
                 destinationPath = destination.absolutePath
             )
-            mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath)
+            mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath, thumbnailDestination?.absolutePath)
             cacheManager.evictIfNeeded(attachmentId)
         } catch (cancelled: CancellationException) {
             partial.delete()
+            thumbnailPartial?.delete()
+            destination.delete()
+            thumbnailDestination?.delete()
             throw cancelled
         } catch (error: Throwable) {
             partial.delete()
+            thumbnailPartial?.delete()
+            destination.delete()
+            thumbnailDestination?.delete()
             transfers.updateDownload(
                 attachmentId = attachmentId,
                 status = MediaTransferState.FAILED.name,
