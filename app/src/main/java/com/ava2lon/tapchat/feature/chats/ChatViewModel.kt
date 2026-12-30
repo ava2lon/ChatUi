@@ -242,6 +242,7 @@ class ChatViewModel @Inject constructor(
             runCatching {
                 val attachments = mediaRepository.getAttachmentsForMessage(messageId)
                 mediaUploadRepository.cancelMessage(messageId)
+                cancelMessageDownloads(attachments)
                 repository.deleteMessageForEveryone(messageId)
                 cleanupDeletedMessageMedia(attachments)
             }.onFailure { error.value = it.message ?: "Message could not be deleted." }
@@ -253,17 +254,21 @@ class ChatViewModel @Inject constructor(
             runCatching {
                 val attachments = mediaRepository.getAttachmentsForMessage(messageId)
                 mediaUploadRepository.cancelMessage(messageId)
+                cancelMessageDownloads(attachments)
                 repository.deleteMessageForMe(messageId)
                 cleanupDeletedMessageMedia(attachments)
             }.onFailure { error.value = it.message ?: "Message could not be deleted." }
         }
     }
 
+    private suspend fun cancelMessageDownloads(attachments: List<MediaAttachment>) {
+        attachments.forEach { attachment ->
+            runCatching { mediaDownloadRepository.cancel(attachment.id) }
+        }
+    }
+
     private suspend fun cleanupDeletedMessageMedia(attachments: List<MediaAttachment>) {
         attachments.forEach { attachment ->
-            // A download may still be writing its .part file. Cancel it before
-            // removing the verified cache/staging files and Room parent rows.
-            runCatching { mediaDownloadRepository.cancel(attachment.id) }
             mediaCacheManager.removeAttachmentFiles(attachment)
         }
     }
