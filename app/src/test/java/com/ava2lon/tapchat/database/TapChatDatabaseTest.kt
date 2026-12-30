@@ -91,12 +91,14 @@ class TapChatDatabaseTest {
     fun callHistoryParticipantsAndEventsPersistLocally() = runBlocking {
         val now = Instant.parse("2026-12-30T14:00:00Z")
         val callId = UUID.randomUUID()
-        val callerId = UUID.randomUUID()
+        val accountId = UUID.randomUUID()
+        val callerId = accountId
         val peerId = UUID.randomUUID()
         val eventId = UUID.randomUUID()
         database.callDao().upsert(
             CallEntity(
                 id = callId,
+                accountId = accountId,
                 conversationId = UUID.randomUUID(),
                 callType = "video",
                 callScope = "direct",
@@ -144,8 +146,8 @@ class TapChatDatabaseTest {
         )
         assertThat(database.callEventDao().insertIfAbsent(event)).isNotEqualTo(-1L)
         assertThat(database.callEventDao().insertIfAbsent(event)).isEqualTo(-1L)
-        assertThat(database.callDao().observeHistory().first()).hasSize(1)
-        assertThat(database.callDao().getById(callId)?.status).isEqualTo("connected")
+        assertThat(database.callDao().observeHistory(accountId).first()).hasSize(1)
+        assertThat(database.callDao().getById(accountId, callId)?.status).isEqualTo("connected")
         assertThat(database.callParticipantDao().getForCall(callId)).hasSize(2)
         assertThat(database.callEventDao().observeForCall(callId).first()).hasSize(1)
     }
