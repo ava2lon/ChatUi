@@ -12,6 +12,9 @@ import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
 import com.ava2lon.tapchat.media.data.download.MediaCacheManager
+import com.ava2lon.tapchat.media.data.download.MediaShareFileManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.ava2lon.tapchat.media.domain.model.AttachmentType
 import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
@@ -47,6 +50,7 @@ class ChatViewModel @Inject constructor(
     private val mediaPlaybackRepository: MediaPlaybackRepository,
     private val voiceRecordingRepository: VoiceRecordingRepository,
     private val mediaCacheManager: MediaCacheManager,
+    private val mediaShareFileManager: MediaShareFileManager,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
@@ -314,6 +318,15 @@ class ChatViewModel @Inject constructor(
         voiceStartJob = null
         viewModelScope.launch { voiceRecordingRepository.cancel() }
     }
+    fun createAttachmentShareCopy(attachment: MediaAttachment, onReady: (File) -> Unit) {
+        val path = attachment.localPath ?: run { error.value = "Download the attachment before opening it."; return }
+        viewModelScope.launch {
+            runCatching { mediaShareFileManager.createShareCopy(path, attachment.fileName) }
+                .onSuccess(onReady)
+                .onFailure { error.value = it.message ?: "Attachment could not be prepared for sharing." }
+        }
+    }
+
     fun acquireMediaLease(attachmentId: UUID) = mediaCacheManager.acquire(attachmentId)
     fun releaseMediaLease(attachmentId: UUID) = mediaCacheManager.release(attachmentId)
 
