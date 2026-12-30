@@ -5,7 +5,8 @@ data class MediaSelection(
     val displayName: String,
     val declaredMimeType: String?,
     val sizeBytes: Long,
-    val requestedType: AttachmentType? = null
+    val requestedType: AttachmentType? = null,
+    val waveform: List<Float> = emptyList()
 )
 
 data class ProcessedMedia(
