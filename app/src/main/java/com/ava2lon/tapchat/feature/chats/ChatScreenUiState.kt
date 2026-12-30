@@ -3,6 +3,8 @@ package com.ava2lon.tapchat.feature.chats
 import com.ava2lon.tapchat.domain.model.MessageModel
 import com.ava2lon.tapchat.domain.model.MessageReactionSummary
 import com.ava2lon.tapchat.media.domain.model.MediaSelection
+import com.ava2lon.tapchat.media.domain.model.MediaAttachment
+import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import java.util.UUID
 
 data class ChatScreenUiState(
@@ -16,5 +18,7 @@ data class ChatScreenUiState(
     val isOtherUserOnline: Boolean = false,
     val isGroup: Boolean = false,
     val reactions: Map<UUID, MessageReactionSummary> = emptyMap(),
-    val selectedMedia: List<MediaSelection> = emptyList()
+    val selectedMedia: List<MediaSelection> = emptyList(),
+    val attachments: Map<UUID, List<MediaAttachment>> = emptyMap(),
+    val downloadProgress: Map<UUID, MediaTransferProgress> = emptyMap()
 )
