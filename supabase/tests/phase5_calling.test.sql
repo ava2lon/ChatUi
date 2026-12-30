@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 begin;
-select plan(72);
+select plan(73);
 
 select has_table('public', 'calls', 'calls table exists');
 select has_table('public', 'call_participants', 'call participants table exists');
