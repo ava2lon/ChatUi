@@ -141,7 +141,13 @@ class MediaUploadProcessor @Inject constructor(
     }
 
     suspend fun markFailed(messageId: UUID, reason: String) {
+        // A permanent failure must not leave a live reservation or an orphaned
+        // partially uploaded object. Cancellation is idempotent on the server;
+        // cleanup is best-effort here so the original failure remains visible.
         transfers.getUploadsForMessage(messageId).forEach { operation ->
+            runCatching {
+                remote.cancelUpload(operation.operation_id, operation.storage_path)
+            }
             mediaRepository.markAttachmentFailed(operation.attachment_id, reason)
         }
         messageRepository.updateMediaMessageStatus(messageId, "Failed")
