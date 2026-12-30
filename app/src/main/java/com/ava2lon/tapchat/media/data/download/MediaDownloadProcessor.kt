@@ -57,7 +57,11 @@ class MediaDownloadProcessor @Inject constructor(
                 ) {
                     transfers.updateDownload(
                         attachmentId = attachmentId,
-                        status = progress.state.name,
+                        // Keep the durable row DOWNLOADING until checksum validation
+                        // and the .part -> final-file rename both complete below. Marking
+                        // AVAILABLE from the remote flow here can strand a missing final
+                        // file if the process dies between the event and the rename.
+                        status = MediaTransferState.DOWNLOADING.name,
                         bytesDownloaded = progress.transferredBytes,
                         updatedAt = System.currentTimeMillis(),
                         destinationPath = destination.absolutePath
