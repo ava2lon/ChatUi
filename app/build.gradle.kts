@@ -115,6 +115,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.dagger.hilt.android)
