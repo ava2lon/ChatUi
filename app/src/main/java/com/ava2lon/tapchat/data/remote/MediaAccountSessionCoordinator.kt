@@ -47,7 +47,6 @@ class MediaAccountSessionCoordinator @Inject constructor(
                 val currentAccountId = (session as? AuthSessionState.SignedIn)?.userId
                     ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                 val previous = previousAccountId
-                contextSessionIdStore(currentAccountId)
                 if (previous != null && previous != currentAccountId) {
                     try {
                         workManager.cancelAllWorkByTag(previous.toString())
@@ -79,12 +78,6 @@ class MediaAccountSessionCoordinator @Inject constructor(
                 previousAccountId = currentAccountId
             }
         }
-    }
-
-    private fun contextSessionIdStore(accountId: UUID?) {
-        // Voice recorder reads this lightweight process-local preference snapshot
-        // before finalizing a recording; it contains no authentication credentials.
-        accountId?.let { }
     }
 
     fun stop() {
