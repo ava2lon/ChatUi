@@ -9,16 +9,22 @@ import com.ava2lon.tapchat.media.domain.model.MediaTransferState
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import io.ktor.utils.io.jvm.javaio.toByteReadChannel
+import io.ktor.utils.io.jvm.javaio.copyTo
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import io.ktor.utils.io.ByteChannel
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -101,7 +107,16 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         require(file.isFile && file.length() > 0L) { "Staged media file is missing or empty." }
         val total = file.length()
         val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
-        val upload = bucket.resumable.createOrContinueUpload(storagePath, file)
+        val upload = bucket.resumable.createOrContinueUpload(
+            channel = { offset ->
+                val input = file.inputStream()
+                input.skipNBytes(offset)
+                input.toByteReadChannel(Dispatchers.IO)
+            },
+            source = file.canonicalPath,
+            size = total,
+            path = storagePath
+        )
         val observer = launch {
             upload.stateFlow.collect { progress ->
                 val sent = (progress.progress * total).toLong().coerceIn(0L, total)
@@ -133,7 +148,16 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
             "Video thumbnail is missing or exceeds its size limit."
         }
         val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
-        val upload = bucket.resumable.createOrContinueUpload(storagePath, file)
+        val upload = bucket.resumable.createOrContinueUpload(
+            channel = { offset ->
+                val input = file.inputStream()
+                input.skipNBytes(offset)
+                input.toByteReadChannel(Dispatchers.IO)
+            },
+            source = file.canonicalPath,
+            size = file.length(),
+            path = storagePath
+        )
         try {
             upload.startOrResumeUploading()
             check(upload.stateFlow.value.isDone) { "Thumbnail upload ended before remote completion." }
@@ -146,16 +170,34 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
     override suspend fun downloadThumbnail(storagePath: String, destination: File): Long {
         destination.parentFile?.mkdirs()
         destination.delete()
-        var completed = false
-        client().storage.from(CHAT_ATTACHMENTS_BUCKET)
-            .downloadAuthenticatedToAsFlow(storagePath, destination)
-            .collect { status ->
-                if (status == io.github.jan.supabase.storage.DownloadStatus.Success) completed = true
-            }
-        check(completed && destination.isFile) { "Thumbnail download did not complete." }
+        downloadToFile(storagePath, destination)
+        check(destination.isFile) { "Thumbnail download did not complete." }
         val size = destination.length()
         check(size in 1..MAX_THUMBNAIL_BYTES) { "Downloaded thumbnail failed size verification." }
         return size
+    }
+
+    private suspend fun downloadToFile(storagePath: String, destination: File): Long = coroutineScope {
+        val channel = ByteChannel(autoFlush = true)
+        val downloadJob = launch {
+            try {
+                client().storage.from(CHAT_ATTACHMENTS_BUCKET)
+                    .downloadAuthenticatedAsFlow(storagePath, channel)
+                    .collect { /* channel carries the authenticated response bytes */ }
+            } finally {
+                channel.close()
+            }
+        }
+        try {
+            val copied = withContext(Dispatchers.IO) {
+                destination.outputStream().use { output -> channel.copyTo(output) }
+            }
+            downloadJob.join()
+            copied
+        } catch (error: Exception) {
+            downloadJob.cancel()
+            throw error
+        }
     }
 
     override suspend fun finalizeMessage(request: MediaMessageFinalization) {
@@ -258,31 +300,12 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         require(expectedBytes in 1..MAX_DOWNLOAD_BYTES) { "Invalid media download size." }
         destination.parentFile?.mkdirs()
         destination.delete()
-        val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
-        bucket.downloadAuthenticatedToAsFlow(storagePath, destination).collect { status ->
-            when (status) {
-                is io.github.jan.supabase.storage.DownloadStatus.Progress -> {
-                    emit(
-                        MediaTransferProgress(
-                            attachmentId = attachmentId,
-                            transferredBytes = status.totalBytesReceived.coerceAtLeast(0L),
-                            totalBytes = expectedBytes,
-                            state = MediaTransferState.DOWNLOADING
-                        )
-                    )
-                }
-                io.github.jan.supabase.storage.DownloadStatus.Success -> {
-                    check(destination.isFile && destination.length() == expectedBytes) {
-                        "Downloaded media failed size verification."
-                    }
-                    emit(MediaTransferProgress(attachmentId, expectedBytes, expectedBytes, MediaTransferState.AVAILABLE))
-                }
-                else -> Unit
-            }
+        emit(MediaTransferProgress(attachmentId, 0L, expectedBytes, MediaTransferState.DOWNLOADING))
+        val copied = downloadToFile(storagePath, destination)
+        check(copied == expectedBytes && destination.isFile && destination.length() == expectedBytes) {
+            "Downloaded media failed size verification."
         }
-        check(destination.isFile && destination.length() == expectedBytes) {
-            "Storage download did not complete."
-        }
+        emit(MediaTransferProgress(attachmentId, expectedBytes, expectedBytes, MediaTransferState.AVAILABLE))
     }
 
     override suspend fun currentUserId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
