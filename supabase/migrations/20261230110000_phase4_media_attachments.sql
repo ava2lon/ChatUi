@@ -43,11 +43,11 @@ create table if not exists public.message_attachments (
     created_at timestamptz not null default now(),
     constraint message_attachments_dimensions_pair check ((width is null) = (height is null)),
     constraint message_attachments_path_format check (
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     ),
     constraint message_attachments_thumbnail_path_format check (
         thumbnail_storage_path is null
-        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(jpg|png|webp|gif)
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 
@@ -80,7 +80,7 @@ create table if not exists public.media_uploads (
     updated_at timestamptz not null default now(),
     expires_at timestamptz not null default (now() + interval '24 hours'),
     constraint media_uploads_path_format check (
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 create index if not exists media_uploads_expiry_idx
@@ -484,7 +484,7 @@ commit;
     ),
     constraint message_attachments_thumbnail_path_format check (
         thumbnail_storage_path is null
-        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 
@@ -517,7 +517,7 @@ create table if not exists public.media_uploads (
     updated_at timestamptz not null default now(),
     expires_at timestamptz not null default (now() + interval '24 hours'),
     constraint media_uploads_path_format check (
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 create index if not exists media_uploads_expiry_idx
@@ -935,7 +935,7 @@ create table if not exists public.media_uploads (
     updated_at timestamptz not null default now(),
     expires_at timestamptz not null default (now() + interval '24 hours'),
     constraint media_uploads_path_format check (
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 create index if not exists media_uploads_expiry_idx
@@ -1324,7 +1324,7 @@ commit;
     ),
     constraint message_attachments_thumbnail_path_format check (
         thumbnail_storage_path is null
-        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 
@@ -1357,7 +1357,7 @@ create table if not exists public.media_uploads (
     updated_at timestamptz not null default now(),
     expires_at timestamptz not null default (now() + interval '24 hours'),
     constraint media_uploads_path_format check (
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'
+        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
     )
 );
 create index if not exists media_uploads_expiry_idx
