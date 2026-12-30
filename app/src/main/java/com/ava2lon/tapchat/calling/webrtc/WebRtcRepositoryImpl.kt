@@ -50,9 +50,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Owns one direct-call PeerConnection per call ID. Signaling payloads are only ever sent
  * through the authenticated CallSignalingRepository; media never traverses Supabase.
  */
-@Singleton
 private const val MAX_SEEN_SIGNAL_IDS = 4096
 
+@Singleton
 class WebRtcRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val signaling: CallSignalingRepository,
