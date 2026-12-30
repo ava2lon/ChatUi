@@ -68,5 +68,7 @@ data class CallInvite(
     val conversationId: UUID,
     val type: CallType,
     val scope: CallScope,
-    val expiresAt: Instant
+    val expiresAt: Instant,
+    val callerName: String? = null,
+    val callerAvatarPath: String? = null
 )
