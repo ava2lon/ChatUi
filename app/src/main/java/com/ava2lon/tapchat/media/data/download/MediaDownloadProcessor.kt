@@ -113,6 +113,16 @@ class MediaDownloadProcessor @Inject constructor(
             thumbnailPartial?.delete()
             destination.delete()
             thumbnailDestination?.delete()
+            // If a failure occurs after the attachment path was persisted (for
+            // example, cache bookkeeping fails), never leave Room pointing at a
+            // file that this failure path has just deleted.
+            attachments.clearDownloadedFile(attachmentId)
+            attachments.updateTransferState(
+                attachmentId,
+                MediaTransferState.FAILED.name,
+                attachment.storage_path,
+                error.message?.take(300)
+            )
             transfers.updateDownload(
                 attachmentId = attachmentId,
                 status = MediaTransferState.FAILED.name,
