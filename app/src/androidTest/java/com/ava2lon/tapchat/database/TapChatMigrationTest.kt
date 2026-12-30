@@ -64,7 +64,12 @@ class TapChatMigrationTest {
         sqlite.close()
 
         val database = Room.databaseBuilder(context, TapChatDatabase::class.java, name)
-            .addMigrations(TapChatDatabase.MIGRATION_2_3, TapChatDatabase.MIGRATION_3_4)
+            .addMigrations(
+                TapChatDatabase.MIGRATION_2_3,
+                TapChatDatabase.MIGRATION_3_4,
+                TapChatDatabase.MIGRATION_4_5,
+                TapChatDatabase.MIGRATION_5_6
+            )
             .build()
         try {
             val db = database.openHelper.writableDatabase
@@ -140,7 +145,12 @@ class TapChatMigrationTest {
         sqlite.close()
 
         val database = Room.databaseBuilder(context, TapChatDatabase::class.java, name)
-            .addMigrations(TapChatDatabase.MIGRATION_2_3, TapChatDatabase.MIGRATION_3_4)
+            .addMigrations(
+                TapChatDatabase.MIGRATION_2_3,
+                TapChatDatabase.MIGRATION_3_4,
+                TapChatDatabase.MIGRATION_4_5,
+                TapChatDatabase.MIGRATION_5_6
+            )
             .build()
         try {
             val db = database.openHelper.writableDatabase
