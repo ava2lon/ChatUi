@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -84,6 +85,69 @@ class TapChatDatabaseTest {
         assertThat(cachedProfile?.is_online).isTrue()
         assertThat(database.userProfileDao().observeById(userId).first()?.avatar_path)
             .contains(userId.toString())
+    }
+
+    @Test
+    fun callHistoryParticipantsAndEventsPersistLocally() = runBlocking {
+        val now = Instant.parse("2026-12-30T14:00:00Z")
+        val callId = UUID.randomUUID()
+        val callerId = UUID.randomUUID()
+        val peerId = UUID.randomUUID()
+        val eventId = UUID.randomUUID()
+        database.callDao().upsert(
+            CallEntity(
+                id = callId,
+                conversationId = UUID.randomUUID(),
+                callType = "video",
+                callScope = "direct",
+                initiatedBy = callerId,
+                status = "connected",
+                startedAt = now,
+                answeredAt = now,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        database.callParticipantDao().upsertAll(
+            listOf(
+                CallParticipantEntity(
+                    id = UUID.randomUUID(),
+                    callId = callId,
+                    userId = callerId,
+                    participantStatus = "joined",
+                    joinedAt = now,
+                    audioEnabled = true,
+                    videoEnabled = true,
+                    connectionState = "connected",
+                    createdAt = now
+                ),
+                CallParticipantEntity(
+                    id = UUID.randomUUID(),
+                    callId = callId,
+                    userId = peerId,
+                    participantStatus = "joined",
+                    joinedAt = now,
+                    audioEnabled = false,
+                    videoEnabled = true,
+                    connectionState = "connected",
+                    createdAt = now
+                )
+            )
+        )
+        val event = CallEventEntity(
+            id = eventId,
+            callId = callId,
+            actorId = callerId,
+            eventType = "call_connected",
+            metadataJson = "{}",
+            createdAt = now
+        )
+        assertThat(database.callEventDao().insertIfAbsent(event)).isNotEqualTo(-1L)
+        assertThat(database.callEventDao().insertIfAbsent(event)).isEqualTo(-1L)
+        assertThat(database.callDao().observeHistory().first()).hasSize(1)
+        assertThat(database.callDao().getById(callId)?.status).isEqualTo("connected")
+        assertThat(database.callParticipantDao().getForCall(callId)).hasSize(2)
+        assertThat(database.callEventDao().observeForCall(callId).first()).hasSize(1)
     }
 
     @Test
