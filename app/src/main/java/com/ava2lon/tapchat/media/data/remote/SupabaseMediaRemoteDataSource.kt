@@ -6,7 +6,6 @@ import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import com.ava2lon.tapchat.media.domain.model.MediaTransferState
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
-import io.ktor.http.ContentType
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
@@ -50,16 +49,12 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
     override fun upload(
         attachmentId: UUID,
         storagePath: String,
-        file: File,
-        mimeType: String
+        file: File
     ): Flow<MediaTransferProgress> = channelFlow {
         require(file.isFile && file.length() > 0L) { "Staged media file is missing or empty." }
         val total = file.length()
         val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
-        val upload = bucket.resumable.createOrContinueUpload(storagePath, file) {
-            contentType = ContentType.parse(mimeType)
-            upsert = false
-        }
+        val upload = bucket.resumable.createOrContinueUpload(storagePath, file)
         val observer = launch {
             upload.stateFlow.collect { progress ->
                 val sent = (progress.progress * total).toLong().coerceIn(0L, total)
