@@ -52,6 +52,14 @@ class MediaCacheManager @Inject constructor(
                 if (leaseCounts.containsKey(entry.attachment_id)) false else file.delete()
             }
             if (deleted) {
+                val thumbnailPath = attachments.getById(entry.attachment_id)?.thumbnail_local_path
+                thumbnailPath?.let { rawPath ->
+                    runCatching { File(rawPath).canonicalFile }.getOrNull()?.let { thumbnail ->
+                        if (thumbnail.canonicalPath.startsWith(cachePrefix) && thumbnail.isFile) {
+                            thumbnail.delete()
+                        }
+                    }
+                }
                 transfers.deleteDownload(entry.attachment_id)
                 attachments.clearDownloadedFile(entry.attachment_id)
                 cachedBytes = (cachedBytes - entry.size_bytes).coerceAtLeast(0L)
