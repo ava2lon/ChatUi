@@ -137,3 +137,17 @@ Added a server-only cleanup path for queue records whose uploader has been delet
 **Deployment is intentionally not automatic.** Configure the Edge Function secret `TAPCHAT_MEDIA_CLEANUP_CRON_SECRET` to the same high-entropy value stored in Vault, verify the platform-provided `SUPABASE_SERVICE_ROLE_KEY` is available to the function, deploy the function, apply reviewed migrations in order, then enable the scheduler using `supabase/operations/phase4_media_cleanup_schedule.sql`. The template contains placeholders only. Do not store a service-role key in Vault for the cron caller; the Edge Function already obtains it server-side.
 
 Operational checks: inspect `cron.job` and `cron.job_run_details`; query the audit table through an authorized operator SQL session; alert on sustained `retry_scheduled` growth or old queue rows. Do not expose the audit table through the Data API.
+
+
+### Account-scoped upload recovery and server-side reservation expiry
+
+A shared Room database and WorkManager queue can outlive an authentication session. Upload processing now reads the active Supabase session user ID and compares it with each staged attachment's persisted `uploader_id` before changing message status, reserving, uploading, or finalizing. The ownership check is repeated at upload lifecycle checkpoints. If the session is absent or belongs to another account, the worker exits without marking the message failed or mutating another account's transfer. Periodic recovery only resumes operations owned by the currently signed-in user. Stale local reservation cancellation is also restricted to the matching uploader; missing local metadata is left to server-side expiry cleanup.
+
+Added `20261230160000_phase4_media_reservation_expiry.sql`:
+
+- A service-role-only RPC selects expired `reserved` reservations and older `cancelled` reservations using bounded `FOR UPDATE SKIP LOCKED` batches.
+- It enqueues original and optional thumbnail paths into the same durable object cleanup queue before changing expired reservations to `expired`.
+- A `BEFORE DELETE` trigger on `media_uploads` queues object paths before reservation rows disappear during conversation or Auth-user cascades. This covers abandoned reservations that have no finalized `message_attachments` row.
+- The Edge Function invokes the expiry RPC before claiming object cleanup jobs. Each invocation sweeps at most 100 reservations and claims at most 100 cleanup objects.
+
+Reservation expiry is serialized against finalization by row locks. Finalized reservations are never selected by the expiry sweep. Cancellation gives the client five minutes to perform its best-effort immediate delete before the service sweeper queues the objects. Storage deletion remains restricted to the private bucket and the exact registered path.
