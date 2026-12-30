@@ -27,7 +27,7 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','FAILED') ORDER BY created_at LIMIT 100")
     suspend fun getRecoverableUploads(): List<MediaUploadEntity>
 
-    @Query("UPDATE media_uploads SET storage_path = :storagePath, status = :status, bytes_uploaded = :bytesUploaded, updated_at = :updatedAt, last_error = :error WHERE operation_id = :operationId")
+    @Query("UPDATE media_uploads SET storage_path = COALESCE(:storagePath, storage_path), status = :status, bytes_uploaded = :bytesUploaded, updated_at = :updatedAt, last_error = :error WHERE operation_id = :operationId")
     suspend fun updateUpload(operationId: UUID, status: String, bytesUploaded: Long, updatedAt: Long, error: String? = null, storagePath: String? = null)
 
     @Query("DELETE FROM media_uploads WHERE operation_id = :operationId")
