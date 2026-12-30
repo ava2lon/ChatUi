@@ -65,6 +65,9 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         val attachment = attachments.getById(attachmentId) ?: return
         val current = preferences.value
         if (!manual && !shouldAutoDownload(attachment.type, attachment.size_bytes, current)) return
+        val existing = transfers.getDownload(attachmentId)
+        if (existing?.status == MediaTransferState.AVAILABLE.name && existing.destination_path?.let { File(it).isFile } == true) return
+        if (existing?.status == MediaTransferState.QUEUED.name || existing?.status == MediaTransferState.DOWNLOADING.name) return
         val networkType = if (!manual && current.policy == AutomaticDownloadPolicy.WIFI_ONLY) {
             NetworkType.UNMETERED
         } else {
@@ -74,7 +77,6 @@ class MediaDownloadRepositoryImpl @Inject constructor(
             File(context.filesDir, "media/cache").apply { mkdirs() },
             "$attachmentId.${attachment.file_name.substringAfterLast('.', "bin").take(8)}"
         )
-        val existing = transfers.getDownload(attachmentId)
         transfers.upsertDownload(
             MediaDownloadEntity(
                 attachment_id = attachmentId,
