@@ -40,6 +40,7 @@ import livekit.org.webrtc.RtpReceiver
 import livekit.org.webrtc.SdpObserver
 import livekit.org.webrtc.SessionDescription
 import livekit.org.webrtc.SurfaceTextureHelper
+import livekit.org.webrtc.SurfaceViewRenderer
 import livekit.org.webrtc.VideoSource
 import livekit.org.webrtc.VideoTrack
 import kotlinx.coroutines.sync.Mutex
@@ -199,8 +200,52 @@ class WebRtcRepositoryImpl @Inject constructor(
         }
     }
 
+    suspend fun attachLocalRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        mutex.withLock {
+            val session = sessions[callId] ?: error("No WebRTC session for call $callId.")
+            check(session.localRenderer == null) { "A local video renderer is already attached." }
+            renderer.init(eglBase.eglBaseContext, null)
+            renderer.setEnableHardwareScaler(true)
+            renderer.setMirror(true)
+            session.localRenderer = renderer
+            session.videoTrack?.addSink(renderer)
+        }
+    }
+
+    suspend fun attachRemoteRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        mutex.withLock {
+            val session = sessions[callId] ?: error("No WebRTC session for call $callId.")
+            check(session.remoteRenderer == null) { "A remote video renderer is already attached." }
+            renderer.init(eglBase.eglBaseContext, null)
+            renderer.setEnableHardwareScaler(true)
+            renderer.setMirror(false)
+            session.remoteRenderer = renderer
+            session.remoteVideoTrack?.addSink(renderer)
+        }
+    }
+
+    suspend fun detachRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        mutex.withLock {
+            sessions[callId]?.let { session ->
+                if (session.localRenderer === renderer) {
+                    session.videoTrack?.removeSink(renderer)
+                    session.localRenderer = null
+                }
+                if (session.remoteRenderer === renderer) {
+                    session.remoteVideoTrack?.removeSink(renderer)
+                    session.remoteRenderer = null
+                }
+            }
+        }
+        renderer.release()
+    }
+
     override suspend fun closeSession(callId: UUID) {
         val session = mutex.withLock { sessions.remove(callId) } ?: return
+        session.videoTrack?.let { track -> session.localRenderer?.let(track::removeSink) }
+        session.remoteVideoTrack?.let { track -> session.remoteRenderer?.let(track::removeSink) }
+        session.localRenderer = null
+        session.remoteRenderer = null
         session.signalJob?.cancel()
         session.cameraCapturer?.let { capturer ->
             runCatching { capturer.stopCapture() }
@@ -272,7 +317,11 @@ class WebRtcRepositoryImpl @Inject constructor(
         override fun onRemoveStream(stream: livekit.org.webrtc.MediaStream) = Unit
         override fun onDataChannel(channel: livekit.org.webrtc.DataChannel) = Unit
         override fun onRenegotiationNeeded() = Unit
-        override fun onAddTrack(receiver: RtpReceiver, streams: Array<out livekit.org.webrtc.MediaStream>) = Unit
+        override fun onAddTrack(receiver: RtpReceiver, streams: Array<out livekit.org.webrtc.MediaStream>) {
+            val track = receiver.track() as? VideoTrack ?: return
+            session.remoteVideoTrack = track
+            session.remoteRenderer?.let(track::addSink)
+        }
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
             if (state == PeerConnection.PeerConnectionState.FAILED) {
                 scope.launch { session.events.emit(WebRtcEvent.Failed("Peer connection failed.")) }
@@ -367,6 +416,9 @@ class WebRtcRepositoryImpl @Inject constructor(
         var audioTrack: AudioTrack? = null
         var videoSource: VideoSource? = null
         var videoTrack: VideoTrack? = null
+        var remoteVideoTrack: VideoTrack? = null
+        var localRenderer: SurfaceViewRenderer? = null
+        var remoteRenderer: SurfaceViewRenderer? = null
         var cameraCapturer: CameraVideoCapturer? = null
         var textureHelper: SurfaceTextureHelper? = null
         var signalJob: kotlinx.coroutines.Job? = null
