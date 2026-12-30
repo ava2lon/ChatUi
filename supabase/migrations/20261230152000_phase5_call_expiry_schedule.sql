@@ -1,0 +1,20 @@
+begin;
+
+create extension if not exists pg_cron;
+
+do $schedule$
+begin
+    if not exists (
+        select 1 from cron.job
+        where jobname = 'tapchat-call-expiry-every-minute'
+    ) then
+        perform cron.schedule(
+            'tapchat-call-expiry-every-minute',
+            '* * * * *',
+            'select public.expire_stale_calls_service();'
+        );
+    end if;
+end;
+$schedule$;
+
+commit;
