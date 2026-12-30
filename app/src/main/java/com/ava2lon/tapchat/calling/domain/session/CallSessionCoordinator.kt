@@ -1,0 +1,201 @@
+package com.ava2lon.tapchat.calling.domain.session
+
+import android.content.Context
+import com.ava2lon.tapchat.calling.domain.model.Call
+import com.ava2lon.tapchat.calling.domain.model.CallConnectionState
+import com.ava2lon.tapchat.calling.domain.model.CallEndReason
+import com.ava2lon.tapchat.calling.domain.model.CallState
+import com.ava2lon.tapchat.calling.domain.model.CallType
+import com.ava2lon.tapchat.calling.domain.model.WebRtcEvent
+import com.ava2lon.tapchat.calling.domain.repository.CallAudioRouteRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallIceServerRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallMediaRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
+import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
+import com.ava2lon.tapchat.calling.foreground.CallForegroundService
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Orchestrates backend-authoritative call lifecycle and local media resources.
+ * This class never marks a call connected; only WebRTC connectivity reports can do that.
+ */
+@Singleton
+class CallSessionCoordinator @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val calls: CallRepository,
+    private val media: CallMediaRepository,
+    private val iceServers: CallIceServerRepository,
+    private val webRtc: WebRtcRepository,
+    private val audioRoutes: CallAudioRouteRepository,
+    private val telecom: CallTelecomRepository,
+    private val notifications: CallNotificationRepository
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val setupMutex = Mutex()
+    private val activeCallIds = mutableSetOf<UUID>()
+    private val observerJobs = mutableMapOf<UUID, List<kotlinx.coroutines.Job>>()
+
+    fun observeCall(callId: UUID): Flow<Call?> = calls.observeCall(callId)
+    fun observeWebRtcEvents(callId: UUID): Flow<WebRtcEvent> = webRtc.observeEvents(callId)
+
+    suspend fun startOutgoing(
+        conversationId: UUID,
+        type: CallType,
+        inviteeUserIds: List<UUID> = emptyList()
+    ): Call {
+        check(media.requestMediaAccess(type)) {
+            if (type == CallType.VIDEO) "Microphone and camera permissions are required."
+            else "Microphone permission is required."
+        }
+        val call = calls.startCall(conversationId, type, inviteeUserIds, UUID.randomUUID())
+        setupCall(call, incoming = false)
+        return call
+    }
+
+    suspend fun acceptIncoming(callId: UUID) {
+        check(setupCallExists(callId).not()) { "This call is already being prepared." }
+        val call = calls.getCall(callId) ?: error("Call invitation is no longer available.")
+        check(call.state == CallState.RINGING && call.expiresAt?.isAfter(java.time.Instant.now()) == true) {
+            "Call invitation has expired."
+        }
+        check(media.requestMediaAccess(call.type)) {
+            if (call.type == CallType.VIDEO) "Microphone and camera permissions are required."
+            else "Microphone permission is required."
+        }
+        // Subscribe to private signaling before accepting so the caller's SDP offer is not lost.
+        setupCall(call, incoming = true, acceptAfterSetup = true)
+    }
+
+    suspend fun rejectIncoming(callId: UUID) {
+        calls.rejectCall(callId, CallEndReason.DECLINED)
+        notifications.cancelCallNotification(callId)
+    }
+
+    suspend fun cancelOutgoing(callId: UUID) {
+        calls.cancelCall(callId)
+        releaseLocalResources(callId)
+        notifications.cancelCallNotification(callId)
+    }
+
+    suspend fun endCall(callId: UUID) {
+        calls.endCall(callId, CallEndReason.HANGUP)
+        releaseLocalResources(callId)
+        notifications.cancelCallNotification(callId)
+    }
+
+    suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) {
+        media.setMicrophoneEnabled(callId, enabled)
+        calls.updateLocalMediaState(callId, audioEnabled = enabled, videoEnabled = false)
+    }
+
+    suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
+        media.setCameraEnabled(callId, enabled)
+        val current = calls.getCall(callId) ?: return
+        val participants = calls.getParticipants(callId)
+        val local = participants.firstOrNull { it.userId == current.initiatedBy }
+        calls.updateLocalMediaState(callId, audioEnabled = local?.audioEnabled ?: true, videoEnabled = enabled)
+    }
+
+    suspend fun switchCamera(callId: UUID) = media.switchCamera(callId)
+    suspend fun selectAudioRoute(routeId: String) = audioRoutes.selectRoute(routeId)
+
+    private suspend fun setupCall(
+        call: Call,
+        incoming: Boolean,
+        acceptAfterSetup: Boolean = false
+    ) {
+        setupMutex.withLock {
+            check(activeCallIds.add(call.id)) { "Call media is already initialized." }
+        }
+        try {
+            audioRoutes.startCallAudio()
+            val servers = iceServers.getIceServers(call.id)
+            webRtc.createSession(call.id, call.type, servers)
+            if (acceptAfterSetup) calls.acceptCall(call.id)
+            CallForegroundService.start(context, call.id, call.type == CallType.VIDEO)
+
+            val callJob = scope.launch {
+                var offerCreated = false
+                calls.observeCall(call.id).collect { remote ->
+                    if (remote == null) return@collect
+                    if (remote.state == CallState.CONNECTING && !offerCreated && !incoming) {
+                        offerCreated = true
+                        webRtc.createOffer(call.id)
+                    }
+                    if (remote.state == CallState.CONNECTED) {
+                        runCatching { telecom.setActive(call.id) }
+                    }
+                    if (CallStateTerminal.isTerminal(remote.state)) {
+                        releaseLocalResources(call.id)
+                    }
+                }
+            }
+            val rtcJob = scope.launch {
+                webRtc.observeEvents(call.id).collect { event ->
+                    when (event) {
+                        WebRtcEvent.Connected -> calls.reportConnectionState(call.id, CallConnectionState.CONNECTED)
+                        WebRtcEvent.Reconnecting -> calls.reportConnectionState(call.id, CallConnectionState.DISCONNECTED)
+                        is WebRtcEvent.Failed -> {
+                            runCatching { calls.reportConnectionState(call.id, CallConnectionState.FAILED) }
+                            runCatching { calls.endCall(call.id, CallEndReason.NETWORK) }
+                            releaseLocalResources(call.id)
+                        }
+                        WebRtcEvent.VideoUnavailable -> calls.updateLocalMediaState(call.id, true, false)
+                        else -> Unit
+                    }
+                }
+            }
+            observerJobs[call.id] = listOf(callJob, rtcJob)
+
+            runCatching {
+                telecom.registerCall(
+                    callId = call.id,
+                    displayName = "TapChat contact",
+                    type = call.type,
+                    incoming = incoming,
+                    onAnswer = { answeredType ->
+                        if (incoming) acceptIncoming(call.id)
+                    },
+                    onDisconnect = { runCatching { endCall(call.id) } },
+                    onSetActive = { /* Media is enabled only after the backend and WebRTC report connected. */ },
+                    onSetInactive = { runCatching { media.setMicrophoneEnabled(call.id, false) } }
+                )
+            }
+        } catch (error: Exception) {
+            releaseLocalResources(call.id)
+            throw error
+        }
+    }
+
+    private suspend fun setupCallExists(callId: UUID): Boolean =
+        setupMutex.withLock { callId in activeCallIds }
+
+    private suspend fun releaseLocalResources(callId: UUID) {
+        setupMutex.withLock { activeCallIds.remove(callId) }
+        observerJobs.remove(callId)?.forEach { it.cancel() }
+        runCatching { webRtc.closeSession(callId) }
+        runCatching { audioRoutes.stopCallAudio() }
+        runCatching { telecom.disconnect(callId) }
+        runCatching { CallForegroundService.stop(context) }
+    }
+}
+
+private object CallStateTerminal {
+    fun isTerminal(state: CallState) = state in setOf(
+        CallState.ENDED, CallState.REJECTED, CallState.MISSED,
+        CallState.FAILED, CallState.CANCELLED
+    )
+}
