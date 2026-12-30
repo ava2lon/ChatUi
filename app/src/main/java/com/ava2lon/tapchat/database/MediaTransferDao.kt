@@ -15,6 +15,12 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_uploads WHERE operation_id = :operationId LIMIT 1")
     suspend fun getUpload(operationId: UUID): MediaUploadEntity?
 
+    @Query("SELECT * FROM media_uploads WHERE attachment_id = :attachmentId LIMIT 1")
+    suspend fun getUploadForAttachment(attachmentId: UUID): MediaUploadEntity?
+
+    @Query("SELECT * FROM media_uploads WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
+    suspend fun getUploadsForMessage(messageId: UUID): List<MediaUploadEntity>
+
     @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','FAILED') ORDER BY created_at LIMIT 100")
     suspend fun getRecoverableUploads(): List<MediaUploadEntity>
 
@@ -23,6 +29,9 @@ interface MediaTransferDao {
 
     @Query("DELETE FROM media_uploads WHERE operation_id = :operationId")
     suspend fun deleteUpload(operationId: UUID)
+
+    @Query("DELETE FROM media_uploads WHERE attachment_id = :attachmentId")
+    suspend fun deleteUploadForAttachment(attachmentId: UUID)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDownload(download: MediaDownloadEntity)
