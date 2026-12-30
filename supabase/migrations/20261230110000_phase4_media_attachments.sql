@@ -413,7 +413,8 @@ begin
        or v_message.body <> p_caption
        or v_message.message_type <> p_message_type
        or v_message.reply_to_id is distinct from p_reply_to_message_id
-       or v_message.forwarded_from_message_id is distinct from p_forwarded_from_message_id then
+       or v_message.forwarded_from_message_id is distinct from p_forwarded_from_message_id
+       or v_message.metadata->'attachment_ids' is distinct from to_jsonb(p_attachment_ids) then
         raise exception 'Message idempotency key reused with different payload' using errcode = 'P0001';
     end if;
 
@@ -429,6 +430,33 @@ begin
 
     if (select count(*) from public.message_attachments a where a.id=any(p_attachment_ids) and a.message_id=p_message_id) <> cardinality(p_attachment_ids) then
         raise exception 'Attachment registration did not complete' using errcode = 'P0001';
+    end if;
+
+    -- ON CONFLICT(id) DO NOTHING is intentional for retries, but an existing
+    -- row must be byte-for-byte equivalent to this reservation. Never allow an
+    -- attachment ID to be rebound to different metadata or a different object.
+    if exists (
+        select 1
+        from public.message_attachments a
+        join public.media_uploads u on u.attachment_id = a.id
+        where a.id = any(p_attachment_ids)
+          and (
+              a.message_id is distinct from p_message_id
+              or a.conversation_id is distinct from p_conversation_id
+              or a.uploader_id is distinct from v_user
+              or a.attachment_type is distinct from u.attachment_type
+              or a.storage_path is distinct from u.storage_path
+              or a.original_filename is distinct from u.original_filename
+              or a.mime_type is distinct from u.mime_type
+              or a.file_size_bytes is distinct from u.file_size_bytes
+              or a.width is distinct from u.width
+              or a.height is distinct from u.height
+              or a.duration_ms is distinct from u.duration_ms
+              or a.checksum_sha256 is distinct from u.checksum_sha256
+              or a.waveform is distinct from u.waveform
+          )
+    ) then
+        raise exception 'Attachment idempotency key reused with different metadata' using errcode = 'P0001';
     end if;
 
     update public.media_uploads
