@@ -7,12 +7,27 @@ enum class CallSignalType {
     SDP_OFFER, SDP_ANSWER, ICE_CANDIDATE, ICE_RESTART, PARTICIPANT_STATE
 }
 
+/** Server-attributed signal received from a private Realtime channel. */
 data class CallSignal(
     val callId: UUID,
     val eventId: UUID,
     val actorId: UUID,
     val sequence: Long,
     val protocolVersion: Int,
+    val type: CallSignalType,
+    val sdp: String? = null,
+    val candidate: String? = null,
+    val sdpMid: String? = null,
+    val sdpMLineIndex: Int? = null,
+    val audioEnabled: Boolean? = null,
+    val videoEnabled: Boolean? = null
+)
+
+/** Outbound request. Actor identity and sequence are assigned by the trusted backend. */
+data class CallSignalDraft(
+    val callId: UUID,
+    val eventId: UUID,
+    val protocolVersion: Int = 1,
     val type: CallSignalType,
     val sdp: String? = null,
     val candidate: String? = null,
