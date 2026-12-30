@@ -20,7 +20,7 @@
 3. Use a short-lived, database-backed `media_uploads` reservation to authorize a deterministic object path before the message exists. Finalization validates completed Storage objects and atomically creates/reconciles the existing typed message plus attachment rows. Expired reservations are cleaned without deleting arbitrary Storage objects through SQL.
 4. Storage policies authorize only active members and reservation/registered attachment paths. Android uses the user's Supabase session; service-role credentials never ship to the app.
 5. Room moves from v3 to v4 additively. Extend/replace the existing local attachment metadata shape only with a non-destructive migration. Store app-private file paths and transfer state, never media bytes.
-6. Keep the media subsystem behind domain repository interfaces and Hilt bindings. Use ContentResolver streams and SAF/Photo Picker contracts; do not derive filesystem paths from content URIs.
+6. Keep the media subsystem behind domain repository interfaces and Hilt bindings. Use ContentResolver streams and SAF/Photo Picker contracts; do not derive filesystem paths from content URIs. Generate bounded JPEG video thumbnails in private staging and persist their paths alongside attachment metadata.
 7. Use WorkManager for durable upload/download tasks with network constraints, bounded concurrency, stable operation IDs, capped exponential retry, cancellation and process-death recovery.
 8. Use AndroidX Media3 ExoPlayer for playback. Use MediaRecorder for voice capture with explicit RECORD_AUDIO permission, minimum-duration validation, file-size validation and unconditional resource release.
 9. Treat client MIME type, filename, file size and checksum as claims. Validate path, membership, reservation, size and allowed content type server-side; perform content sniffing on-device as an early filter, not as the security boundary.
@@ -36,6 +36,8 @@
 - [x] Author additive Supabase migration for attachment metadata, upload reservations, typed-message finalization and Storage RLS hardening.
 - [x] Add Room v4 attachment/transfer entities, DAOs, and v3→v4 migration coverage.
 - [x] Implement URI inspection, allowlist/size validation, private staging, safe filenames, image processing and video thumbnails.
+- [x] Reserve deterministic private thumbnail object paths with the parent upload; upload thumbnails through the authenticated Storage session and finalize only after server-side exact-size checks.
+- [x] Download remote thumbnails with the parent video, persist their app-private cache paths, render them in chat, and evict them with the parent media item.
 - [x] Implement private Storage upload/download, checksum and exact-size verification, and transfer progress.
 - [x] Implement unique WorkManager upload/download work, retry/backoff, cancellation and durable Room transfer state.
 - [x] Schedule periodic cleanup of uploads inactive for 24 hours; cancellation returns the uploader-owned cancelled path so Storage deletion can be retried after process death.
@@ -80,3 +82,6 @@ The Storage authorization audit confirmed the Android FileProvider is non-export
 
 
 Voice recorder lifecycle operations (`start`, `finish` and `cancel`) now share a coroutine `Mutex`; metering reads the active recorder under the same lock. This prevents overlapping UI/lifecycle calls from stopping, releasing or sampling a `MediaRecorder` while another operation is changing its state. Process `onStop` cancellation and `onDestroy` cleanup are serialized through the same repository path, with the recorder released before the repository scope is closed. This is a source-level concurrency hardening change; microphone/device acceptance tests remain deferred.
+
+
+Video thumbnails now follow the attachment's private Storage lifecycle. Video staging creates an optional JPEG thumbnail capped at 2 MiB. The authenticated upload reservation derives a deterministic thumbnail object path and records its expected size; the uploader may write that path only while its reservation is active. Message finalization verifies both the original object and optional thumbnail object exist in the private bucket at their exact reserved sizes before registering `thumbnail_storage_path`. Cancellation returns both object paths for retryable uploader-owned cleanup. Attachment sync exposes the registered remote thumbnail path; on download, the app retrieves the thumbnail into the bounded private cache, stores its local path in Room, and displays the preview in chat. Cache eviction removes the thumbnail with the parent download and accounts for thumbnail bytes. No public URL or public bucket is introduced.
