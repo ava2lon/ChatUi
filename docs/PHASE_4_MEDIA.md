@@ -156,3 +156,11 @@ Reservation expiry is serialized against finalization by row locks. Finalized re
 Room recovery and stale-operation queries now join attachment metadata and filter by the persisted uploader ID in SQL before applying their 100-row limit. This prevents another account's queued rows from filling the result window and starving the currently signed-in owner's recovery work.
 
 The upload worker also rechecks attachment ownership before classifying an in-flight request error as permanent, so a 401/403 caused by a session change cannot mark the previous account's local upload as failed.
+
+
+### Account-scoped local media cache
+- Downloaded originals and video thumbnails are written under `files/media/cache/<active-supabase-user-uuid>/`, not a shared account-independent cache directory.
+- A download captures the active account before transfer and rechecks the session before committing local paths. If the account changes, the partial/final files are discarded and the durable download remains recoverable rather than being published as a successful download for the new account.
+- Room-to-domain mapping exposes cached files only when their canonical path is inside the currently signed-in account's cache partition. Local staging files are exposed only to the attachment uploader while that uploader is the active account. Legacy files in the old shared cache path are therefore not exposed by the media domain model.
+- Cache eviction and message-deletion cleanup are restricted to the active account's cache partition; staging cleanup is uploader-scoped. This prevents one account's local deletion/eviction from removing another account's cached copy.
+- The existing Room database and conversation/message rows remain shared across account sessions; this change specifically isolates media file visibility and cache operations. A broader per-account Room data partition remains a separate authentication/data-sync hardening item.
