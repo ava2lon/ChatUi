@@ -122,7 +122,12 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         )
         val constraints = Constraints.Builder().setRequiredNetworkType(networkType).build()
         val request = OneTimeWorkRequestBuilder<MediaDownloadWorker>()
-            .setInputData(Data.Builder().putString(KEY_ATTACHMENT_ID, attachmentId.toString()).build())
+            .setInputData(
+                Data.Builder()
+                    .putString(KEY_ATTACHMENT_ID, attachmentId.toString())
+                    .putString(KEY_ACCOUNT_ID, accountId.toString())
+                    .build()
+            )
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
@@ -192,6 +197,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
 
     companion object {
         const val KEY_ATTACHMENT_ID = "attachment_id"
+        const val KEY_ACCOUNT_ID = "account_id"
         private const val PREFERENCES_FILE = "tapchat_media_download_preferences"
         private const val UNIQUE_WORK_PREFIX = "tapchat-media-download-"
         private const val RECOVERY_WORK_NAME = "tapchat-media-download-recovery"
@@ -220,12 +226,15 @@ class MediaDownloadWorker(context: Context, parameters: WorkerParameters) : Coro
         val id = inputData.getString(MediaDownloadRepositoryImpl.KEY_ATTACHMENT_ID)
             ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
             ?: return Result.failure()
+        val accountId = inputData.getString(MediaDownloadRepositoryImpl.KEY_ACCOUNT_ID)
+            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?: return Result.success() // Ignore work enqueued by a pre-account-scoped app version.
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaDownloadWorkerEntryPoint::class.java
         ).processor()
         return try {
-            processor.process(id)
+            processor.process(id, accountId)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -234,7 +243,7 @@ class MediaDownloadWorker(context: Context, parameters: WorkerParameters) : Coro
             val permanent = listOf("401", "403", "404", "413", "42501", "invalid attachment", "checksum verification")
                 .any(message::contains)
             if (permanent || runAttemptCount >= MAX_ATTEMPTS - 1) {
-                processor.markFailed(id, error.message ?: "Media download failed.")
+                processor.markFailed(id, accountId, error.message ?: "Media download failed.")
                 Result.failure()
             } else {
                 Result.retry()
