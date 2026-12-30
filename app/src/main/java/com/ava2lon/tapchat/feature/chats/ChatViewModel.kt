@@ -279,7 +279,8 @@ class ChatViewModel @Inject constructor(
                     displayName = file.name,
                     declaredMimeType = "audio/mp4",
                     sizeBytes = file.length(),
-                    requestedType = AttachmentType.VOICE
+                    requestedType = AttachmentType.VOICE,
+                    waveform = voiceRecordingRepository.state.value.waveform
                 )
                 repository.createPendingMediaMessage(conversationId, draft.value, "voice", messageId)
                 val attachment = mediaRepository.stageAttachment(UUID.fromString(conversationId), messageId, selection)
