@@ -38,6 +38,7 @@ jobs:
           mv supabase/migrations/20261230060000_require_active_membership_for_reaction_removal.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230070000_restrict_client_realtime_publication.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230080000_sync_per_user_message_deletions.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230090000_harden_group_member_limits.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
@@ -111,6 +112,9 @@ jobs:
 
       - name: Reconcile per-user deletions across devices on local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230080000_sync_per_user_message_deletions.sql
+
+      - name: Harden group membership limits on local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230090000_harden_group_member_limits.sql
 
       - name: Run Phase 3 messaging pgTAP checks
         shell: bash
