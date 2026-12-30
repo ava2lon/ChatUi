@@ -29,6 +29,14 @@ data class MediaUploadReservation(
     val isFinalized: Boolean
 )
 
+
+data class MediaObjectCleanupJob(
+    val id: UUID,
+    val bucketId: String,
+    val objectPath: String,
+    val attemptCount: Int
+)
+
 data class MediaMessageFinalization(
     val conversationId: UUID,
     val messageId: UUID,
@@ -51,6 +59,9 @@ interface MediaRemoteDataSource {
     suspend fun uploadThumbnail(storagePath: String, file: File)
     suspend fun downloadThumbnail(storagePath: String, destination: File): Long
     suspend fun finalizeMessage(request: MediaMessageFinalization)
+    suspend fun claimMediaObjectCleanup(limit: Int = 20): List<MediaObjectCleanupJob>
+    suspend fun deleteQueuedMediaObject(job: MediaObjectCleanupJob): Boolean
+    suspend fun retryMediaObjectCleanup(job: MediaObjectCleanupJob, error: String?)
     suspend fun cancelUpload(operationId: UUID, storagePath: String?)
     fun download(
         attachmentId: UUID,
