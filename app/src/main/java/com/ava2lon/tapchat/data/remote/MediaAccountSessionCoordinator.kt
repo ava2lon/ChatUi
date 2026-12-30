@@ -31,6 +31,13 @@ class MediaAccountSessionCoordinator @Inject constructor(
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
+            try {
+                cacheManager.clearLegacySharedCache()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("TapChatMedia", "Legacy shared cache cleanup failed", error)
+            }
             var previousAccountId: UUID? = null
             authRepository.observeSession().collect { session ->
                 val currentAccountId = (session as? AuthSessionState.SignedIn)?.userId
