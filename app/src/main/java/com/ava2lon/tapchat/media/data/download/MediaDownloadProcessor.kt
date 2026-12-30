@@ -28,9 +28,11 @@ class MediaDownloadProcessor @Inject constructor(
 ) {
     suspend fun process(attachmentId: UUID) {
         val attachment = attachments.getById(attachmentId) ?: return
+        val accountId = remote.currentUserId()
+            ?: error("Sign in before downloading media.")
         val storagePath = attachment.storage_path ?: error("Attachment is not registered on the server.")
         require(attachment.size_bytes in 1..MAX_MEDIA_BYTES) { "Invalid attachment download size." }
-        val directory = File(context.filesDir, "media/cache").apply { mkdirs() }
+        val directory = File(File(context.filesDir, "media/cache"), accountId.toString()).apply { mkdirs() }
         val extension = attachment.file_name.substringAfterLast('.', "bin")
             .lowercase()
             .filter { it.isLetterOrDigit() }
@@ -88,6 +90,9 @@ class MediaDownloadProcessor @Inject constructor(
             // transfer state. If the process dies between these writes, recovery sees
             // DOWNLOADING and safely retries; it can never observe AVAILABLE with a
             // stale/null attachment path.
+            check(remote.currentUserId() == accountId) {
+                "The signed-in account changed while media was downloading."
+            }
             mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath, thumbnailDestination?.absolutePath)
             transfers.updateDownload(
                 attachmentId = attachmentId,
