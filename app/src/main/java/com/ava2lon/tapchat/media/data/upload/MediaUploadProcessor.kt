@@ -73,7 +73,7 @@ class MediaUploadProcessor @Inject constructor(
                     waveform = attachment.waveform_json.removePrefix("[").removeSuffix("]").split(",").mapNotNull { it.trim().toFloatOrNull() }.filter { it in 0f..1f }.take(80)
                 )
             )
-            ensureUploadActive(messageId, operation.operation_id)
+            ensureUploadActive(messageId, operation.operation_id, expectedAccountId)
             val storagePath = reservation.storagePath
             attachments.updateStoragePaths(attachment.id, storagePath, reservation.thumbnailStoragePath)
             transfers.updateUpload(
@@ -156,7 +156,7 @@ class MediaUploadProcessor @Inject constructor(
             attachmentIds += attachment.id
         }
 
-        operations.forEach { ensureUploadActive(messageId, it.operation_id) }
+        operations.forEach { ensureUploadActive(messageId, it.operation_id, expectedAccountId) }
         if (messages.getById(messageId) == null) {
             operations.forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
             return
