@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.ava2lon.tapchat.media.data.download.MediaCacheManager
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
 import com.ava2lon.tapchat.media.domain.repository.MediaPlaybackRepository
 import com.ava2lon.tapchat.media.domain.repository.PlaybackState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,13 +36,15 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 class MediaPlaybackRepositoryImpl @Inject constructor(
-    @ApplicationContext context: Context,
-    private val cacheManager: MediaCacheManager
+    @ApplicationContext private val context: Context,
+    private val cacheManager: MediaCacheManager,
+    private val remote: MediaRemoteDataSource
 ) : MediaPlaybackRepository, DefaultLifecycleObserver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutableState = MutableStateFlow(PlaybackState())
     private var progressJob: Job? = null
     private var leasedAttachmentId: UUID? = null
+    private var playbackAccountId: UUID? = null
     private val exoPlayer = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(
             AudioAttributes.Builder()
@@ -87,9 +90,15 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
     }
 
     override suspend fun play(attachmentId: UUID, localPath: String) = withContext(Dispatchers.Main.immediate) {
-        val alreadyLoaded = mutableState.value.attachmentId == attachmentId && exoPlayer.mediaItemCount > 0
+        val accountId = remote.currentUserId()
+            ?: throw IllegalStateException("Sign in again to play downloaded media.")
+        val file = File(localPath).canonicalFile
+        val cacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
+        require(file.isFile && file.length() > 0L && file.canonicalPath.startsWith(cacheRoot.canonicalPath + File.separator)) {
+            "Media file does not belong to the active account cache."
+        }
+        val alreadyLoaded = mutableState.value.attachmentId == attachmentId && playbackAccountId == accountId && exoPlayer.mediaItemCount > 0
         if (!alreadyLoaded) cacheManager.acquire(attachmentId)
-        val file = File(localPath)
         if (!file.isFile || file.length() <= 0L) {
             if (!alreadyLoaded) cacheManager.release(attachmentId)
             throw IllegalArgumentException("Downloaded media file is unavailable.")
@@ -102,6 +111,7 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
             exoPlayer.clearMediaItems()
             releaseCurrentLease()
             leasedAttachmentId = attachmentId
+            playbackAccountId = accountId
             mutableState.value = PlaybackState(attachmentId = attachmentId)
             exoPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
             exoPlayer.prepare()
@@ -151,12 +161,17 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
     private fun releaseCurrentLease() {
         leasedAttachmentId?.let(cacheManager::release)
         leasedAttachmentId = null
+        playbackAccountId = null
     }
 
     private fun startProgressUpdates() {
         if (progressJob?.isActive == true) return
         progressJob = scope.launch {
             while (isActive) {
+                if (playbackAccountId == null || remote.currentUserId() != playbackAccountId) {
+                    stop()
+                    break
+                }
                 mutableState.update {
                     it.copy(
                         isPlaying = exoPlayer.isPlaying,
