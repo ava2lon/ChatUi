@@ -51,7 +51,11 @@ class MediaUploadProcessor @Inject constructor(
                     type = AttachmentType.valueOf(attachment.attachment_type),
                     filename = attachment.file_name,
                     mimeType = attachment.mime_type,
-                    sizeBytes = attachment.size_bytes
+                    sizeBytes = attachment.size_bytes,
+                    width = attachment.width,
+                    height = attachment.height,
+                    durationMs = attachment.duration_ms,
+                    checksumSha256 = attachment.checksum_sha256
                 )
             )
 
