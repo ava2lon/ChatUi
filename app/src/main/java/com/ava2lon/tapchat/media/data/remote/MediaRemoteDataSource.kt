@@ -25,7 +25,8 @@ data class MediaUploadReservationRequest(
 
 data class MediaUploadReservation(
     val storagePath: String,
-    val thumbnailStoragePath: String?
+    val thumbnailStoragePath: String?,
+    val isFinalized: Boolean
 )
 
 data class MediaMessageFinalization(
