@@ -15,6 +15,8 @@ import com.ava2lon.tapchat.calling.domain.repository.CallRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
 import com.ava2lon.tapchat.calling.foreground.CallForegroundService
+import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
@@ -41,7 +43,8 @@ class CallSessionCoordinator @Inject constructor(
     private val webRtc: WebRtcRepository,
     private val audioRoutes: CallAudioRouteRepository,
     private val telecom: CallTelecomRepository,
-    private val notifications: CallNotificationRepository
+    private val notifications: CallNotificationRepository,
+    private val supabaseProvider: SupabaseClientProvider
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val setupMutex = Mutex()
@@ -98,15 +101,14 @@ class CallSessionCoordinator @Inject constructor(
 
     suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) {
         media.setMicrophoneEnabled(callId, enabled)
-        calls.updateLocalMediaState(callId, audioEnabled = enabled, videoEnabled = false)
+        val local = localParticipant(callId)
+        calls.updateLocalMediaState(callId, audioEnabled = enabled, videoEnabled = local.videoEnabled)
     }
 
     suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
         media.setCameraEnabled(callId, enabled)
-        val current = calls.getCall(callId) ?: return
-        val participants = calls.getParticipants(callId)
-        val local = participants.firstOrNull { it.userId == current.initiatedBy }
-        calls.updateLocalMediaState(callId, audioEnabled = local?.audioEnabled ?: true, videoEnabled = enabled)
+        val local = localParticipant(callId)
+        calls.updateLocalMediaState(callId, audioEnabled = local.audioEnabled, videoEnabled = enabled)
     }
 
     suspend fun switchCamera(callId: UUID) = media.switchCamera(callId)
@@ -166,9 +168,7 @@ class CallSessionCoordinator @Inject constructor(
                     displayName = "TapChat contact",
                     type = call.type,
                     incoming = incoming,
-                    onAnswer = { answeredType ->
-                        if (incoming) acceptIncoming(call.id)
-                    },
+                    onAnswer = { /* The in-app call action owns acceptance and permission checks. */ },
                     onDisconnect = { runCatching { endCall(call.id) } },
                     onSetActive = { /* Media is enabled only after the backend and WebRTC report connected. */ },
                     onSetInactive = { runCatching { media.setMicrophoneEnabled(call.id, false) } }
@@ -176,8 +176,19 @@ class CallSessionCoordinator @Inject constructor(
             }
         } catch (error: Exception) {
             releaseLocalResources(call.id)
+            runCatching {
+                if (incoming) calls.rejectCall(call.id, CallEndReason.NETWORK)
+                else calls.cancelCall(call.id)
+            }
             throw error
         }
+    }
+
+    private suspend fun localParticipant(callId: UUID) = run {
+        val userId = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
+            ?.let(UUID::fromString) ?: error("Authentication is required for call media controls.")
+        calls.getParticipants(callId).firstOrNull { it.userId == userId }
+            ?: error("Current account is not an active call participant.")
     }
 
     private suspend fun setupCallExists(callId: UUID): Boolean =
