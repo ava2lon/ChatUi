@@ -16,7 +16,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,8 +27,8 @@ class AndroidCallTelecomRepository @Inject constructor(
     private val manager = CallsManager(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutex = Mutex()
-    private val controls = mutableMapOf<UUID, CallControlScope>()
-    private val jobs = mutableMapOf<UUID, kotlinx.coroutines.Job>()
+    private val controls = java.util.concurrent.ConcurrentHashMap<UUID, CallControlScope>()
+    private val jobs = java.util.concurrent.ConcurrentHashMap<UUID, kotlinx.coroutines.Job>()
 
     init {
         manager.registerAppWithTelecom(
@@ -77,10 +76,11 @@ class AndroidCallTelecomRepository @Inject constructor(
                         onSetActive = { scope.launch { onSetActive() } },
                         onSetInactive = { scope.launch { onSetInactive() } }
                     ) {
-                        mutex.withLock { controls[callId] = this }
+                        controls[callId] = this
                         ready.complete(Unit)
-                        awaitCancellation()
                     }
+                    controls.remove(callId)
+                    jobs.remove(callId)
                 } catch (cancelled: CancellationException) {
                     ready.cancel(cancelled)
                     throw cancelled
