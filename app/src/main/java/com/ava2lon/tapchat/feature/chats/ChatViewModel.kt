@@ -12,6 +12,8 @@ import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaDownloadRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaPlaybackRepository
+import com.ava2lon.tapchat.media.domain.model.MediaAttachment
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -34,7 +36,8 @@ class ChatViewModel @Inject constructor(
     private val syncScheduler: MessageSyncScheduler,
     private val mediaRepository: MediaRepository,
     private val mediaUploadRepository: MediaUploadRepository,
-    private val mediaDownloadRepository: MediaDownloadRepository
+    private val mediaDownloadRepository: MediaDownloadRepository,
+    private val mediaPlaybackRepository: MediaPlaybackRepository
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
     private val draft = MutableStateFlow("")
@@ -139,8 +142,8 @@ class ChatViewModel @Inject constructor(
         )
     }
 
-    private val mediaUiState = combine(coreUiState, selectedMedia, conversationAttachments, downloadProgress) { state, media, attachments, progress ->
-        state.copy(selectedMedia = media, attachments = attachments, downloadProgress = progress)
+    private val mediaUiState = combine(coreUiState, selectedMedia, conversationAttachments, downloadProgress, mediaPlaybackRepository.state) { state, media, attachments, progress, playback ->
+        state.copy(selectedMedia = media, attachments = attachments, downloadProgress = progress, playback = playback)
     }
 
     private val typingUiState = combine(mediaUiState, otherUserTyping) { state, isTyping ->
@@ -240,6 +243,15 @@ class ChatViewModel @Inject constructor(
             }.onFailure { error.value = it.message ?: "Reaction could not be updated." }
         }
     }
+
+    fun playAttachment(attachment: MediaAttachment) {
+        val path = attachment.localPath ?: return
+        viewModelScope.launch { runCatching { mediaPlaybackRepository.play(attachment.id, path) }.onFailure { error.value = it.message } }
+    }
+
+    fun pausePlayback() { viewModelScope.launch { mediaPlaybackRepository.pause() } }
+    fun seekPlayback(positionMs: Long) { viewModelScope.launch { mediaPlaybackRepository.seekTo(positionMs) } }
+    fun setPlaybackSpeed(speed: Float) { viewModelScope.launch { mediaPlaybackRepository.setSpeed(speed) } }
 
     fun downloadAttachment(attachmentId: UUID) {
         viewModelScope.launch {
