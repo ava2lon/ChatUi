@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Singleton
@@ -32,6 +34,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : VoiceRecordingRepository, DefaultLifecycleObserver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val operationMutex = Mutex()
     private val mutableState = MutableStateFlow(VoiceRecordingState())
     private var recorder: MediaRecorder? = null
     private var recordingJob: Job? = null
@@ -45,82 +48,90 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun start(outputPath: String) = withContext(Dispatchers.IO) {
-        check(recorder == null) { "A voice recording is already active." }
-        val output = File(outputPath).apply {
-            parentFile?.mkdirs()
-            delete()
-        }
-        val active = createRecorder()
-        try {
-            active.setAudioSource(MediaRecorder.AudioSource.MIC)
-            active.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            active.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            active.setAudioEncodingBitRate(64_000)
-            active.setAudioSamplingRate(44_100)
-            active.setOutputFile(output.absolutePath)
-            active.prepare()
-            active.start()
-            recorder = active
-            activeOutputPath = output.absolutePath
-            startedAt = SystemClock.elapsedRealtime()
-            mutableState.value = VoiceRecordingState(isRecording = true, outputPath = output.absolutePath)
-            startMetering()
-        } catch (error: Throwable) {
-            runCatching { active.reset() }
-            runCatching { active.release() }
-            output.delete()
-            recorder = null
-            activeOutputPath = null
-            mutableState.value = VoiceRecordingState(error = error.message ?: "Unable to start voice recording.")
-            throw error
+        operationMutex.withLock {
+            check(recorder == null) { "A voice recording is already active." }
+            val output = File(outputPath).apply {
+                parentFile?.mkdirs()
+                delete()
+            }
+            val active = createRecorder()
+            try {
+                active.setAudioSource(MediaRecorder.AudioSource.MIC)
+                active.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                active.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                active.setAudioEncodingBitRate(64_000)
+                active.setAudioSamplingRate(44_100)
+                active.setOutputFile(output.absolutePath)
+                active.prepare()
+                active.start()
+                recorder = active
+                activeOutputPath = output.absolutePath
+                startedAt = SystemClock.elapsedRealtime()
+                mutableState.value = VoiceRecordingState(isRecording = true, outputPath = output.absolutePath)
+                startMetering()
+            } catch (error: Throwable) {
+                runCatching { active.reset() }
+                runCatching { active.release() }
+                output.delete()
+                recorder = null
+                activeOutputPath = null
+                startedAt = 0L
+                mutableState.value = VoiceRecordingState(error = error.message ?: "Unable to start voice recording.")
+                throw error
+            }
         }
     }
 
     override suspend fun finish(): String = withContext(Dispatchers.IO) {
-        val active = recorder ?: error("No voice recording is active.")
-        val path = activeOutputPath ?: error("Voice recording output is unavailable.")
-        val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
-        recordingJob?.cancel()
-        recordingJob = null
-        try {
-            active.stop()
-        } catch (error: RuntimeException) {
-            File(path).delete()
-            mutableState.value = VoiceRecordingState(error = "Recording was too short or could not be finalized.")
-            throw IllegalStateException("Recording was too short or could not be finalized.", error)
-        } finally {
-            runCatching { active.reset() }
-            active.release()
-            recorder = null
-            activeOutputPath = null
+        operationMutex.withLock {
+            val active = recorder ?: error("No voice recording is active.")
+            val path = activeOutputPath ?: error("Voice recording output is unavailable.")
+            val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+            recordingJob?.cancel()
+            recordingJob = null
+            try {
+                active.stop()
+            } catch (error: RuntimeException) {
+                File(path).delete()
+                mutableState.value = VoiceRecordingState(error = "Recording was too short or could not be finalized.")
+                throw IllegalStateException("Recording was too short or could not be finalized.", error)
+            } finally {
+                runCatching { active.reset() }
+                runCatching { active.release() }
+                recorder = null
+                activeOutputPath = null
+                startedAt = 0L
+            }
+            val output = File(path)
+            check(elapsed >= MIN_RECORDING_MS && output.isFile && output.length() >= MIN_RECORDING_BYTES) {
+                output.delete()
+                mutableState.value = VoiceRecordingState(error = "Record a little longer before sending.")
+                "Voice recording is too short."
+            }
+            mutableState.value = VoiceRecordingState(
+                isRecording = false,
+                elapsedMs = elapsed,
+                outputPath = path,
+                waveform = mutableState.value.waveform
+            )
+            path
         }
-        val output = File(path)
-        check(elapsed >= MIN_RECORDING_MS && output.isFile && output.length() >= MIN_RECORDING_BYTES) {
-            output.delete()
-            mutableState.value = VoiceRecordingState(error = "Record a little longer before sending.")
-            "Voice recording is too short."
-        }
-        mutableState.value = VoiceRecordingState(
-            isRecording = false,
-            elapsedMs = elapsed,
-            outputPath = path,
-            waveform = mutableState.value.waveform
-        )
-        path
     }
 
     override suspend fun cancel() = withContext(Dispatchers.IO) {
-        recordingJob?.cancel()
-        recordingJob = null
-        val active = recorder
-        recorder = null
-        runCatching { active?.stop() }
-        runCatching { active?.reset() }
-        runCatching { active?.release() }
-        activeOutputPath?.let { File(it).delete() }
-        activeOutputPath = null
-        startedAt = 0L
-        mutableState.value = VoiceRecordingState()
+        operationMutex.withLock {
+            recordingJob?.cancel()
+            recordingJob = null
+            val active = recorder
+            recorder = null
+            runCatching { active?.stop() }
+            runCatching { active?.reset() }
+            runCatching { active?.release() }
+            activeOutputPath?.let { File(it).delete() }
+            activeOutputPath = null
+            startedAt = 0L
+            mutableState.value = VoiceRecordingState()
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {
@@ -128,15 +139,11 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
-        recordingJob?.cancel()
-        val active = recorder
-        recorder = null
-        runCatching { active?.stop() }
-        runCatching { active?.reset() }
-        runCatching { active?.release() }
-        activeOutputPath?.let { File(it).delete() }
-        activeOutputPath = null
-        scope.cancel()
+        // Serialize final cleanup with any in-flight start/finish operation before closing the scope.
+        scope.launch {
+            cancel()
+            scope.cancel()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -147,13 +154,17 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
         recordingJob?.cancel()
         recordingJob = scope.launch {
             while (isActive) {
-                val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
-                val amplitude = runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0)
-                val normalized = (kotlin.math.ln1p(amplitude.toDouble()) / kotlin.math.ln1p(32767.0))
+                val sample = operationMutex.withLock {
+                    val active = recorder ?: return@withLock null
+                    val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                    val amplitude = runCatching { active.maxAmplitude }.getOrDefault(0)
+                    elapsed to amplitude
+                } ?: break
+                val normalized = (kotlin.math.ln1p(sample.second.toDouble()) / kotlin.math.ln1p(32767.0))
                     .toFloat().coerceIn(0.04f, 1f)
                 mutableState.update { current ->
                     current.copy(
-                        elapsedMs = elapsed,
+                        elapsedMs = sample.first,
                         waveform = (current.waveform + normalized).takeLast(MAX_WAVEFORM_SAMPLES)
                     )
                 }
