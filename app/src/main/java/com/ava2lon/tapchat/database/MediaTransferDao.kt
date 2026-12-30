@@ -91,8 +91,8 @@ interface MediaAttachmentDao {
     @Query("UPDATE message_attachments SET transfer_state = :state, storage_path = :storagePath, error_message = :error WHERE id = :attachmentId")
     suspend fun updateTransferState(attachmentId: UUID, state: String, storagePath: String?, error: String? = null)
 
-    @Query("UPDATE message_attachments SET local_path = :localPath, transfer_state = 'AVAILABLE', error_message = NULL WHERE id = :attachmentId")
-    suspend fun updateDownloadedFile(attachmentId: UUID, localPath: String)
+    @Query("UPDATE message_attachments SET local_path = :localPath, thumbnail_local_path = :thumbnailLocalPath, transfer_state = 'AVAILABLE', error_message = NULL WHERE id = :attachmentId")
+    suspend fun updateDownloadedFile(attachmentId: UUID, localPath: String, thumbnailLocalPath: String?)
 
     @Query("UPDATE message_attachments SET local_path = NULL, transfer_state = 'SENT' WHERE id = :attachmentId")
     suspend fun clearDownloadedFile(attachmentId: UUID)
