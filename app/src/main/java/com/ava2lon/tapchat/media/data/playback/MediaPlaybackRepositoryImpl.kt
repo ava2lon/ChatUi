@@ -169,7 +169,12 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
         progressJob = scope.launch {
             while (isActive) {
                 if (playbackAccountId == null || remote.currentUserId() != playbackAccountId) {
-                    stop()
+                    // Do not call stop() here: it cancels this progress job. Release
+                    // the player and its cache lease directly on the main dispatcher.
+                    exoPlayer.stop()
+                    exoPlayer.clearMediaItems()
+                    releaseCurrentLease()
+                    mutableState.value = PlaybackState()
                     break
                 }
                 mutableState.update {
