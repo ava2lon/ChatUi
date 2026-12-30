@@ -49,6 +49,7 @@ data class MediaMessageFinalization(
 )
 
 interface MediaRemoteDataSource {
+    fun currentUserId(): UUID?
     suspend fun fetchAttachments(messageIds: List<UUID>): List<com.ava2lon.tapchat.media.domain.model.MediaAttachment>
     suspend fun reserveUpload(request: MediaUploadReservationRequest): MediaUploadReservation
     fun upload(
