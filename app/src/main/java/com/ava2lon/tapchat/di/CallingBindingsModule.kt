@@ -1,0 +1,29 @@
+package com.ava2lon.tapchat.di
+
+import com.ava2lon.tapchat.calling.data.remote.SupabaseCallRepository
+import com.ava2lon.tapchat.calling.data.remote.SupabaseCallSignalingRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallSignalingRepository
+import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
+import com.ava2lon.tapchat.calling.webrtc.WebRtcRepositoryImpl
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class CallingBindingsModule {
+    @Binds
+    @Singleton
+    abstract fun bindCallRepository(implementation: SupabaseCallRepository): CallRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCallSignalingRepository(implementation: SupabaseCallSignalingRepository): CallSignalingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWebRtcRepository(implementation: WebRtcRepositoryImpl): WebRtcRepository
+}
