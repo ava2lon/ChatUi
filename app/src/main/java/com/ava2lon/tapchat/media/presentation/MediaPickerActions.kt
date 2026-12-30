@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.AudioFile
@@ -77,7 +78,7 @@ fun MediaPickerActions(
         if (uri != null) dispatch(listOf(uri))
     }
 
-    androidx.compose.material3.Box {
+    Box {
         IconButton(onClick = { expanded = true }, enabled = enabled) {
             Icon(Icons.Default.AttachFile, contentDescription = "Attach media or file")
         }
