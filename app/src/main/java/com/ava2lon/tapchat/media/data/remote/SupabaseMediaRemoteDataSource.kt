@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.datetime.Instant
@@ -53,6 +55,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
                 durationMs = row.durationMs,
                 thumbnailStoragePath = row.thumbnailStoragePath,
                 checksumSha256 = row.checksumSha256,
+                waveform = row.waveform,
                 localPath = null,
                 transferState = MediaTransferState.SENT,
                 createdAtEpochMs = Instant.parse(row.createdAt).toEpochMilliseconds()
@@ -76,6 +79,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
                 put("p_height", request.height)
                 put("p_duration_ms", request.durationMs)
                 put("p_checksum_sha256", request.checksumSha256)
+                put("p_waveform", JsonArray(request.waveform.take(80).map { JsonPrimitive(it.coerceIn(0f, 1f)) }))
             }
         ).decodeList<MediaUploadReservationDto>()
         return result.singleOrNull()?.storagePath
@@ -203,6 +207,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         @SerialName("duration_ms") val durationMs: Long? = null,
         @SerialName("thumbnail_storage_path") val thumbnailStoragePath: String? = null,
         @SerialName("checksum_sha256") val checksumSha256: String? = null,
+        val waveform: List<Float> = emptyList(),
         @SerialName("created_at") val createdAt: String
     )
 
