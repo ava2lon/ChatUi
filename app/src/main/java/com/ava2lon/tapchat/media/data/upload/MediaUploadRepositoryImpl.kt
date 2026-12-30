@@ -150,6 +150,12 @@ class MediaUploadWorker(
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: MediaUploadSessionUnavailableException) {
+            // Keep the durable Room operation queued until its owner signs in again.
+            Result.success()
+        } catch (_: MediaUploadAccountMismatchException) {
+            // Do not mutate or fail another account's local message state.
+            Result.success()
         } catch (error: Exception) {
             val permanent = error.isPermanentMediaFailure()
             if (permanent || runAttemptCount >= MAX_ATTEMPTS - 1) {
