@@ -2,6 +2,10 @@
 -- Reuses the existing private chat-attachments bucket. No service-role access is granted to clients.
 begin;
 
+-- Phase 2 helper functions are installed in this non-exposed schema.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
 alter table public.messages
     drop constraint if exists messages_message_type_check;
 alter table public.messages
