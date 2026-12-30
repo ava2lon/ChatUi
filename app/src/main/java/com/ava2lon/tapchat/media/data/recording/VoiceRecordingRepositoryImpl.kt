@@ -50,7 +50,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
             parentFile?.mkdirs()
             delete()
         }
-        val active = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+        val active = createRecorder()
         try {
             active.setAudioSource(MediaRecorder.AudioSource.MIC)
             active.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -128,9 +128,20 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
-        scope.launch { cancel() }
+        recordingJob?.cancel()
+        val active = recorder
+        recorder = null
+        runCatching { active?.stop() }
+        runCatching { active?.reset() }
+        runCatching { active?.release() }
+        activeOutputPath?.let { File(it).delete() }
+        activeOutputPath = null
         scope.cancel()
     }
+
+    @Suppress("DEPRECATION")
+    private fun createRecorder(): MediaRecorder =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
 
     private fun startMetering() {
         recordingJob?.cancel()
