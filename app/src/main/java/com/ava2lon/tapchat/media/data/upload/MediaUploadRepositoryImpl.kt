@@ -36,7 +36,8 @@ class MediaUploadRepositoryImpl @Inject constructor(
     @ApplicationContext context: Context,
     private val transfers: MediaTransferDao,
     private val attachments: MediaAttachmentDao,
-    private val remote: MediaRemoteDataSource
+    private val remote: MediaRemoteDataSource,
+    private val mediaObjectCleanupScheduler: MediaObjectCleanupScheduler
 ) : MediaUploadRepository {
     private val workManager = WorkManager.getInstance(context)
 
