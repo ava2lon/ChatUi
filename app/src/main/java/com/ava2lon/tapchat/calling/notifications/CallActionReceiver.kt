@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import com.ava2lon.tapchat.MainActivity
 import com.ava2lon.tapchat.calling.domain.model.CallEndReason
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
+import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.UUID
 import javax.inject.Inject
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class CallActionReceiver : BroadcastReceiver() {
     @Inject lateinit var notificationRepository: CallNotificationRepository
+    @Inject lateinit var callSessionCoordinator: CallSessionCoordinator
 
     override fun onReceive(context: Context, intent: Intent) {
         val callId = intent.getStringExtra(AndroidCallNotificationRepository.EXTRA_CALL_ID)
