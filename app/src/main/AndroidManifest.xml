@@ -38,6 +38,16 @@
             android:name=".calling.foreground.CallForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone|camera" />
+        <service
+            android:name=".calling.notifications.TapChatFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".calling.notifications.CallActionReceiver"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
