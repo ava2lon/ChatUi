@@ -108,6 +108,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         transfers.upsertDownload(
             MediaDownloadEntity(
                 attachment_id = attachmentId,
+                account_id = accountId,
                 destination_path = if (existingFileIsAccountScoped) existing?.destination_path else destination.absolutePath,
                 status = MediaTransferState.QUEUED.name,
                 bytes_total = attachment.size_bytes,
