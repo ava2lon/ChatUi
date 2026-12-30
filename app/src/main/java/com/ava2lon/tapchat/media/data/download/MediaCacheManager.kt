@@ -3,6 +3,7 @@ package com.ava2lon.tapchat.media.data.download
 import android.content.Context
 import com.ava2lon.tapchat.database.MediaAttachmentDao
 import com.ava2lon.tapchat.database.MediaTransferDao
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.UUID
@@ -15,7 +16,8 @@ import kotlinx.coroutines.withContext
 class MediaCacheManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val transfers: MediaTransferDao,
-    private val attachments: MediaAttachmentDao
+    private val attachments: MediaAttachmentDao,
+    private val remote: MediaRemoteDataSource
 ) {
     private val lock = Any()
     private val leaseCounts = mutableMapOf<UUID, Int>()
@@ -73,8 +75,9 @@ class MediaCacheManager @Inject constructor(
         }
 
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
+        val accountId = remote.currentUserId() ?: return@withContext
         val entries = transfers.getCacheEntries()
-        val cacheRoot = File(context.filesDir, "media/cache").canonicalFile
+        val cacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
         val cachePrefix = cacheRoot.canonicalPath + File.separator
         suspend fun thumbnailBytes(attachmentId: UUID): Long {
             val path = attachments.getById(attachmentId)?.thumbnail_local_path ?: return 0L
