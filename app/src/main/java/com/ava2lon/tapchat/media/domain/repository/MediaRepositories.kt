@@ -25,6 +25,7 @@ interface MediaUploadRepository {
     fun observeProgress(attachmentId: UUID): Flow<MediaTransferProgress>
     suspend fun enqueue(attachmentId: UUID)
     suspend fun cancel(attachmentId: UUID)
+    suspend fun cancelMessage(messageId: UUID)
 }
 
 interface MediaDownloadRepository {
