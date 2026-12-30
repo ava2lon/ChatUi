@@ -24,11 +24,27 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_uploads WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
     suspend fun getUploadsForMessage(messageId: UUID): List<MediaUploadEntity>
 
-    @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','UPLOADED') AND updated_at <= :cutoff ORDER BY created_at LIMIT 100")
-    suspend fun getRecoverableUploads(cutoff: Long): List<MediaUploadEntity>
+    @Query("""
+        SELECT u.* FROM media_uploads u
+        INNER JOIN message_attachments a ON a.id = u.attachment_id
+        WHERE u.status IN ('QUEUED','UPLOADING','UPLOADED')
+          AND u.updated_at <= :cutoff
+          AND a.uploader_id = :uploaderId
+        ORDER BY u.created_at
+        LIMIT 100
+    """)
+    suspend fun getRecoverableUploads(cutoff: Long, uploaderId: UUID): List<MediaUploadEntity>
 
-    @Query("SELECT * FROM media_uploads WHERE status != 'SENT' AND updated_at <= :cutoff LIMIT 100")
-    suspend fun getStaleUploads(cutoff: Long): List<MediaUploadEntity>
+    @Query("""
+        SELECT u.* FROM media_uploads u
+        INNER JOIN message_attachments a ON a.id = u.attachment_id
+        WHERE u.status != 'SENT'
+          AND u.updated_at <= :cutoff
+          AND a.uploader_id = :uploaderId
+        ORDER BY u.updated_at
+        LIMIT 100
+    """)
+    suspend fun getStaleUploads(cutoff: Long, uploaderId: UUID): List<MediaUploadEntity>
 
     @Query("UPDATE media_uploads SET storage_path = COALESCE(:storagePath, storage_path), status = :status, bytes_uploaded = :bytesUploaded, updated_at = :updatedAt, last_error = :error WHERE operation_id = :operationId")
     suspend fun updateUpload(operationId: UUID, status: String, bytesUploaded: Long, updatedAt: Long, error: String? = null, storagePath: String? = null)
