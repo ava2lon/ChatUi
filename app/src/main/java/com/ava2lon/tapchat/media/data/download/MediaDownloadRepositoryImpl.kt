@@ -129,6 +129,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
                     .build()
             )
             .setConstraints(constraints)
+            .addTag(accountId.toString())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         workManager.enqueueUniqueWork(workName(attachmentId, accountId), ExistingWorkPolicy.KEEP, request)
