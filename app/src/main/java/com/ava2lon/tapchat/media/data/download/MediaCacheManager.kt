@@ -79,9 +79,13 @@ class MediaCacheManager @Inject constructor(
 
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
         val accountId = remote.currentUserId() ?: return@withContext
-        val entries = transfers.getCacheEntries()
         val cacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
         val cachePrefix = cacheRoot.canonicalPath + File.separator
+        val entries = transfers.getCacheEntries().filter { entry ->
+            val path = entry.destination_path ?: return@filter false
+            val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return@filter false
+            file.canonicalPath.startsWith(cachePrefix)
+        }
         suspend fun thumbnailBytes(attachmentId: UUID): Long {
             val path = attachments.getById(attachmentId)?.thumbnail_local_path ?: return 0L
             val thumbnail = runCatching { File(path).canonicalFile }.getOrNull() ?: return 0L
