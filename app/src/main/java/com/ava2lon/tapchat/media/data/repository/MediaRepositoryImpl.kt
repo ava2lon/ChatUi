@@ -254,12 +254,15 @@ class MediaRepositoryImpl @Inject constructor(
     private fun isLocalPathVisibleToCurrentAccount(rawPath: String, uploaderId: UUID): Boolean {
         val file = runCatching { File(rawPath).canonicalFile }.getOrNull() ?: return false
         val stagingRoot = runCatching { File(context.filesDir, "media/staging").canonicalFile }.getOrNull()
-        val cacheRoot = runCatching { File(File(context.filesDir, "media/cache"), uploaderId.toString()).canonicalFile }.getOrNull()
+        val activeAccountId = currentAccountId()
+        val cacheRoot = activeAccountId?.let {
+            runCatching { File(File(context.filesDir, "media/cache"), it.toString()).canonicalFile }.getOrNull()
+        }
         fun isInside(root: File?): Boolean = root != null &&
             file.canonicalPath.startsWith(root.canonicalPath + File.separator)
         // Staged outgoing files are visible only to their uploader. Downloaded files
         // are visible only from that uploader's account-specific cache partition.
-        return file.isFile && (isInside(stagingRoot) && uploaderId == currentAccountId() || isInside(cacheRoot))
+        return file.isFile && (isInside(stagingRoot) && uploaderId == activeAccountId || isInside(cacheRoot))
     }
 
     private fun currentAccountId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()
