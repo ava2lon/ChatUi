@@ -40,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ava2lon.tapchat.domain.model.MessageDirection
 import com.ava2lon.tapchat.domain.model.MessageModel
 import com.ava2lon.tapchat.domain.model.MessageStatus
+import com.ava2lon.tapchat.media.presentation.MediaPickerActions
 import java.text.DateFormat
 import java.util.Date
 @Composable
@@ -98,12 +99,25 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
   }
   if(state.isOtherUserTyping)Text("Someone is typing…",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp))
   state.error?.let{Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp))}
+  if(state.selectedMedia.isNotEmpty()) {
+   Column(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp)) {
+    Text("Attachments selected", style=MaterialTheme.typography.labelMedium)
+    state.selectedMedia.forEach { item ->
+     Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+      Text(item.displayName + if(item.sizeBytes > 0) " · ${item.sizeBytes / 1024} KB" else "", modifier=Modifier.weight(1f), maxLines=1)
+      TextButton(onClick={viewModel.removeSelectedMedia(item.sourceUri)}) { Text("Remove") }
+     }
+    }
+   }
+  }
   Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+   MediaPickerActions(enabled=!state.isSending,onPicked=viewModel::onMediaSelected,onError=viewModel::onMediaPickerError)
    OutlinedTextField(value=state.draft,onValueChange=viewModel::onDraftChanged,modifier=Modifier.weight(1f),
     placeholder={Text("Message")},maxLines=4,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
-    keyboardActions=KeyboardActions(onSend={viewModel.send()}))
+    keyboardActions=KeyboardActions(onSend={if(state.selectedMedia.isNotEmpty())viewModel.sendMedia() else viewModel.send()}))
    Spacer(Modifier.width(4.dp))
-   IconButton(onClick=viewModel::send,enabled=state.draft.isNotBlank()&&!state.isSending){
+   IconButton(onClick={if(state.selectedMedia.isNotEmpty())viewModel.sendMedia() else viewModel.send()},
+    enabled=(state.draft.isNotBlank()||state.selectedMedia.isNotEmpty())&&!state.isSending){
     if(state.isSending)CircularProgressIndicator()
     else Icon(Icons.AutoMirrored.Filled.Send,contentDescription="Send message")
    }
