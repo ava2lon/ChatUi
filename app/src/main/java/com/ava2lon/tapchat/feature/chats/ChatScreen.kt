@@ -78,6 +78,10 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
  var editingMessage by remember { mutableStateOf<MessageModel?>(null) }
  var editText by remember { mutableStateOf("") }
  var confirmDelete by remember { mutableStateOf<MessageModel?>(null) }
+ var viewingImage by remember { mutableStateOf<MediaAttachment?>(null) }
+ var viewingVideo by remember { mutableStateOf<MediaAttachment?>(null) }
+ val context = LocalContext.current
+ androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.pausePlayback() } }
  LaunchedEffect(state.messages.lastOrNull()?.messageId){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
  Column(modifier.fillMaxSize()){
   if(state.isGroup) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
@@ -101,7 +105,28 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
    LazyColumn(state=listState,modifier=Modifier.weight(1f).fillMaxWidth().padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     items(state.messages,key={it.messageId.toString()}){message->
      Column(Modifier.fillMaxWidth()) {
-      MessageBubble(message)
+      MessageBubble(
+       message = message,
+       attachments = state.attachments[message.messageId].orEmpty(),
+       downloadProgress = state.downloadProgress,
+       playback = state.playback,
+       onDownload = viewModel::downloadAttachment,
+       onPlay = viewModel::playAttachment,
+       onPause = viewModel::pausePlayback,
+       onSeek = viewModel::seekPlayback,
+       onSpeed = viewModel::setPlaybackSpeed,
+       onImageClick = { viewingImage = it },
+       onVideoClick = { viewingVideo = it; viewModel.playAttachment(it) },
+       onOpen = { attachment ->
+        runCatching {
+         val file = File(attachment.localPath ?: error("File is not downloaded."))
+         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.mimeType)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+         context.startActivity(Intent.createChooser(intent, "Open attachment"))
+        }.onFailure { viewModel.onMediaPickerError(it.message ?: "No compatible app can open this file.") }
+       }
+      )
       state.reactions[message.messageId]?.counts?.takeIf { it.isNotEmpty() }?.let { counts ->
        Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.direction==MessageDirection.Sent)Arrangement.End else Arrangement.Start) {
         counts.toSortedMap().forEach { (reaction,count) ->
