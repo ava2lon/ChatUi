@@ -8,6 +8,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingRepository
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
 import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -31,7 +32,8 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 class VoiceRecordingRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val remote: MediaRemoteDataSource
 ) : VoiceRecordingRepository, DefaultLifecycleObserver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val operationMutex = Mutex()
@@ -40,7 +42,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     private var recordingJob: Job? = null
     private var startedAt = 0L
     private var activeOutputPath: String? = null
-    private var recordingOwnerAccountId: String? = null
+    private var recordingOwnerAccountId: java.util.UUID? = null
 
     override val state: StateFlow<VoiceRecordingState> = mutableState.asStateFlow()
 
@@ -50,6 +52,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
 
     override suspend fun start(outputPath: String) = withContext(Dispatchers.IO) {
         operationMutex.withLock {
+            val accountId = remote.currentUserId() ?: error("Sign in before recording a voice message.")
             check(recorder == null) { "A voice recording is already active." }
             val output = prepareOutputFile(outputPath)
             val active = createRecorder()
@@ -63,7 +66,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
                 active.prepare()
                 active.start()
                 recorder = active
-                recordingOwnerAccountId = context.getSharedPreferences("tapchat_media_session", Context.MODE_PRIVATE).getString("active_account_id", null)
+                recordingOwnerAccountId = accountId
                 activeOutputPath = output.absolutePath
                 startedAt = SystemClock.elapsedRealtime()
                 mutableState.value = VoiceRecordingState(isRecording = true, outputPath = output.absolutePath)
@@ -85,7 +88,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     override suspend fun finish(): String = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             val active = recorder ?: error("No voice recording is active.")
-            val currentOwner = context.getSharedPreferences("tapchat_media_session", Context.MODE_PRIVATE).getString("active_account_id", null)
+            val currentOwner = remote.currentUserId()
             if (recordingOwnerAccountId != currentOwner) {
                 cancelLocked()
                 error("Voice recording cancelled because the signed-in account changed.")
