@@ -155,11 +155,6 @@ as $function$
               select 1 from public.message_user_deletions d
               where d.message_id = a.message_id and d.user_id = auth.uid()
           )
-    ) or exists (
-        select 1 from public.media_uploads u
-        where u.storage_path = p_path
-          and u.uploader_id = auth.uid()
-          and u.upload_status in ('reserved','cancelled')
     );
 $function$;
 revoke all on function private.can_upload_chat_attachment_path(text) from public, anon;
@@ -539,6 +534,34 @@ values (
     ]
 )
 on conflict(id) do nothing;
+
+-- Do not silently accept an existing public or differently constrained bucket.
+do $bucket_check$
+begin
+    if not exists (
+        select 1
+        from storage.buckets b
+        where b.id = 'chat-attachments'
+          and b.name = 'chat-attachments'
+          and b.public = false
+          and b.file_size_limit = 52428800
+          and b.allowed_mime_types = array[
+              'image/jpeg','image/png','image/webp','image/gif',
+              'video/mp4','video/quicktime','video/webm',
+              'audio/mpeg','audio/mp4','audio/aac','audio/ogg','audio/wav','audio/webm',
+              'application/pdf','text/plain','application/msword',
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              'application/vnd.ms-excel',
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              'application/vnd.ms-powerpoint',
+              'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+              'application/zip'
+          ]::text[]
+    ) then
+        raise exception 'Existing chat-attachments bucket is not private or does not match required limits and MIME types; refusing deployment';
+    end if;
+end;
+$bucket_check$;
 
 drop policy if exists "Conversation members upload attachments" on storage.objects;
 drop policy if exists "Conversation members read attachments" on storage.objects;
