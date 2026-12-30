@@ -11,11 +11,13 @@ import java.util.UUID
     tableName = "calls",
     indices = [
         Index(value = ["conversation_id", "created_at"]),
+        Index(value = ["account_id", "created_at"]),
         Index(value = ["initiated_by", "created_at"])
     ]
 )
 data class CallEntity(
     @PrimaryKey val id: UUID,
+    @ColumnInfo(name = "account_id") val accountId: UUID,
     @ColumnInfo(name = "conversation_id") val conversationId: UUID?,
     @ColumnInfo(name = "call_type") val callType: String,
     @ColumnInfo(name = "call_scope") val callScope: String,
