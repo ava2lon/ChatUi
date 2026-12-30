@@ -213,14 +213,14 @@ class ChatViewModel @Inject constructor(
 
     fun deleteMessageForEveryone(messageId: UUID) {
         viewModelScope.launch {
-            runCatching { repository.deleteMessageForEveryone(messageId) }
+            runCatching { mediaUploadRepository.cancelMessage(messageId); repository.deleteMessageForEveryone(messageId) }
                 .onFailure { error.value = it.message ?: "Message could not be deleted." }
         }
     }
 
     fun deleteMessageForMe(messageId: UUID) {
         viewModelScope.launch {
-            runCatching { repository.deleteMessageForMe(messageId) }
+            runCatching { mediaUploadRepository.cancelMessage(messageId); repository.deleteMessageForMe(messageId) }
                 .onFailure { error.value = it.message ?: "Message could not be deleted." }
         }
     }
