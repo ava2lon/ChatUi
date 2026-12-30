@@ -234,6 +234,55 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun onMediaSelected(items: List<MediaSelection>) {
+        if (items.isEmpty()) return
+        val combined = (selectedMedia.value + items).distinctBy { it.sourceUri }
+        if (combined.size > 10) { error.value = "You can attach up to 10 files to one message."; return }
+        val types = combined.mapNotNull { attachmentType(it.declaredMimeType) }.distinct()
+        if (types.size != 1 || combined.any { attachmentType(it.declaredMimeType) == null }) {
+            error.value = "Send one media category per message. Select images, video, audio or documents separately."
+            return
+        }
+        selectedMedia.value = combined
+        error.value = null
+    }
+
+    fun removeSelectedMedia(sourceUri: String) {
+        selectedMedia.value = selectedMedia.value.filterNot { it.sourceUri == sourceUri }
+    }
+
+    fun sendMedia() {
+        val selected = selectedMedia.value
+        if (selected.isEmpty() || sending.value) return
+        val type = attachmentType(selected.first().declaredMimeType) ?: run { error.value = "Unsupported attachment type."; return }
+        viewModelScope.launch {
+            sending.value = true
+            error.value = null
+            val messageId = UUID.randomUUID()
+            val staged = mutableListOf<com.ava2lon.tapchat.media.domain.model.MediaAttachment>()
+            try {
+                repository.createPendingMediaMessage(conversationId, draft.value, type.name.lowercase(), messageId)
+                selected.forEach { staged += mediaRepository.stageAttachment(UUID.fromString(conversationId), messageId, it) }
+                mediaUploadRepository.enqueue(staged.first().id)
+                selectedMedia.value = emptyList()
+                draft.value = ""
+            } catch (failure: Exception) {
+                staged.forEach { attachment -> runCatching { mediaRepository.removeUnsentAttachment(attachment.id) } }
+                runCatching { repository.updateMediaMessageStatus(messageId, "Failed") }
+                error.value = failure.message ?: "Unable to prepare the media message."
+            } finally { sending.value = false }
+        }
+    }
+
+    private fun attachmentType(mimeType: String?): AttachmentType? = when {
+        mimeType == null -> null
+        mimeType.startsWith("image/") -> AttachmentType.IMAGE
+        mimeType.startsWith("video/") -> AttachmentType.VIDEO
+        mimeType.startsWith("audio/") -> AttachmentType.AUDIO
+        mimeType.startsWith("application/") -> AttachmentType.DOCUMENT
+        mimeType.startsWith("text/") -> AttachmentType.DOCUMENT
+        else -> null
+    }
     fun send() {
         val body = draft.value.trim()
         if (body.isEmpty() || sending.value) return
