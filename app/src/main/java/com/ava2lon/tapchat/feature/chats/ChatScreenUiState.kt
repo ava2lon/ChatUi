@@ -6,6 +6,7 @@ import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.model.MediaAttachment
 import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import com.ava2lon.tapchat.media.domain.repository.PlaybackState
+import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingState
 import java.util.UUID
 
 data class ChatScreenUiState(
@@ -22,5 +23,6 @@ data class ChatScreenUiState(
     val selectedMedia: List<MediaSelection> = emptyList(),
     val attachments: Map<UUID, List<MediaAttachment>> = emptyMap(),
     val downloadProgress: Map<UUID, MediaTransferProgress> = emptyMap(),
-    val playback: PlaybackState = PlaybackState()
+    val playback: PlaybackState = PlaybackState(),
+    val voiceRecording: VoiceRecordingState = VoiceRecordingState()
 )
