@@ -140,6 +140,13 @@ class MediaUploadProcessor @Inject constructor(
         messageRepository.updateMediaMessageStatus(messageId, "Sent")
     }
 
+    suspend fun recoverInterruptedUploads() {
+        transfers.getRecoverableUploads()
+            .map { it.message_id }
+            .distinct()
+            .forEach { messageId -> processMessage(messageId) }
+    }
+
     suspend fun cleanupStaleUploads() {
         // The server reservation expires after 24 hours. Use local inactivity rather
         // than creation time so an actively progressing upload is never selected.
