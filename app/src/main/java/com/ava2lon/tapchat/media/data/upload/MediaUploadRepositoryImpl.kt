@@ -137,7 +137,7 @@ class MediaUploadRepositoryImpl @Inject constructor(
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface MediaUploadWorkerEntryPoint {
-    fun processor(): MediaUploadProcessor
+    fun uploadProcessor(): MediaUploadProcessor
 }
 
 class MediaUploadWorker(
