@@ -92,17 +92,20 @@ class WebRtcRepositoryImpl @Inject constructor(
             session.audioTrack = audioTrack
 
             if (callType == CallType.VIDEO) {
-                val capturer = createCameraCapturer()
-                    ?: throw IllegalStateException("No supported camera capturer is available.")
-                val videoSource = factory.createVideoSource(false)
-                val textureHelper = SurfaceTextureHelper.create("TapChatCamera-$callId", eglBase.eglBaseContext)
-                capturer.initialize(textureHelper, context.applicationContext, videoSource.capturerObserver)
-                capturer.startCapture(1280, 720, 24)
-                val videoTrack = factory.createVideoTrack("tapchat-video-$callId", videoSource)
-                session.cameraCapturer = capturer
-                session.videoSource = videoSource
-                session.textureHelper = textureHelper
-                session.videoTrack = videoTrack
+                runCatching {
+                    val capturer = createCameraCapturer() ?: error("No supported camera capturer is available.")
+                    val videoSource = factory.createVideoSource(false)
+                    val textureHelper = SurfaceTextureHelper.create("TapChatCamera-$callId", eglBase.eglBaseContext)
+                    capturer.initialize(textureHelper, context.applicationContext, videoSource.capturerObserver)
+                    capturer.startCapture(1280, 720, 24)
+                    val videoTrack = factory.createVideoTrack("tapchat-video-$callId", videoSource)
+                    session.cameraCapturer = capturer
+                    session.videoSource = videoSource
+                    session.textureHelper = textureHelper
+                    session.videoTrack = videoTrack
+                }.onFailure {
+                    session.events.tryEmit(WebRtcEvent.VideoUnavailable)
+                }
             }
 
             val rtcConfig = PeerConnection.RTCConfiguration(rtcServers).apply {
@@ -147,8 +150,11 @@ class WebRtcRepositoryImpl @Inject constructor(
     override suspend fun addIceCandidate(callId: UUID, candidate: String, sdpMid: String?, sdpMLineIndex: Int) {
         val session = requireSession(callId)
         val iceCandidate = IceCandidate(sdpMid, sdpMLineIndex, candidate)
-        check(session.peerConnection?.addIceCandidate(iceCandidate) == true) {
-            "WebRTC rejected the remote ICE candidate."
+        val peer = checkNotNull(session.peerConnection)
+        if (peer.remoteDescription == null) {
+            session.pendingCandidates += iceCandidate
+        } else {
+            check(peer.addIceCandidate(iceCandidate)) { "WebRTC rejected the remote ICE candidate." }
         }
     }
 
@@ -269,6 +275,8 @@ class WebRtcRepositoryImpl @Inject constructor(
 
     private suspend fun handleSignal(session: Session, signal: CallSignal) {
         if (signal.callId != session.callId) return
+        if (signal.sequence <= (session.lastSequenceByActor[signal.actorId] ?: 0L)) return
+        session.lastSequenceByActor[signal.actorId] = signal.sequence
         when (signal.type) {
             CallSignalType.SDP_OFFER -> signal.sdp?.let { acceptOffer(session.callId, it) }
             CallSignalType.SDP_ANSWER -> signal.sdp?.let { acceptAnswer(session.callId, it) }
@@ -317,6 +325,13 @@ class WebRtcRepositoryImpl @Inject constructor(
             val observer = object : SdpObserver {
                 override fun onCreateSuccess(value: SessionDescription) = Unit
                 override fun onSetSuccess() {
+                    if (!local) {
+                        session.remoteDescriptionSet = true
+                        session.pendingCandidates.toList().forEach { candidate ->
+                            session.peerConnection?.addIceCandidate(candidate)
+                        }
+                        session.pendingCandidates.clear()
+                    }
                     if (continuation.isActive) continuation.resume(Unit) {}
                 }
                 override fun onCreateFailure(error: String) = Unit
@@ -339,5 +354,8 @@ class WebRtcRepositoryImpl @Inject constructor(
         var cameraCapturer: CameraVideoCapturer? = null
         var textureHelper: SurfaceTextureHelper? = null
         var signalJob: kotlinx.coroutines.Job? = null
+        var remoteDescriptionSet: Boolean = false
+        val pendingCandidates = mutableListOf<IceCandidate>()
+        val lastSequenceByActor = mutableMapOf<UUID, Long>()
     }
 }
