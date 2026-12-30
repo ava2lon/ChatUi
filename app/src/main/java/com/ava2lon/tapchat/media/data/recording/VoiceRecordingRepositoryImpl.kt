@@ -1,0 +1,160 @@
+package com.ava2lon.tapchat.media.data.recording
+
+import android.content.Context
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.SystemClock
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingRepository
+import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingState
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+
+@Singleton
+class VoiceRecordingRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context
+) : VoiceRecordingRepository, DefaultLifecycleObserver {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mutableState = MutableStateFlow(VoiceRecordingState())
+    private var recorder: MediaRecorder? = null
+    private var recordingJob: Job? = null
+    private var startedAt = 0L
+    private var activeOutputPath: String? = null
+
+    override val state: StateFlow<VoiceRecordingState> = mutableState.asStateFlow()
+
+    init {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+    }
+
+    override suspend fun start(outputPath: String) = withContext(Dispatchers.IO) {
+        check(recorder == null) { "A voice recording is already active." }
+        val output = File(outputPath).apply {
+            parentFile?.mkdirs()
+            delete()
+        }
+        val active = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+        try {
+            active.setAudioSource(MediaRecorder.AudioSource.MIC)
+            active.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            active.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            active.setAudioEncodingBitRate(64_000)
+            active.setAudioSamplingRate(44_100)
+            active.setOutputFile(output.absolutePath)
+            active.prepare()
+            active.start()
+            recorder = active
+            activeOutputPath = output.absolutePath
+            startedAt = SystemClock.elapsedRealtime()
+            mutableState.value = VoiceRecordingState(isRecording = true, outputPath = output.absolutePath)
+            startMetering()
+        } catch (error: Throwable) {
+            runCatching { active.reset() }
+            runCatching { active.release() }
+            output.delete()
+            recorder = null
+            activeOutputPath = null
+            mutableState.value = VoiceRecordingState(error = error.message ?: "Unable to start voice recording.")
+            throw error
+        }
+    }
+
+    override suspend fun finish(): String = withContext(Dispatchers.IO) {
+        val active = recorder ?: error("No voice recording is active.")
+        val path = activeOutputPath ?: error("Voice recording output is unavailable.")
+        val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+        recordingJob?.cancel()
+        recordingJob = null
+        try {
+            active.stop()
+        } catch (error: RuntimeException) {
+            File(path).delete()
+            mutableState.value = VoiceRecordingState(error = "Recording was too short or could not be finalized.")
+            throw IllegalStateException("Recording was too short or could not be finalized.", error)
+        } finally {
+            runCatching { active.reset() }
+            active.release()
+            recorder = null
+            activeOutputPath = null
+        }
+        val output = File(path)
+        check(elapsed >= MIN_RECORDING_MS && output.isFile && output.length() >= MIN_RECORDING_BYTES) {
+            output.delete()
+            mutableState.value = VoiceRecordingState(error = "Record a little longer before sending.")
+            "Voice recording is too short."
+        }
+        mutableState.value = VoiceRecordingState(
+            isRecording = false,
+            elapsedMs = elapsed,
+            outputPath = path,
+            waveform = mutableState.value.waveform
+        )
+        path
+    }
+
+    override suspend fun cancel() = withContext(Dispatchers.IO) {
+        recordingJob?.cancel()
+        recordingJob = null
+        val active = recorder
+        recorder = null
+        runCatching { active?.stop() }
+        runCatching { active?.reset() }
+        runCatching { active?.release() }
+        activeOutputPath?.let { File(it).delete() }
+        activeOutputPath = null
+        startedAt = 0L
+        mutableState.value = VoiceRecordingState()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        scope.launch { cancel() }
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        scope.launch { cancel() }
+        scope.cancel()
+    }
+
+    private fun startMetering() {
+        recordingJob?.cancel()
+        recordingJob = scope.launch {
+            while (isActive) {
+                val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L)
+                val amplitude = runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0)
+                val normalized = (kotlin.math.ln1p(amplitude.toDouble()) / kotlin.math.ln1p(32767.0))
+                    .toFloat().coerceIn(0.04f, 1f)
+                mutableState.update { current ->
+                    current.copy(
+                        elapsedMs = elapsed,
+                        waveform = (current.waveform + normalized).takeLast(MAX_WAVEFORM_SAMPLES)
+                    )
+                }
+                delay(METER_INTERVAL_MS)
+            }
+        }
+    }
+
+    private companion object {
+        const val MIN_RECORDING_MS = 800L
+        const val MIN_RECORDING_BYTES = 512L
+        const val METER_INTERVAL_MS = 100L
+        const val MAX_WAVEFORM_SAMPLES = 80
+    }
+}
