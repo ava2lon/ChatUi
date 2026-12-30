@@ -154,7 +154,7 @@ class MediaUploadWorker(
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaUploadWorkerEntryPoint::class.java
-        ).processor()
+        ).uploadProcessor()
         return try {
             processor.processMessage(messageId, accountId)
             Result.success()
@@ -205,7 +205,7 @@ class MediaUploadCleanupWorker(
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaUploadWorkerEntryPoint::class.java
-        ).processor()
+        ).uploadProcessor()
         return try {
             processor.recoverInterruptedUploads()
             processor.cleanupStaleUploads()
