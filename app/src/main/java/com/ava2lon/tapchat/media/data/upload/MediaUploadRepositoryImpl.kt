@@ -72,16 +72,19 @@ class MediaUploadRepositoryImpl @Inject constructor(
         }
 
     override suspend fun enqueue(attachmentId: UUID) {
+        val accountId = remote.currentUserId() ?: return
         val operation = transfers.getUploadForAttachment(attachmentId) ?: return
+        if (attachments.getById(attachmentId)?.uploader_id != accountId) return
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<MediaUploadWorker>()
-            .setInputData(Data.Builder().putString(KEY_MESSAGE_ID, operation.message_id.toString()).build())
+            .setInputData(Data.Builder().putString(KEY_MESSAGE_ID, operation.message_id.toString()).putString(KEY_ACCOUNT_ID, accountId.toString()).build())
             .setConstraints(constraints)
+            .addTag(accountId.toString())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        workManager.enqueueUniqueWork(workName(operation.message_id), ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(workName(operation.message_id, accountId), ExistingWorkPolicy.KEEP, request)
     }
 
     override suspend fun cancel(attachmentId: UUID) {
@@ -90,10 +93,13 @@ class MediaUploadRepositoryImpl @Inject constructor(
     }
 
     override suspend fun cancelMessage(messageId: UUID) {
+        val accountId = remote.currentUserId() ?: return
+        val selected = transfers.getUploadsForMessage(messageId)
+        if (selected.isEmpty() || selected.any { attachments.getById(it.attachment_id)?.uploader_id != accountId }) return
         // Persist the cancellation first. The worker checks this durable state before
         // reserving, uploading, and finalizing, so a racing worker cannot intentionally
         // advance a message after deletion has started.
-        workManager.cancelUniqueWork(workName(messageId))
+        workManager.cancelUniqueWork(workName(messageId, accountId))
         val operations = transfers.getUploadsForMessage(messageId)
             .filter { it.status != MediaTransferState.SENT.name }
         operations.forEach { operation ->
@@ -118,10 +124,11 @@ class MediaUploadRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun workName(messageId: UUID) = "$UNIQUE_WORK_PREFIX$messageId"
+    private fun workName(messageId: UUID, accountId: UUID) = "$UNIQUE_WORK_PREFIX$accountId-$messageId"
 
     companion object {
         const val KEY_MESSAGE_ID = "message_id"
+        const val KEY_ACCOUNT_ID = "account_id"
         private const val UNIQUE_WORK_PREFIX = "tapchat-media-upload-"
         private const val CLEANUP_WORK_NAME = "tapchat-media-upload-cleanup"
     }
@@ -141,12 +148,15 @@ class MediaUploadWorker(
         val messageId = inputData.getString(MediaUploadRepositoryImpl.KEY_MESSAGE_ID)
             ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
             ?: return Result.failure()
+        val accountId = inputData.getString(MediaUploadRepositoryImpl.KEY_ACCOUNT_ID)
+            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?: return Result.success()
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaUploadWorkerEntryPoint::class.java
         ).processor()
         return try {
-            processor.processMessage(messageId)
+            processor.processMessage(messageId, accountId)
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -162,7 +172,7 @@ class MediaUploadWorker(
             if (!processor.isOwnedByCurrentAccount(messageId)) return Result.success()
             val permanent = error.isPermanentMediaFailure()
             if (permanent || runAttemptCount >= MAX_ATTEMPTS - 1) {
-                processor.markFailed(messageId, error.message ?: "Media upload failed.")
+                processor.markFailed(messageId, accountId, error.message ?: "Media upload failed.")
                 Result.failure()
             } else {
                 Result.retry()
