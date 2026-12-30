@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.ava2lon.tapchat.core.theme.TapChatTheme
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import com.ava2lon.tapchat.calling.notifications.PushTokenRegistrationCoordinator
 import com.ava2lon.tapchat.feature.auth.TapChatRoot
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -19,6 +20,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var supabaseClientProvider: SupabaseClientProvider
+
+    @Inject
+    lateinit var pushTokenRegistrationCoordinator: PushTokenRegistrationCoordinator
 
     private var passwordRecoveryPending by mutableStateOf(false)
 
@@ -33,6 +37,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pushTokenRegistrationCoordinator.refresh()
     }
 
     override fun onNewIntent(intent: Intent) {
