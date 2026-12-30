@@ -170,7 +170,7 @@ jobs:
       - name: Type-check phone discovery Edge Function
         run: deno check supabase/functions/tapchat-phone-discovery/index.ts
       - name: Type-check media cleanup Edge Function
-        run: deno check supabase/functions/tapchat-media-cleanup/index.ts
+        run: deno check --config supabase/functions/tapchat-media-cleanup/deno.json supabase/functions/tapchat-media-cleanup/index.ts
 
       - name: Stop disposable Supabase stack
         if: always()
