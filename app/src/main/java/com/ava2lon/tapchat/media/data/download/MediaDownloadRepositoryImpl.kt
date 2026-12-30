@@ -8,6 +8,8 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ava2lon.tapchat.database.MediaAttachmentDao
@@ -43,6 +45,21 @@ class MediaDownloadRepositoryImpl @Inject constructor(
     private val transfers: MediaTransferDao
 ) : MediaDownloadRepository {
     private val workManager = WorkManager.getInstance(context)
+
+    init {
+        val recovery = PeriodicWorkRequestBuilder<MediaDownloadRecoveryWorker>(6, TimeUnit.HOURS)
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .build()
+        workManager.enqueueUniquePeriodicWork(
+            RECOVERY_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            recovery
+        )
+    }
     private val preferencesStore = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
     private val preferences = MutableStateFlow(readPreferences())
 
@@ -160,6 +177,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         const val KEY_ATTACHMENT_ID = "attachment_id"
         private const val PREFERENCES_FILE = "tapchat_media_download_preferences"
         private const val UNIQUE_WORK_PREFIX = "tapchat-media-download-"
+        private const val RECOVERY_WORK_NAME = "tapchat-media-download-recovery"
         private const val KEY_POLICY = "policy"
         private const val KEY_IMAGES = "images"
         private const val KEY_VIDEOS = "videos"
@@ -209,5 +227,26 @@ class MediaDownloadWorker(context: Context, parameters: WorkerParameters) : Coro
 
     private companion object {
         const val MAX_ATTEMPTS = 10
+    }
+}
+
+
+class MediaDownloadRecoveryWorker(
+    context: Context,
+    parameters: WorkerParameters
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val processor = EntryPointAccessors.fromApplication(
+            applicationContext,
+            MediaDownloadWorkerEntryPoint::class.java
+        ).processor()
+        return try {
+            processor.recoverInterruptedDownloads()
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Result.retry()
+        }
     }
 }
