@@ -47,8 +47,8 @@ Deno.serve(async (request) => {
     .select("call_id,user_id,participant_status,calls!inner(status)")
     .eq("call_id", body.call_id)
     .eq("user_id", userData.user.id)
-    .in("participant_status", ["accepted", "joined"])
-    .in("calls.status", ["connecting", "connected", "reconnecting"])
+    .in("participant_status", ["ringing", "accepted", "joined"])
+    .in("calls.status", ["ringing", "connecting", "connected", "reconnecting"])
     .maybeSingle();
   if (!participant) return respond(403, { error: "active_call_participant_required" });
 
