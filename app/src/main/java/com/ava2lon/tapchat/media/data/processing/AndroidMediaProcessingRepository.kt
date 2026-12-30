@@ -62,7 +62,7 @@ class AndroidMediaProcessingRepository @Inject constructor(
             val validation = if (selection.requestedType == com.ava2lon.tapchat.media.domain.model.AttachmentType.VOICE) MediaValidationPolicy.validateVoice(verifiedSelection, mime) else MediaValidationPolicy.validateSource(verifiedSelection, mime)
             require(validation.accepted) { validation.reason ?: "Unsupported media." }
             val dimensions = if (validation.attachmentType?.name == "IMAGE") imageDimensions(staged) else null
-            val duration = if (validation.attachmentType?.name == "VIDEO" || validation.attachmentType?.name == "AUDIO") {
+            val duration = if (validation.attachmentType?.name in setOf("VIDEO", "AUDIO", "VOICE")) {
                 durationMillis(staged)
             } else null
             ProcessedMedia(
@@ -187,6 +187,8 @@ class AndroidMediaProcessingRepository @Inject constructor(
             starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a) -> "image/png"
             count >= 6 && String(header, 0, 3, Charsets.US_ASCII) == "GIF" -> "image/gif"
             count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp"
+            count >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" &&
+                String(header, 8, 4, Charsets.US_ASCII) in setOf("M4A ", "M4B ", "M4P ") -> "audio/mp4"
             count >= 8 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" -> "video/mp4"
             count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "WAVE" -> "audio/wav"
             count >= 4 && String(header, 0, 4, Charsets.US_ASCII) == "OggS" -> "audio/ogg"
