@@ -48,6 +48,7 @@ interface MediaRemoteDataSource {
         file: File
     ): Flow<MediaTransferProgress>
     suspend fun uploadThumbnail(storagePath: String, file: File)
+    suspend fun downloadThumbnail(storagePath: String, destination: File): Long
     suspend fun finalizeMessage(request: MediaMessageFinalization)
     suspend fun cancelUpload(operationId: UUID, storagePath: String?)
     fun download(
