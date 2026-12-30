@@ -63,6 +63,7 @@ data class VoiceRecordingState(
     val isRecording: Boolean = false,
     val elapsedMs: Long = 0L,
     val outputPath: String? = null,
+    val waveform: List<Float> = emptyList(),
     val error: String? = null
 )
 
