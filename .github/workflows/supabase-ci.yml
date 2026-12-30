@@ -142,12 +142,6 @@ jobs:
       - name: Apply Phase 4 reservation expiry migration to local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230142951_phase4_media_reservation_expiry.sql
 
-      - name: Apply Phase 5 call schema migration to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230150000_phase5_calling_schema.sql
-
-      - name: Apply Phase 5 call lifecycle migration to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230151000_phase5_calling_lifecycle.sql
-
       - name: Run Phase 3 messaging pgTAP checks
         shell: bash
         run: |
@@ -169,6 +163,12 @@ jobs:
             echo "Phase 4 media pgTAP reported failed assertions."
             exit 1
           fi
+
+      - name: Apply Phase 5 call schema migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230150000_phase5_calling_schema.sql
+
+      - name: Apply Phase 5 call lifecycle migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230151000_phase5_calling_lifecycle.sql
 
       - name: Run Phase 5 calling pgTAP checks
         shell: bash
