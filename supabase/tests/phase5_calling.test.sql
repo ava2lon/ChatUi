@@ -106,7 +106,7 @@ select is((select status from public.calls where id=current_setting('test.direct
 set local role service_role;
 select is(public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','sdp_offer'),1::bigint,'first signal receives sequence one');
 select is(public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','ice_candidate'),2::bigint,'next signal receives a strictly increasing sequence');
-select throws_ok($select public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','ice_candidate')$,'23505',null,'duplicate signal event ID is rejected');
+select throws_ok($$select public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','ice_candidate')$$,'23505',null,'duplicate signal event ID is rejected');
 select ok(not exists(select 1 from information_schema.columns where table_schema='public' and table_name='call_signal_replay_guard' and column_name in ('sdp','candidate','payload')), 'replay guard stores no SDP or ICE payload');
 reset role;
 reset role;
