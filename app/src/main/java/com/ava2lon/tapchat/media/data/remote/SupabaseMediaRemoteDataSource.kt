@@ -178,6 +178,63 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         }
     }
 
+    override suspend fun claimMediaObjectCleanup(limit: Int): List<MediaObjectCleanupJob> {
+        require(limit in 1..50) { "Invalid media cleanup batch size." }
+        return client().postgrest.rpc(
+            "claim_media_object_cleanup",
+            buildJsonObject { put("p_limit", limit) }
+        ).decodeList<MediaObjectCleanupJobDto>().map { row ->
+            require(row.bucketId == CHAT_ATTACHMENTS_BUCKET) { "Unexpected cleanup bucket." }
+            require(row.objectPath.isNotBlank() && !row.objectPath.startsWith("/") &&
+                !row.objectPath.contains("..") && !row.objectPath.contains('\\')) {
+                "Invalid queued Storage object path."
+            }
+            MediaObjectCleanupJob(
+                id = UUID.fromString(row.cleanupId),
+                bucketId = row.bucketId,
+                objectPath = row.objectPath,
+                attemptCount = row.attemptCount
+            )
+        }
+    }
+
+    override suspend fun deleteQueuedMediaObject(job: MediaObjectCleanupJob): Boolean {
+        require(job.bucketId == CHAT_ATTACHMENTS_BUCKET) { "Unexpected cleanup bucket." }
+        require(job.objectPath.isNotBlank() && !job.objectPath.startsWith("/") &&
+            !job.objectPath.contains("..") && !job.objectPath.contains('\\')) {
+            "Invalid queued Storage object path."
+        }
+
+        val client = client()
+        var storageError: Exception? = null
+        try {
+            client.storage.from(job.bucketId).delete(job.objectPath)
+        } catch (error: Exception) {
+            // Do not infer success from a 404 or other Storage error. The
+            // acknowledgement RPC independently checks storage.objects and
+            // removes the queue row only when the object is actually absent.
+            storageError = error
+        }
+
+        val acknowledged = client.postgrest.rpc(
+            "complete_media_object_cleanup",
+            buildJsonObject { put("p_cleanup_id", job.id.toString()) }
+        ).decodeAs<Boolean>()
+        if (acknowledged) return true
+        if (storageError != null) throw storageError
+        return false
+    }
+
+    override suspend fun retryMediaObjectCleanup(job: MediaObjectCleanupJob, error: String?) {
+        client().postgrest.rpc(
+            "retry_media_object_cleanup",
+            buildJsonObject {
+                put("p_cleanup_id", job.id.toString())
+                put("p_error", error?.take(500))
+            }
+        ).decodeAs<Boolean>()
+    }
+
     override suspend fun cancelUpload(operationId: UUID, storagePath: String?) {
         val client = client()
         val cancelled = client.postgrest.rpc(
@@ -256,6 +313,14 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         @SerialName("thumbnail_storage_path") val thumbnailStoragePath: String? = null,
         @SerialName("upload_status") val uploadStatus: String,
         @SerialName("expires_at") val expiresAt: String
+    )
+
+    @Serializable
+    private data class MediaObjectCleanupJobDto(
+        @SerialName("cleanup_id") val cleanupId: String,
+        @SerialName("bucket_id") val bucketId: String,
+        @SerialName("object_path") val objectPath: String,
+        @SerialName("attempt_count") val attemptCount: Int
     )
 
     @Serializable
