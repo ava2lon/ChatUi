@@ -6,6 +6,7 @@ import com.ava2lon.tapchat.media.domain.model.AttachmentType
 import com.ava2lon.tapchat.media.domain.model.MediaAttachment
 import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import java.io.File
@@ -283,6 +284,8 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
             "Storage download did not complete."
         }
     }
+
+    override fun currentUserId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
     private fun client() = clientProvider.client ?: throw BackendUnavailableException()
 
