@@ -99,6 +99,7 @@ class SupabaseCallRepository @Inject constructor(
                 put("call_id", callId.toString())
                 put("audio_enabled", audioEnabled)
                 put("video_enabled", videoEnabled)
+                put("event_key", UUID.randomUUID().toString())
             }
         )
     }
@@ -112,6 +113,7 @@ class SupabaseCallRepository @Inject constructor(
                 put("action", "connection_state")
                 put("call_id", callId.toString())
                 put("connection_state", state.name.lowercase())
+                put("event_key", UUID.randomUUID().toString())
             }
         )
     }
@@ -131,6 +133,7 @@ class SupabaseCallRepository @Inject constructor(
         buildJsonObject {
             put("action", action)
             put("call_id", callId.toString())
+            put("event_key", UUID.randomUUID().toString())
             if (reason != null) put("reason", reason)
         }
 
