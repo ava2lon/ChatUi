@@ -135,7 +135,7 @@ class TapChatMigrationTest {
         sqlite.execSQL("INSERT INTO messages(id,conversation_id,sender_id,direction,status,body,created_at) VALUES(?,?,?,?,?,?,?)",
             arrayOf<Any>(messageId.toString(), conversationId.toString(), userId.toString(), "Sent", "Sent", "keep this message", 3L))
         sqlite.execSQL("INSERT INTO attachment_metadata(id,message_id,file_name,mime_type,size_bytes,local_path,created_at) VALUES(?,?,?,?,?,?,?)",
-            arrayOf<Any>(attachmentId.toString(), messageId.toString(), "legacy.pdf", "application/pdf", 120L, null as String?, 4L))
+            arrayOf<Any?>(attachmentId.toString(), messageId.toString(), "legacy.pdf", "application/pdf", 120L, null, 4L))
         sqlite.version = 2
         sqlite.close()
 
