@@ -13,7 +13,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +42,7 @@ import livekit.org.webrtc.VideoSource
 import livekit.org.webrtc.VideoTrack
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Owns one direct-call PeerConnection per call ID. Signaling payloads are only ever sent
@@ -55,6 +55,7 @@ class WebRtcRepositoryImpl @Inject constructor(
 ) : WebRtcRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessions = mutableMapOf<UUID, Session>()
+    private val eventStreams = ConcurrentHashMap<UUID, MutableSharedFlow<WebRtcEvent>>()
     private val mutex = Mutex()
     private val eglBase: EglBase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { EglBase.create() }
     private val factory: PeerConnectionFactory by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -68,7 +69,7 @@ class WebRtcRepositoryImpl @Inject constructor(
     }
 
     override fun observeEvents(callId: UUID): Flow<WebRtcEvent> =
-        sessionFlow(callId).events.asSharedFlow()
+        eventStream(callId).asSharedFlow()
 
     override suspend fun createSession(callId: UUID, callType: CallType, iceServers: List<IceServer>) {
         mutex.withLock {
@@ -83,7 +84,7 @@ class WebRtcRepositoryImpl @Inject constructor(
             }
             require(rtcServers.isNotEmpty()) { "At least one authenticated ICE server is required." }
 
-            val session = Session(callId)
+            val session = Session(callId, eventStream(callId))
             val constraints = MediaConstraints()
             val audioSource = factory.createAudioSource(constraints)
             val audioTrack = factory.createAudioTrack("tapchat-audio-$callId", audioSource)
@@ -199,12 +200,11 @@ class WebRtcRepositoryImpl @Inject constructor(
         session.videoTrack?.dispose()
         session.videoSource?.dispose()
         session.textureHelper?.dispose()
-        session.events.emit(WebRtcEvent.Failed("Call media session closed."))
+
     }
 
-    private fun sessionFlow(callId: UUID): Session {
-        return sessions[callId] ?: Session(callId).also { sessions[callId] = it }
-    }
+    private fun eventStream(callId: UUID): MutableSharedFlow<WebRtcEvent> =
+        eventStreams.getOrPut(callId) { MutableSharedFlow(extraBufferCapacity = 32) }
 
     private suspend fun requireSession(callId: UUID): Session =
         mutex.withLock { sessions[callId] ?: error("No WebRTC session for call $callId.") }
@@ -268,7 +268,7 @@ class WebRtcRepositoryImpl @Inject constructor(
     }
 
     private suspend fun handleSignal(session: Session, signal: CallSignal) {
-        if (signal.callId != session.callId || signal.actorId == currentUserId()) return
+        if (signal.callId != session.callId) return
         when (signal.type) {
             CallSignalType.SDP_OFFER -> signal.sdp?.let { acceptOffer(session.callId, it) }
             CallSignalType.SDP_ANSWER -> signal.sdp?.let { acceptAnswer(session.callId, it) }
@@ -280,9 +280,6 @@ class WebRtcRepositoryImpl @Inject constructor(
             else -> Unit
         }
     }
-
-    private fun currentUserId(): UUID? =
-        runCatching { UUID.fromString(com.ava2lon.tapchat.data.remote.SupabaseClientProvider.currentUserId) }.getOrNull()
 
     private suspend fun sendDescription(callId: UUID, type: CallSignalType, sdp: String) {
         signaling.send(CallSignalDraft(callId, UUID.randomUUID(), type = type, sdp = sdp))
@@ -333,8 +330,7 @@ class WebRtcRepositoryImpl @Inject constructor(
         }
     }
 
-    private class Session(val callId: UUID) {
-        val events = MutableSharedFlow<WebRtcEvent>(extraBufferCapacity = 32)
+    private class Session(val callId: UUID, val events: MutableSharedFlow<WebRtcEvent>) {
         var peerConnection: PeerConnection? = null
         var audioSource: AudioSource? = null
         var audioTrack: AudioTrack? = null
