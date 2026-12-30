@@ -13,6 +13,7 @@ import com.ava2lon.tapchat.media.domain.MediaValidationPolicy
 import com.ava2lon.tapchat.media.domain.model.AttachmentType
 import com.ava2lon.tapchat.media.domain.model.MediaAttachment
 import com.ava2lon.tapchat.media.domain.model.MediaDownloadPreferences
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
 import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.model.MediaTransferState
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
@@ -34,12 +35,45 @@ class MediaRepositoryImpl @Inject constructor(
     private val attachments: MediaAttachmentDao,
     private val transfers: MediaTransferDao,
     private val processing: MediaProcessingRepository,
+    private val remote: MediaRemoteDataSource,
     private val clientProvider: SupabaseClientProvider,
     @ApplicationContext private val context: Context
 ) : MediaRepository {
 
     override fun observeAttachments(messageId: UUID): Flow<List<MediaAttachment>> =
         attachments.observeForMessage(messageId).map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun syncAttachments(messageIds: List<UUID>) {
+        val ids = messageIds.distinct().take(100)
+        if (ids.isEmpty()) return
+        val remoteRows = remote.fetchAttachments(ids)
+        if (remoteRows.isEmpty()) return
+        database.withTransaction {
+            val merged = remoteRows.map { item ->
+                val existing = attachments.getById(item.id)
+                AttachmentMetadata(
+                    id = item.id,
+                    message_id = item.messageId,
+                    file_name = item.originalFilename,
+                    mime_type = item.mimeType,
+                    size_bytes = item.fileSizeBytes,
+                    local_path = existing?.local_path,
+                    created_at = item.createdAtEpochMs,
+                    conversation_id = item.conversationId,
+                    uploader_id = item.uploaderId,
+                    attachment_type = item.type.name,
+                    storage_path = item.storagePath,
+                    width = item.width,
+                    height = item.height,
+                    duration_ms = item.durationMs,
+                    thumbnail_storage_path = item.thumbnailStoragePath,
+                    checksum_sha256 = item.checksumSha256,
+                    transfer_state = existing?.transfer_state ?: MediaTransferState.SENT.name
+                )
+            }
+            attachments.upsertAll(merged)
+        }
+    }
 
     override suspend fun stageAttachment(
         conversationId: UUID,
