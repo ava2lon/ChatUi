@@ -91,3 +91,6 @@ Voice-recording output is now constrained to the canonical app-private `filesDir
 
 
 Download completion ordering is crash-consistent: after the verified media and optional thumbnail are renamed into the cache, Room first receives the attachment's local media/thumbnail paths, and only then is the transfer row marked `AVAILABLE`. A process death between those writes leaves the transfer recoverable as `DOWNLOADING` rather than exposing a completed transfer with a missing attachment path.
+
+
+Message deletion now requests cancellation of the message's unique WorkManager upload before changing local transfer states. Cancellation is persisted to Room before best-effort remote reservation cancellation, and the upload processor re-checks both message existence and durable operation state at each attachment boundary and immediately before finalization. This prevents a worker that resumes after deletion from intentionally proceeding to reserve, upload, or finalize cancelled work; the server-side reservation/finalization lock remains the final race arbiter. Removing an unsent attachment also deletes its staged video thumbnail as well as its primary staged file. Remote cleanup remains retryable through the existing stale-reservation cleanup worker when the device is offline.
