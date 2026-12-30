@@ -2,10 +2,10 @@ package com.ava2lon.tapchat.calling.telecom
 
 import android.content.Context
 import android.net.Uri
+import android.telecom.DisconnectCause
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallsManager
-import androidx.core.telecom.DisconnectCause
 import com.ava2lon.tapchat.calling.domain.model.CallType
 import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -64,14 +64,18 @@ class AndroidCallTelecomRepository @Inject constructor(
                     manager.addCall(
                         attributes,
                         onAnswer = { callType ->
-                            onAnswer(if (callType == CallAttributesCompat.CALL_TYPE_VIDEO_CALL) CallType.VIDEO else CallType.VOICE)
+                            scope.launch {
+                                onAnswer(if (callType == CallAttributesCompat.CALL_TYPE_VIDEO_CALL) CallType.VIDEO else CallType.VOICE)
+                            }
                         },
                         onDisconnect = {
-                            onDisconnect()
-                            mutex.withLock { controls.remove(callId); jobs.remove(callId) }
+                            scope.launch {
+                                onDisconnect()
+                                mutex.withLock { controls.remove(callId); jobs.remove(callId) }
+                            }
                         },
-                        onSetActive = { onSetActive() },
-                        onSetInactive = { onSetInactive() }
+                        onSetActive = { scope.launch { onSetActive() } },
+                        onSetInactive = { scope.launch { onSetInactive() } }
                     ) {
                         mutex.withLock { controls[callId] = this }
                         ready.complete(Unit)
