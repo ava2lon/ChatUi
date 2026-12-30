@@ -43,6 +43,11 @@ class MediaRepositoryImpl @Inject constructor(
     override fun observeAttachments(messageId: UUID): Flow<List<MediaAttachment>> =
         attachments.observeForMessage(messageId).map { rows -> rows.map { it.toDomain() } }
 
+    override fun observeConversationAttachments(conversationId: UUID): Flow<Map<UUID, List<MediaAttachment>>> =
+        attachments.observeForConversation(conversationId).map { rows ->
+            rows.map { it.toDomain() }.groupBy { it.messageId }
+        }
+
     override suspend fun syncAttachments(messageIds: List<UUID>) {
         val ids = messageIds.distinct().take(100)
         if (ids.isEmpty()) return
