@@ -40,6 +40,10 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
                 put("p_original_filename", request.filename)
                 put("p_mime_type", request.mimeType)
                 put("p_file_size_bytes", request.sizeBytes)
+                put("p_width", request.width)
+                put("p_height", request.height)
+                put("p_duration_ms", request.durationMs)
+                put("p_checksum_sha256", request.checksumSha256)
             }
         ).decodeList<MediaUploadReservationDto>()
         return result.singleOrNull()?.storagePath
