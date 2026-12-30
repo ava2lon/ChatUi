@@ -151,7 +151,14 @@ class AndroidCallAudioRouteRepository @Inject constructor(
                     CallAudioRouteType.EARPIECE -> !manager.isSpeakerphoneOn && !manager.isBluetoothScoOn
                     else -> false
                 }
-                result += CallAudioRoute(device.id.toString(), route, device.productName.toString(), selected)
+                val routeId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) device.id.toString() else when (route) {
+                    CallAudioRouteType.SPEAKER -> ROUTE_SPEAKER
+                    CallAudioRouteType.EARPIECE -> ROUTE_EARPIECE
+                    CallAudioRouteType.BLUETOOTH -> ROUTE_BLUETOOTH
+                    CallAudioRouteType.WIRED_HEADSET -> ROUTE_WIRED
+                    else -> device.id.toString()
+                }
+                result += CallAudioRoute(routeId, route, device.productName.toString(), selected)
             }
         }
         return result.distinctBy { it.type }.ifEmpty {
