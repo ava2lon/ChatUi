@@ -50,10 +50,7 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
     override suspend fun start(outputPath: String) = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             check(recorder == null) { "A voice recording is already active." }
-            val output = File(outputPath).apply {
-                parentFile?.mkdirs()
-                delete()
-            }
+            val output = prepareOutputFile(outputPath)
             val active = createRecorder()
             try {
                 active.setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -144,6 +141,32 @@ class VoiceRecordingRepositoryImpl @Inject constructor(
             cancel()
             scope.cancel()
         }
+    }
+
+    /**
+     * Recording output is restricted to the app-private staging directory. Never delete
+     * a caller-supplied path until its canonical parent and generated filename are checked.
+     */
+    private fun prepareOutputFile(outputPath: String): File {
+        val stagingDirectory = File(context.filesDir, "media/staging")
+        if (!stagingDirectory.exists() && !stagingDirectory.mkdirs()) {
+            error("Voice recording storage is unavailable.")
+        }
+        require(stagingDirectory.isDirectory) { "Voice recording storage is unavailable." }
+
+        val canonicalDirectory = stagingDirectory.canonicalFile
+        val output = File(outputPath).canonicalFile
+        require(output.parentFile == canonicalDirectory) {
+            "Voice recording output must be inside private staging storage."
+        }
+        require(output.name.matches(Regex("voice-[0-9a-fA-F-]{36}\\.m4a"))) {
+            "Invalid voice recording output filename."
+        }
+        if (output.exists()) {
+            require(output.isFile) { "Voice recording output is not a regular file." }
+            check(output.delete()) { "Previous voice recording could not be cleared." }
+        }
+        return output
     }
 
     @Suppress("DEPRECATION")
