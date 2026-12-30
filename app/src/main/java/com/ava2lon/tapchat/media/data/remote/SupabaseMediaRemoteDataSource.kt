@@ -1,0 +1,172 @@
+package com.ava2lon.tapchat.media.data.remote
+
+import com.ava2lon.tapchat.data.remote.BackendUnavailableException
+import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
+import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+@Singleton
+class SupabaseMediaRemoteDataSource @Inject constructor(
+    private val clientProvider: SupabaseClientProvider
+) : MediaRemoteDataSource {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override suspend fun reserveUpload(request: MediaUploadReservationRequest): String {
+        val result = client().postgrest.rpc(
+            "create_media_upload",
+            buildJsonObject {
+                put("p_operation_id", request.operationId.toString())
+                put("p_conversation_id", request.conversationId.toString())
+                put("p_message_id", request.messageId.toString())
+                put("p_attachment_id", request.attachmentId.toString())
+                put("p_attachment_type", request.type.name)
+                put("p_original_filename", request.filename)
+                put("p_mime_type", request.mimeType)
+                put("p_file_size_bytes", request.sizeBytes)
+            }
+        ).decodeList<MediaUploadReservationDto>()
+        return result.singleOrNull()?.storagePath
+            ?: error("Supabase did not return a valid media upload reservation.")
+    }
+
+    override fun upload(
+        attachmentId: UUID,
+        storagePath: String,
+        file: File,
+        mimeType: String
+    ): Flow<MediaTransferProgress> = channelFlow {
+        require(file.isFile && file.length() > 0L) { "Staged media file is missing or empty." }
+        val total = file.length()
+        val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
+        val upload = bucket.resumable.createOrContinueUpload(storagePath, file) {
+            contentType = ContentType.parse(mimeType)
+            upsert = false
+        }
+        val observer = launch {
+            upload.stateFlow.collect { progress ->
+                val sent = (progress.progress * total).toLong().coerceIn(0L, total)
+                trySend(
+                    MediaTransferProgress(
+                        attachmentId = attachmentId,
+                        transferredBytes = sent,
+                        totalBytes = total,
+                        state = if (progress.isDone) MediaTransferState.UPLOADED else MediaTransferState.UPLOADING
+                    )
+                )
+            }
+        }
+        try {
+            upload.startOrResumeUploading()
+            val finalState = upload.stateFlow.value
+            check(finalState.isDone) { "Storage upload ended before remote completion." }
+            send(MediaTransferProgress(attachmentId, total, total, MediaTransferState.UPLOADED))
+        } catch (cancelled: CancellationException) {
+            runCatching { upload.pause() }
+            throw cancelled
+        } finally {
+            observer.cancel()
+        }
+    }
+
+    override suspend fun finalizeMessage(request: MediaMessageFinalization) {
+        val rows = client().postgrest.rpc(
+            "finalize_media_message",
+            buildJsonObject {
+                put("p_conversation_id", request.conversationId.toString())
+                put("p_message_id", request.messageId.toString())
+                put("p_client_message_id", request.clientMessageId.toString())
+                put("p_caption", request.caption)
+                put("p_message_type", request.messageType)
+                put("p_reply_to_message_id", request.replyToMessageId?.toString())
+                put("p_forwarded_from_message_id", request.forwardedFromMessageId?.toString())
+                put("p_attachment_ids", kotlinx.serialization.json.JsonArray(
+                    request.attachmentIds.map { kotlinx.serialization.json.JsonPrimitive(it.toString()) }
+                ))
+            }
+        ).decodeList<FinalizedMediaMessageDto>()
+        check(rows.singleOrNull()?.id == request.messageId.toString()) {
+            "Media message was not finalized by the server."
+        }
+    }
+
+    override suspend fun cancelUpload(operationId: UUID) {
+        client().postgrest.rpc(
+            "cancel_media_upload",
+            buildJsonObject { put("p_operation_id", operationId.toString()) }
+        )
+    }
+
+    override fun download(
+        attachmentId: UUID,
+        storagePath: String,
+        destination: File,
+        expectedBytes: Long
+    ): Flow<MediaTransferProgress> = flow {
+        require(expectedBytes in 1..MAX_DOWNLOAD_BYTES) { "Invalid media download size." }
+        destination.parentFile?.mkdirs()
+        destination.delete()
+        val bucket = client().storage.from(CHAT_ATTACHMENTS_BUCKET)
+        bucket.downloadAuthenticatedToAsFlow(storagePath, destination).collect { status ->
+            when (status) {
+                is io.github.jan.supabase.storage.DownloadStatus.Progress -> {
+                    emit(
+                        MediaTransferProgress(
+                            attachmentId = attachmentId,
+                            transferredBytes = status.totalBytesReceived.coerceAtLeast(0L),
+                            totalBytes = expectedBytes,
+                            state = MediaTransferState.DOWNLOADING
+                        )
+                    )
+                }
+                io.github.jan.supabase.storage.DownloadStatus.Success -> {
+                    check(destination.isFile && destination.length() == expectedBytes) {
+                        "Downloaded media failed size verification."
+                    }
+                    emit(MediaTransferProgress(attachmentId, expectedBytes, expectedBytes, MediaTransferState.AVAILABLE))
+                }
+                else -> Unit
+            }
+        }
+        check(destination.isFile && destination.length() == expectedBytes) {
+            "Storage download did not complete."
+        }
+    }
+
+    private fun client() = clientProvider.client ?: throw BackendUnavailableException()
+
+    @Serializable
+    private data class MediaUploadReservationDto(
+        @SerialName("attachment_id") val attachmentId: String,
+        @SerialName("storage_path") val storagePath: String,
+        @SerialName("expires_at") val expiresAt: String
+    )
+
+    @Serializable
+    private data class FinalizedMediaMessageDto(
+        val id: String,
+        @SerialName("message_type") val messageType: String
+    )
+
+    private companion object {
+        const val CHAT_ATTACHMENTS_BUCKET = "chat-attachments"
+        const val MAX_DOWNLOAD_BYTES = 50L * 1024L * 1024L
+    }
+}
