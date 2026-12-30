@@ -1,0 +1,59 @@
+package com.ava2lon.tapchat.database
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+import java.util.UUID
+
+@Dao
+interface MediaTransferDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUpload(operation: MediaUploadEntity)
+
+    @Query("SELECT * FROM media_uploads WHERE operation_id = :operationId LIMIT 1")
+    suspend fun getUpload(operationId: UUID): MediaUploadEntity?
+
+    @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','FAILED') ORDER BY created_at LIMIT 100")
+    suspend fun getRecoverableUploads(): List<MediaUploadEntity>
+
+    @Query("UPDATE media_uploads SET status = :status, bytes_uploaded = :bytesUploaded, updated_at = :updatedAt, last_error = :error WHERE operation_id = :operationId")
+    suspend fun updateUpload(operationId: UUID, status: String, bytesUploaded: Long, updatedAt: Long, error: String? = null)
+
+    @Query("DELETE FROM media_uploads WHERE operation_id = :operationId")
+    suspend fun deleteUpload(operationId: UUID)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDownload(download: MediaDownloadEntity)
+
+    @Query("SELECT * FROM media_downloads WHERE attachment_id = :attachmentId LIMIT 1")
+    suspend fun getDownload(attachmentId: UUID): MediaDownloadEntity?
+
+    @Query("UPDATE media_downloads SET status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
+    suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null)
+
+    @Query("SELECT * FROM media_downloads WHERE status IN ('QUEUED','DOWNLOADING','FAILED') ORDER BY updated_at LIMIT 100")
+    suspend fun getRecoverableDownloads(): List<MediaDownloadEntity>
+
+    @Query("DELETE FROM media_downloads WHERE attachment_id = :attachmentId")
+    suspend fun deleteDownload(attachmentId: UUID)
+}
+
+@Dao
+interface MediaAttachmentDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(attachment: AttachmentMetadata)
+
+    @Query("SELECT * FROM message_attachments WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
+    fun observeForMessage(messageId: UUID): Flow<List<AttachmentMetadata>>
+
+    @Query("SELECT * FROM message_attachments WHERE id = :attachmentId LIMIT 1")
+    suspend fun getById(attachmentId: UUID): AttachmentMetadata?
+
+    @Query("UPDATE message_attachments SET transfer_state = :state, storage_path = :storagePath, error_message = :error WHERE id = :attachmentId")
+    suspend fun updateTransferState(attachmentId: UUID, state: String, storagePath: String?, error: String? = null)
+
+    @Query("DELETE FROM message_attachments WHERE id = :attachmentId")
+    suspend fun delete(attachmentId: UUID)
+}
