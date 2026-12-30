@@ -70,6 +70,9 @@ interface MediaAttachmentDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(attachment: AttachmentMetadata)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(attachments: List<AttachmentMetadata>)
+
     @Query("SELECT * FROM message_attachments WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
     fun observeForMessage(messageId: UUID): Flow<List<AttachmentMetadata>>
 
