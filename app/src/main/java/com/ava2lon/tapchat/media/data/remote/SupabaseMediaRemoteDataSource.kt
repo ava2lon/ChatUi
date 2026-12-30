@@ -9,6 +9,7 @@ import com.ava2lon.tapchat.media.domain.model.MediaTransferState
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
+import io.github.jan.supabase.storage.downloadAuthenticatedAsFlow
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import io.ktor.utils.io.jvm.javaio.copyTo
 import java.io.File
