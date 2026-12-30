@@ -72,7 +72,7 @@ class AndroidCallNotificationRepository @Inject constructor(
         manager.notify(
             callId.hashCode(),
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setSmallIcon(android.R.drawable.sym_call_incoming)
                 .setContentTitle("Missed call")
                 .setContentText("Tap to view call history")
                 .setContentIntent(open)
