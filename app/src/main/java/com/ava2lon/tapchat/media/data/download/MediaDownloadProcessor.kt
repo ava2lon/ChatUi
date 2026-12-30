@@ -120,7 +120,9 @@ class MediaDownloadProcessor @Inject constructor(
             // A transport error caused by logout/account replacement must not mark
             // the shared attachment or the next account's transfer as permanently failed.
             if (remote.currentUserId() != accountId) {
-                throw CancellationException("Signed-in account changed during media download.", error)
+                val cancelled = CancellationException("Signed-in account changed during media download.")
+                cancelled.initCause(error)
+                throw cancelled
             }
             // If a failure occurs after the attachment path was persisted (for
             // example, cache bookkeeping fails), never leave Room pointing at a
