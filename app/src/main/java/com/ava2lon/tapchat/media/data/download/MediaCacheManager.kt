@@ -81,7 +81,7 @@ class MediaCacheManager @Inject constructor(
         val accountId = remote.currentUserId() ?: return@withContext
         val cacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
         val cachePrefix = cacheRoot.canonicalPath + File.separator
-        val entries = transfers.getCacheEntries().filter { entry ->
+        val entries = transfers.getCacheEntries(accountId).filter { entry ->
             val path = entry.destination_path ?: return@filter false
             val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return@filter false
             file.canonicalPath.startsWith(cachePrefix)
