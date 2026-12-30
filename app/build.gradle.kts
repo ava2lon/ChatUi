@@ -29,6 +29,22 @@ android {
             .orElse(providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY")).getOrElse("")
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabasePublishableKey\"")
+
+        val firebaseApiKey = providers.gradleProperty("FIREBASE_API_KEY")
+            .orElse(providers.environmentVariable("FIREBASE_API_KEY")).getOrElse("")
+        val firebaseAppId = providers.gradleProperty("FIREBASE_APP_ID")
+            .orElse(providers.environmentVariable("FIREBASE_APP_ID")).getOrElse("")
+        val firebaseProjectId = providers.gradleProperty("FIREBASE_PROJECT_ID")
+            .orElse(providers.environmentVariable("FIREBASE_PROJECT_ID")).getOrElse("")
+        val firebaseSenderId = providers.gradleProperty("FIREBASE_SENDER_ID")
+            .orElse(providers.environmentVariable("FIREBASE_SENDER_ID")).getOrElse("")
+        val firebaseConfigured = listOf(firebaseApiKey, firebaseAppId, firebaseProjectId, firebaseSenderId)
+            .all(String::isNotBlank)
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"$firebaseSenderId\"")
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
     }
 
     buildTypes {
@@ -92,6 +108,11 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling.preview)
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.telecom)
+    implementation(libs.webrtc.android.prefixed)
+    implementation(libs.livekit.android)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
