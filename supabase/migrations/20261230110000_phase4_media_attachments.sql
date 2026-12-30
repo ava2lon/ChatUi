@@ -93,9 +93,10 @@ create table if not exists public.media_uploads (
     ),
     constraint media_uploads_thumbnail_path_format check (
         thumbnail_storage_path is null
-        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg$'
+        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'
     )
 );
+create index if not exists media_uploads_expiry_idx
     on public.media_uploads(expires_at) where upload_status = 'reserved';
 create index if not exists media_uploads_conversation_idx
     on public.media_uploads(conversation_id, created_at desc);
