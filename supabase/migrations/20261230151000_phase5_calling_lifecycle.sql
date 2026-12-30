@@ -424,11 +424,15 @@ begin
         update public.calls
            set status = 'connected', started_at = coalesce(started_at, v_now), updated_at = v_now
          where id = p_call_id;
-        v_event_type := case when v_call_status = 'reconnecting' then 'call_reconnected' else 'call_connected' end;
+        v_event_type := case
+            when v_call_status = 'reconnecting' then 'call_reconnected'
+            when v_call_status <> 'connected' then 'call_connected'
+            else 'connection_state_changed'
+        end;
     elsif p_connection_state in ('disconnected', 'failed')
        and v_call_status in ('connected', 'reconnecting') then
         update public.calls set status = 'reconnecting', updated_at = v_now where id = p_call_id;
-        v_event_type := 'call_reconnecting';
+        v_event_type := case when v_call_status = 'connected' then 'call_reconnecting' else 'connection_state_changed' end;
     end if;
 
     insert into public.call_events (call_id, actor_id, event_type, event_key, metadata, created_at)
@@ -509,10 +513,15 @@ begin
      where (
             (c.status = 'connecting'
              and c.answered_at <= v_now - interval '60 seconds'
-             and not exists (
-                 select 1 from public.call_participants cp
-                 where cp.call_id = c.id
-                   and cp.connection_state = 'connected'
+             and (
+                 (c.call_scope = 'direct' and (
+                     select count(*) from public.call_participants cp
+                     where cp.call_id = c.id and cp.connection_state = 'connected'
+                 ) < 2)
+                 or (c.call_scope = 'group' and not exists (
+                     select 1 from public.call_participants cp
+                     where cp.call_id = c.id and cp.connection_state = 'connected'
+                 ))
              ))
             or (c.status = 'reconnecting'
                 and c.updated_at <= v_now - interval '60 seconds')
