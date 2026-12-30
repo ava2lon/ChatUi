@@ -42,6 +42,9 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             repository.observeSession().collect { session ->
                 mutableState.update { it.copy(session = session) }
+                if (session is AuthSessionState.SignedIn) {
+                    runCatching { pushTokenRegistrationCoordinator?.refresh() }
+                }
             }
         }
     }
@@ -103,7 +106,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun signOut() = execute {
-        runCatching { pushTokenRegistrationCoordinator.unregisterCurrentDevice() }
+        runCatching { pushTokenRegistrationCoordinator?.unregisterCurrentDevice() }
         repository.signOut()
         mutableState.update { it.copy(mode = AuthScreenMode.LOGIN, message = null) }
     }
