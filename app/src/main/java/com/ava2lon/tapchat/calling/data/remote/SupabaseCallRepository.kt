@@ -104,6 +104,9 @@ class SupabaseCallRepository @Inject constructor(
     }
 
     override suspend fun reportConnectionState(callId: UUID, state: CallConnectionState) {
+        require(state in setOf(CallConnectionState.CONNECTING, CallConnectionState.CONNECTED, CallConnectionState.DISCONNECTED, CallConnectionState.FAILED)) {
+            "Only active WebRTC connection states may be reported to the backend."
+        }
         invokeControl(
             buildJsonObject {
                 put("action", "connection_state")
