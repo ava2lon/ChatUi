@@ -10,12 +10,13 @@
 ## Disposable backend tests
 - Apply Phase 5 migrations after the existing Phase 1–4 fixture path.
 - Verify call table constraints, RLS, lifecycle RPC permissions, direct/group membership, blocked users, invitation expiry, duplicate event IDs, per-device sequences and private Realtime policies.
+- Verify missed-call outbox enqueue, claim/lease, completion, retry scheduling and cron registration.
 - Verify no SDP/ICE columns or payloads are persisted.
 - Type-check every call Edge Function.
 - Never run destructive tests against production data.
 
 ## Two-device acceptance still required
-Use isolated Supabase accounts and physical Android devices on separate Wi-Fi/mobile networks. Verify incoming/outgoing voice/video, accept/reject/cancel/end, microphone/camera controls, camera switching, earpiece/speaker/Bluetooth/wired routes, background, screen lock, permission denial, TURN relay, network switch, ICE restart, missed-call push and history sync.
+Use isolated Supabase accounts and physical Android devices on separate Wi-Fi/mobile networks. Verify incoming/outgoing voice/video, accept/reject/cancel/end, microphone/camera controls, camera switching, earpiece/speaker/Bluetooth/wired routes, background, screen lock, permission denial, TURN relay, network switch, ICE restart, incoming and missed-call push, and history sync.
 
 ## Group acceptance still required
 Provision LiveKit, test real publishers/subscribers, token expiry and membership rejection, participant cap, join/leave, track state, active speaker, adaptive subscriptions and reconnect.
