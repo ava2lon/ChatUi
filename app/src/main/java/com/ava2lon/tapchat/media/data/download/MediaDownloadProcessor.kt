@@ -115,6 +115,11 @@ class MediaDownloadProcessor @Inject constructor(
             thumbnailPartial?.delete()
             destination.delete()
             thumbnailDestination?.delete()
+            // A transport error caused by logout/account replacement must not mark
+            // the shared attachment or the next account's transfer as permanently failed.
+            if (remote.currentUserId() != accountId) {
+                throw CancellationException("Signed-in account changed during media download.", error)
+            }
             // If a failure occurs after the attachment path was persisted (for
             // example, cache bookkeeping fails), never leave Room pointing at a
             // file that this failure path has just deleted.
