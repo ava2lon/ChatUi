@@ -96,7 +96,7 @@ class MediaDownloadProcessor @Inject constructor(
             if (remote.currentUserId() != accountId) {
                 throw CancellationException("Signed-in account changed during media download.")
             }
-            mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath, thumbnailDestination?.absolutePath)
+            mediaRepository.markAttachmentAvailable(attachmentId, accountId, destination.absolutePath, thumbnailDestination?.absolutePath)
             transfers.updateDownload(
                 attachmentId = attachmentId,
                 accountId = accountId,
@@ -127,13 +127,6 @@ class MediaDownloadProcessor @Inject constructor(
             // If a failure occurs after the attachment path was persisted (for
             // example, cache bookkeeping fails), never leave Room pointing at a
             // file that this failure path has just deleted.
-            attachments.clearDownloadedFile(attachmentId)
-            attachments.updateTransferState(
-                attachmentId,
-                MediaTransferState.FAILED.name,
-                attachment.storage_path,
-                error.message?.take(300)
-            )
             transfers.updateDownload(
                 attachmentId = attachmentId,
                 accountId = accountId,
