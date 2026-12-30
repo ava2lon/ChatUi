@@ -361,6 +361,7 @@ private fun MediaAttachmentCard(
     onOpen: () -> Unit
 ) {
     val localPath = attachment.localPath
+    val thumbnailPath = attachment.thumbnailLocalPath
     androidx.compose.runtime.DisposableEffect(attachment.id, localPath) {
         if (localPath != null) onAcquireMediaLease(attachment.id)
         onDispose { if (localPath != null) onReleaseMediaLease(attachment.id) }
@@ -385,6 +386,14 @@ private fun MediaAttachmentCard(
                 Text(formatBytes(attachment.fileSizeBytes), style = MaterialTheme.typography.labelSmall)
             }
             AttachmentType.VIDEO -> {
+                if (thumbnailPath != null && File(thumbnailPath).isFile) {
+                    AsyncImage(
+                        model = File(thumbnailPath),
+                        contentDescription = "Video thumbnail",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                        contentScale = ContentScale.Crop
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(32.dp))
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
