@@ -231,7 +231,15 @@ begin
        or (p_width is not null and p_width not between 1 and 50000)
        or (p_height is not null and p_height not between 1 and 50000)
        or (p_duration_ms is not null and p_duration_ms not between 0 and 86400000)
-       or (p_checksum_sha256 is not null and p_checksum_sha256 !~ '^[0-9a-f]{64}
+       or (p_checksum_sha256 is not null and p_checksum_sha256 !~ '^[0-9a-f]{64}$')
+       or p_waveform is null
+       or jsonb_typeof(p_waveform) <> 'array'
+       or jsonb_array_length(p_waveform) > 80
+       or exists (
+           select 1 from jsonb_array_elements_text(p_waveform) sample(value)
+           where sample.value::numeric not between 0 and 1
+       )
+       or (p_attachment_type <> 'VOICE' and jsonb_array_length(p_waveform) > 0) then
         raise exception 'Invalid attachment metadata' using errcode = '22023';
     end if;
 
