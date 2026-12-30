@@ -65,8 +65,11 @@ class CallForegroundService : Service() {
             this, callId.hashCode(), openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val stopIntent = Intent(this, CallForegroundService::class.java).apply { action = ACTION_STOP }
-        val stopPendingIntent = PendingIntent.getService(
+        val stopIntent = Intent(this, com.ava2lon.tapchat.calling.notifications.CallActionReceiver::class.java).apply {
+            action = com.ava2lon.tapchat.calling.notifications.CallActionReceiver.ACTION_END
+            putExtra(com.ava2lon.tapchat.calling.notifications.AndroidCallNotificationRepository.EXTRA_CALL_ID, callId.toString())
+        }
+        val stopPendingIntent = PendingIntent.getBroadcast(
             this, NOTIFICATION_ID + 1, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
