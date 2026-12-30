@@ -258,6 +258,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun startVoiceRecording() {
+        if (sending.value || selectedMedia.value.isNotEmpty() || voiceStartJob?.isActive == true) return
         val path = File(appContext.filesDir, "media/staging/voice-" + UUID.randomUUID() + ".m4a").absolutePath
         voiceStartJob = viewModelScope.launch {
             runCatching { voiceRecordingRepository.start(path) }
@@ -266,11 +267,17 @@ class ChatViewModel @Inject constructor(
     }
 
     fun finishVoiceRecording() {
+        if (sending.value) return
+        sending.value = true
         viewModelScope.launch {
             var path: String? = null
+            var messageCreated = false
             val messageId = UUID.randomUUID()
             try {
                 voiceStartJob?.join()
+                check(voiceRecordingRepository.state.value.isRecording) {
+                    voiceRecordingRepository.state.value.error ?: "Voice recording did not start."
+                }
                 val completedPath = voiceRecordingRepository.finish()
                 path = completedPath
                 val file = File(completedPath)
@@ -283,6 +290,7 @@ class ChatViewModel @Inject constructor(
                     waveform = voiceRecordingRepository.state.value.waveform
                 )
                 repository.createPendingMediaMessage(conversationId, draft.value, "voice", messageId)
+                messageCreated = true
                 val attachment = mediaRepository.stageAttachment(UUID.fromString(conversationId), messageId, selection)
                 mediaUploadRepository.enqueue(attachment.id)
                 file.delete()
@@ -291,8 +299,10 @@ class ChatViewModel @Inject constructor(
             } catch (failure: Exception) {
                 path?.let { File(it).delete() }
                 runCatching { voiceRecordingRepository.cancel() }
-                runCatching { repository.updateMediaMessageStatus(messageId, "Failed") }
+                if (messageCreated) runCatching { repository.updateMediaMessageStatus(messageId, "Failed") }
                 error.value = failure.message ?: "Unable to send the voice message."
+            } finally {
+                sending.value = false
             }
         }
     }
@@ -342,8 +352,8 @@ class ChatViewModel @Inject constructor(
         val selected = selectedMedia.value
         if (selected.isEmpty() || sending.value) return
         val type = attachmentType(selected.first().declaredMimeType) ?: run { error.value = "Unsupported attachment type."; return }
+        sending.value = true
         viewModelScope.launch {
-            sending.value = true
             error.value = null
             val messageId = UUID.randomUUID()
             val staged = mutableListOf<com.ava2lon.tapchat.media.domain.model.MediaAttachment>()
@@ -373,9 +383,9 @@ class ChatViewModel @Inject constructor(
     fun send() {
         val body = draft.value.trim()
         if (body.isEmpty() || sending.value) return
+        sending.value = true
         viewModelScope.launch {
             stopTyping()
-            sending.value = true
             error.value = null
             try {
                 repository.sendMessage(conversationId, body)
