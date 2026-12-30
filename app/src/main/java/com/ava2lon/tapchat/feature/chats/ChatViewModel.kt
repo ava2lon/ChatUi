@@ -321,7 +321,7 @@ class ChatViewModel @Inject constructor(
     fun createAttachmentShareCopy(attachment: MediaAttachment, onReady: (File) -> Unit) {
         val path = attachment.localPath ?: run { error.value = "Download the attachment before opening it."; return }
         viewModelScope.launch {
-            runCatching { mediaShareFileManager.createShareCopy(path, attachment.fileName) }
+            runCatching { mediaShareFileManager.createShareCopy(path, attachment.originalFilename) }
                 .onSuccess(onReady)
                 .onFailure { error.value = it.message ?: "Attachment could not be prepared for sharing." }
         }
