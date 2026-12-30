@@ -175,14 +175,28 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
     }
    }
   }
+  if(state.voiceRecording.isRecording) {
+   Column(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=4.dp)) {
+    Text("Recording " + formatDuration(state.voiceRecording.elapsedMs), color=MaterialTheme.colorScheme.error)
+    VoiceWaveform(state.voiceRecording.waveform)
+    TextButton(onClick=viewModel::cancelVoiceRecording) { Text("Cancel recording") }
+   }
+  }
   Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-   MediaPickerActions(enabled=!state.isSending,onPicked=viewModel::onMediaSelected,onError=viewModel::onMediaPickerError)
+   VoiceRecordButton(
+    recording = state.voiceRecording.isRecording,
+    onStart = viewModel::startVoiceRecording,
+    onFinish = viewModel::finishVoiceRecording,
+    onCancel = viewModel::cancelVoiceRecording,
+    onPermissionDenied = { viewModel.onMediaPickerError("Microphone permission is required to record a voice message.") }
+   )
+   MediaPickerActions(enabled=!state.isSending && !state.voiceRecording.isRecording,onPicked=viewModel::onMediaSelected,onError=viewModel::onMediaPickerError)
    OutlinedTextField(value=state.draft,onValueChange=viewModel::onDraftChanged,modifier=Modifier.weight(1f),
-    placeholder={Text("Message")},maxLines=4,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
+    placeholder={Text("Message")},maxLines=4,enabled=!state.voiceRecording.isRecording,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
     keyboardActions=KeyboardActions(onSend={if(state.selectedMedia.isNotEmpty())viewModel.sendMedia() else viewModel.send()}))
    Spacer(Modifier.width(4.dp))
    IconButton(onClick={if(state.selectedMedia.isNotEmpty())viewModel.sendMedia() else viewModel.send()},
-    enabled=(state.draft.isNotBlank()||state.selectedMedia.isNotEmpty())&&!state.isSending){
+    enabled=(state.draft.isNotBlank()||state.selectedMedia.isNotEmpty())&&!state.isSending&&!state.voiceRecording.isRecording){
     if(state.isSending)CircularProgressIndicator()
     else Icon(Icons.AutoMirrored.Filled.Send,contentDescription="Send message")
    }
