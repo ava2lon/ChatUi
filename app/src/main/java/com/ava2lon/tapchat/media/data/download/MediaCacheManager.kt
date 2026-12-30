@@ -49,7 +49,12 @@ class MediaCacheManager @Inject constructor(
                 File(context.filesDir, "media/cache").canonicalFile,
                 File(context.filesDir, "media/staging").canonicalFile
             )
-            val candidates = listOfNotNull(attachment.localPath, attachment.thumbnailLocalPath)
+            val candidates = (listOfNotNull(attachment.localPath, attachment.thumbnailLocalPath) +
+                // A download worker may have created a partial file before the
+                // attachment's final localPath was committed to Room.
+                File(roots.first().path).listFiles().orEmpty()
+                    .filter { it.name.startsWith("${attachment.id}.") && it.name.endsWith(".part") }
+                    .map { it.absolutePath })
                 .distinct()
                 .mapNotNull { raw ->
                     runCatching { File(raw).canonicalFile }.getOrNull()?.takeIf { file ->
