@@ -234,7 +234,7 @@ class MediaDownloadWorker(context: Context, parameters: WorkerParameters) : Coro
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaDownloadWorkerEntryPoint::class.java
-        ).processor()
+        ).downloadProcessor()
         return try {
             processor.process(id, accountId)
             Result.success()
@@ -267,7 +267,7 @@ class MediaDownloadRecoveryWorker(
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaDownloadWorkerEntryPoint::class.java
-        ).processor()
+        ).downloadProcessor()
         return try {
             processor.recoverInterruptedDownloads()
             Result.success()
