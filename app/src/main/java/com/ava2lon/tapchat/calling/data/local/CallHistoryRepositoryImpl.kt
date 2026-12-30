@@ -17,12 +17,14 @@ import com.ava2lon.tapchat.database.CallEventDao
 import com.ava2lon.tapchat.database.CallEventEntity
 import com.ava2lon.tapchat.database.CallParticipantDao
 import com.ava2lon.tapchat.database.CallParticipantEntity
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
