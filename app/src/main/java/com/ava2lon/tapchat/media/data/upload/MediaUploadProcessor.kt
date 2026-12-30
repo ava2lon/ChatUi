@@ -140,6 +140,18 @@ class MediaUploadProcessor @Inject constructor(
         messageRepository.updateMediaMessageStatus(messageId, "Sent")
     }
 
+    suspend fun cleanupStaleUploads() {
+        // The server reservation expires after 24 hours. Use local inactivity rather
+        // than creation time so an actively progressing upload is never selected.
+        val cutoff = System.currentTimeMillis() - STALE_UPLOAD_AGE_MS
+        transfers.getStaleUploads(cutoff).forEach { operation ->
+            // The server only transitions this owner's still-reserved operation to
+            // cancelled. If finalization already won the race, its Storage object is
+            // protected by the Storage DELETE policy and remains intact.
+            remote.cancelUpload(operation.operation_id, operation.storage_path)
+        }
+    }
+
     suspend fun markFailed(messageId: UUID, reason: String) {
         // A permanent failure must not leave a live reservation or an orphaned
         // partially uploaded object. Cancellation is idempotent on the server;
@@ -160,5 +172,6 @@ class MediaUploadProcessor @Inject constructor(
 
     private companion object {
         const val PROGRESS_PERSIST_INTERVAL_BYTES = 512L * 1024L
+        const val STALE_UPLOAD_AGE_MS = 24L * 60L * 60L * 1000L
     }
 }
