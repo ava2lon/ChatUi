@@ -90,11 +90,11 @@ class MediaCacheManager @Inject constructor(
 
     /** Purges one account's private cache on logout or account replacement. */
     suspend fun clearAccountCache(accountId: UUID) = withContext(Dispatchers.IO) {
-        val entries = transfers.getCacheEntries(accountId)
-        entries.forEach { entry ->
-            attachments.clearDownloadedFile(entry.attachment_id, accountId)
-            transfers.deleteDownload(entry.attachment_id, accountId)
+        val downloads = transfers.getDownloadsForAccount(accountId)
+        downloads.forEach { row ->
+            attachments.clearDownloadedFile(row.attachment_id, accountId)
         }
+        transfers.deleteDownloadsForAccount(accountId)
         val cacheBase = File(context.filesDir, "media/cache").canonicalFile
         val root = File(cacheBase, accountId.toString()).canonicalFile
         if (!root.canonicalPath.startsWith(cacheBase.canonicalPath + File.separator)) return@withContext
@@ -154,8 +154,8 @@ class MediaCacheManager @Inject constructor(
                         }
                     }
                 }
-                transfers.deleteDownload(entry.attachment_id, accountId)
                 attachments.clearDownloadedFile(entry.attachment_id, accountId)
+                transfers.deleteDownload(entry.attachment_id, accountId)
                 cachedBytes = (cachedBytes - entry.size_bytes - (thumbnailSizes[entry.attachment_id] ?: 0L)).coerceAtLeast(0L)
             }
         }
