@@ -20,6 +20,7 @@ import com.ava2lon.tapchat.media.domain.model.AutomaticDownloadPolicy
 import com.ava2lon.tapchat.media.domain.model.MediaDownloadPreferences
 import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
 import com.ava2lon.tapchat.media.domain.repository.MediaDownloadRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -42,7 +43,8 @@ import kotlinx.coroutines.launch
 class MediaDownloadRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val attachments: MediaAttachmentDao,
-    private val transfers: MediaTransferDao
+    private val transfers: MediaTransferDao,
+    private val remote: MediaRemoteDataSource
 ) : MediaDownloadRepository {
     private val workManager = WorkManager.getInstance(context)
 
@@ -79,25 +81,34 @@ class MediaDownloadRepositoryImpl @Inject constructor(
     }
 
     override suspend fun enqueue(attachmentId: UUID, manual: Boolean) {
+        val accountId = remote.currentUserId()
+            ?: throw CancellationException("Media download paused until an account is signed in.")
         val attachment = attachments.getById(attachmentId) ?: return
         val current = preferences.value
         if (!manual && !shouldAutoDownload(attachment.type, attachment.size_bytes, current)) return
         val existing = transfers.getDownload(attachmentId)
-        if (existing?.status == MediaTransferState.AVAILABLE.name && existing.destination_path?.let { File(it).isFile } == true) return
+        val accountCacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
+        val accountCachePrefix = accountCacheRoot.canonicalPath + File.separator
+        val existingFileIsAccountScoped = existing?.destination_path?.let { raw ->
+            runCatching { File(raw).canonicalFile }.getOrNull()?.let { file ->
+                file.isFile && file.canonicalPath.startsWith(accountCachePrefix)
+            }
+        } == true
+        if (existing?.status == MediaTransferState.AVAILABLE.name && existingFileIsAccountScoped) return
         if (existing?.status == MediaTransferState.QUEUED.name || existing?.status == MediaTransferState.DOWNLOADING.name) return
         val networkType = if (!manual && current.policy == AutomaticDownloadPolicy.WIFI_ONLY) {
             NetworkType.UNMETERED
         } else {
             NetworkType.CONNECTED
         }
-        val destination = File(
-            File(context.filesDir, "media/cache").apply { mkdirs() },
-            "$attachmentId.${attachment.file_name.substringAfterLast('.', "bin").take(8)}"
-        )
+        val destinationDirectory = accountCacheRoot.apply { mkdirs() }
+        val extension = attachment.file_name.substringAfterLast('.', "bin")
+            .lowercase().filter { it.isLetterOrDigit() }.take(8).ifBlank { "bin" }
+        val destination = File(destinationDirectory, "$attachmentId.$extension")
         transfers.upsertDownload(
             MediaDownloadEntity(
                 attachment_id = attachmentId,
-                destination_path = existing?.destination_path ?: destination.absolutePath,
+                destination_path = if (existingFileIsAccountScoped) existing?.destination_path else destination.absolutePath,
                 status = MediaTransferState.QUEUED.name,
                 bytes_total = attachment.size_bytes,
                 bytes_downloaded = existing?.bytes_downloaded ?: 0L,
