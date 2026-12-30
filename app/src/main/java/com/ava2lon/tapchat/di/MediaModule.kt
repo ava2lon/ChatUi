@@ -4,8 +4,10 @@ import com.ava2lon.tapchat.media.data.processing.AndroidMediaProcessingRepositor
 import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
 import com.ava2lon.tapchat.media.data.remote.SupabaseMediaRemoteDataSource
 import com.ava2lon.tapchat.media.data.repository.MediaRepositoryImpl
+import com.ava2lon.tapchat.media.data.upload.MediaUploadRepositoryImpl
 import com.ava2lon.tapchat.media.domain.repository.MediaProcessingRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -26,6 +28,10 @@ abstract class MediaModule {
     abstract fun bindMediaRemoteDataSource(
         implementation: SupabaseMediaRemoteDataSource
     ): MediaRemoteDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindMediaUploadRepository(implementation: MediaUploadRepositoryImpl): MediaUploadRepository
 
     @Binds
     @Singleton
