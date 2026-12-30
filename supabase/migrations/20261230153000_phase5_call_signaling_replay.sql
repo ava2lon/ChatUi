@@ -84,7 +84,7 @@ begin
     )
     values (
         p_call_id, p_event_id, p_user_id, p_device_id, v_sequence,
-        p_event_type, v_now + interval '2 minutes', v_now
+        p_event_type, v_now + interval '24 hours', v_now
     )
     on conflict do nothing;
 
@@ -107,11 +107,15 @@ declare
     v_deleted integer := 0;
     v_rows integer := 0;
 begin
-    delete from public.call_signal_replay_guard where expires_at <= now();
+    delete from public.call_signal_replay_guard g
+     where g.expires_at <= now()
+        or exists (select 1 from public.calls c where c.id = g.call_id and c.status in ('ended','rejected','missed','failed','cancelled'));
     get diagnostics v_rows = row_count;
     v_deleted := v_deleted + v_rows;
 
-    delete from public.call_devices where expires_at <= now();
+    delete from public.call_devices d
+     where d.expires_at <= now()
+        or exists (select 1 from public.calls c where c.id = d.call_id and c.status in ('ended','rejected','missed','failed','cancelled'));
     get diagnostics v_rows = row_count;
     v_deleted := v_deleted + v_rows;
 
