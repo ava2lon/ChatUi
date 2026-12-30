@@ -52,7 +52,7 @@ Deno.serve(async (request) => {
       fcm_token: token,
       platform: "android",
       updated_at: new Date().toISOString(),
-    }, { onConflict: "fcm_token" });
+    }, { onConflict: "user_id,device_id" });
     if (upsertError) {
       console.error("tapchat-register-push-token upsert failed", { code: upsertError.code });
       return respond(500, { error: "push_token_registration_failed" });
