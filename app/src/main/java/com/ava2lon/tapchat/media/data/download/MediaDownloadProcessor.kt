@@ -99,6 +99,12 @@ class MediaDownloadProcessor @Inject constructor(
         }
     }
 
+    suspend fun recoverInterruptedDownloads() {
+        transfers.getRecoverableDownloads().forEach { row ->
+            process(row.attachment_id)
+        }
+    }
+
     suspend fun markFailed(attachmentId: UUID, reason: String) {
         val row = transfers.getDownload(attachmentId) ?: return
         transfers.updateDownload(
