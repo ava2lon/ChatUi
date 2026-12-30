@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.ava2lon.tapchat.MainActivity
-import com.ava2lon.tapchat.R
 import com.ava2lon.tapchat.calling.domain.model.CallInvite
 import com.ava2lon.tapchat.calling.domain.model.CallType
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
@@ -45,7 +44,7 @@ class AndroidCallNotificationRepository @Inject constructor(
             .setIsVideo(invite.type == CallType.VIDEO)
         val timeout = (invite.expiresAt.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(1_000L)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(if (invite.type == CallType.VIDEO) "Incoming video call" else "Incoming voice call")
             .setContentText(invite.callerName ?: "TapChat contact")
             .setContentIntent(open)
