@@ -46,6 +46,7 @@ class MediaDownloadProcessor @Inject constructor(
         transfers.upsertDownload(
             MediaDownloadEntity(
                 attachment_id = attachmentId,
+                account_id = accountId,
                 destination_path = destination.absolutePath,
                 status = MediaTransferState.DOWNLOADING.name,
                 bytes_total = attachment.size_bytes,
@@ -148,9 +149,8 @@ class MediaDownloadProcessor @Inject constructor(
 
     suspend fun markFailed(attachmentId: UUID, reason: String) {
         val accountId = remote.currentUserId() ?: return
-        val attachment = attachments.getById(attachmentId) ?: return
-        if (attachment.uploader_id != accountId) return
         val row = transfers.getDownload(attachmentId) ?: return
+        if (row.account_id != accountId) return
         transfers.updateDownload(
             attachmentId,
             MediaTransferState.FAILED.name,
