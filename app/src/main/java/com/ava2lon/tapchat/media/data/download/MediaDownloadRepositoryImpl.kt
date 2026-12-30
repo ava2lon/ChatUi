@@ -89,13 +89,15 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         val existing = transfers.getDownload(attachmentId)
         val accountCacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
         val accountCachePrefix = accountCacheRoot.canonicalPath + File.separator
-        val existingFileIsAccountScoped = existing?.destination_path?.let { raw ->
+        val existingFileIsAccountScoped = existing?.account_id == accountId && existing.destination_path?.let { raw ->
             runCatching { File(raw).canonicalFile }.getOrNull()?.let { file ->
                 file.isFile && file.canonicalPath.startsWith(accountCachePrefix)
             }
         } == true
         if (existing?.status == MediaTransferState.AVAILABLE.name && existingFileIsAccountScoped) return
-        if (existing?.status == MediaTransferState.QUEUED.name || existing?.status == MediaTransferState.DOWNLOADING.name) return
+        if (existing?.account_id == accountId &&
+            (existing.status == MediaTransferState.QUEUED.name || existing.status == MediaTransferState.DOWNLOADING.name)
+        ) return
         val networkType = if (!manual && current.policy == AutomaticDownloadPolicy.WIFI_ONLY) {
             NetworkType.UNMETERED
         } else {
@@ -112,8 +114,8 @@ class MediaDownloadRepositoryImpl @Inject constructor(
                 destination_path = if (existingFileIsAccountScoped) existing?.destination_path else destination.absolutePath,
                 status = MediaTransferState.QUEUED.name,
                 bytes_total = attachment.size_bytes,
-                bytes_downloaded = existing?.bytes_downloaded ?: 0L,
-                attempt_count = existing?.attempt_count ?: 0,
+                bytes_downloaded = existing?.takeIf { it.account_id == accountId }?.bytes_downloaded ?: 0L,
+                attempt_count = existing?.takeIf { it.account_id == accountId }?.attempt_count ?: 0,
                 updated_at = System.currentTimeMillis()
             )
         )
@@ -123,12 +125,14 @@ class MediaDownloadRepositoryImpl @Inject constructor(
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
-        workManager.enqueueUniqueWork(workName(attachmentId), ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(workName(attachmentId, accountId), ExistingWorkPolicy.KEEP, request)
     }
 
     override suspend fun cancel(attachmentId: UUID) {
-        workManager.cancelUniqueWork(workName(attachmentId))
+        val accountId = remote.currentUserId() ?: return
         val row = transfers.getDownload(attachmentId) ?: return
+        if (row.account_id != accountId) return
+        workManager.cancelUniqueWork(workName(attachmentId, accountId))
         row.destination_path?.let { File(it + ".part").delete() }
         transfers.updateDownload(
             attachmentId,
@@ -183,7 +187,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun workName(id: UUID) = "$UNIQUE_WORK_PREFIX$id"
+    private fun workName(id: UUID, accountId: UUID) = "$UNIQUE_WORK_PREFIX$accountId-$id"
 
     companion object {
         const val KEY_ATTACHMENT_ID = "attachment_id"
