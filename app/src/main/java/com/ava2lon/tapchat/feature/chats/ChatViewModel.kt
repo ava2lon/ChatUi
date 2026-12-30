@@ -53,6 +53,7 @@ class ChatViewModel @Inject constructor(
     private val mediaShareFileManager: MediaShareFileManager,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
+    val mediaPlayer: Player get() = mediaPlaybackRepository.player
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
     private val draft = MutableStateFlow("")
     private val sending = MutableStateFlow(false)
