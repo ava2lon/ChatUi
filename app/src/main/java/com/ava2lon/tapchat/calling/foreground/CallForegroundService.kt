@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
 import com.ava2lon.tapchat.MainActivity
 import com.ava2lon.tapchat.R
@@ -69,6 +70,9 @@ class CallForegroundService : Service() {
             this, NOTIFICATION_ID + 1, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val person = Person.Builder().setName("TapChat contact").build()
+        val style = NotificationCompat.CallStyle.forOngoingCall(person, stopPendingIntent)
+            .setIsVideo(isVideo)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(if (isVideo) "Video call in progress" else "Voice call in progress")
@@ -77,6 +81,7 @@ class CallForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setStyle(style)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .addAction(0, "End call", stopPendingIntent)
             .build()
