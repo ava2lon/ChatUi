@@ -141,8 +141,31 @@ Deno.serve(async (request: Request) => {
         }));
       const deliveries = await Promise.allSettled(invitations);
       if (deliveries.some((delivery) => delivery.status === "rejected")) {
-        // The durable invitation remains in the database and can be recovered by push.
         console.error("tapchat-call-control invite broadcast failed", { call_id: call.id });
+      }
+
+      const recipientIds = participants
+        .filter((participant) => participant.user_id !== userResult.user.id &&
+          ["invited", "ringing"].includes(participant.participant_status))
+        .map((participant) => participant.user_id);
+      if (recipientIds.length > 0) {
+        const pushResponse = await fetch(`${supabaseUrl}/functions/v1/tapchat-call-push`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-internal-service-key": serviceRoleKey,
+          },
+          body: JSON.stringify({
+            call_id: call.id,
+            caller_id: userResult.user.id,
+            call_type: call.call_type,
+            expires_at: call.invitation_expires_at,
+            recipient_user_ids: recipientIds,
+          }),
+        });
+        if (!pushResponse.ok) {
+          console.error("tapchat-call-control push dispatch unavailable", { call_id: call.id, status: pushResponse.status });
+        }
       }
       return respond(200, { call_id: call.id, invitation_expires_at: call.invitation_expires_at });
     }
