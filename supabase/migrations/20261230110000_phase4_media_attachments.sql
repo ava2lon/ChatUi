@@ -185,6 +185,7 @@ grant execute on function private.can_read_chat_attachment_path(text) to authent
 grant execute on function private.can_delete_chat_attachment_path(text) to authenticated;
 
 drop function if exists public.create_media_upload(uuid,uuid,uuid,uuid,text,text,text,bigint,integer,integer,bigint,text,jsonb);
+drop function if exists public.create_media_upload(uuid,uuid,uuid,uuid,text,text,text,bigint,integer,integer,bigint,text,bigint,jsonb);
 create or replace function public.create_media_upload(
     p_operation_id uuid,
     p_conversation_id uuid,
@@ -201,7 +202,7 @@ create or replace function public.create_media_upload(
     p_thumbnail_size_bytes bigint,
     p_waveform jsonb
 )
-returns table(attachment_id uuid, storage_path text, thumbnail_storage_path text, expires_at timestamptz)
+returns table(attachment_id uuid, storage_path text, thumbnail_storage_path text, upload_status text, expires_at timestamptz)
 language plpgsql
 security definer
 set search_path = ''
@@ -308,7 +309,7 @@ begin
            or (v_existing.upload_status = 'reserved' and v_existing.expires_at <= now()) then
             raise exception 'Upload operation ID is expired or was reused with different metadata' using errcode = 'P0001';
         end if;
-        return query select v_existing.attachment_id, v_existing.storage_path, v_existing.thumbnail_storage_path, v_existing.expires_at;
+        return query select v_existing.attachment_id, v_existing.storage_path, v_existing.thumbnail_storage_path, v_existing.upload_status, v_existing.expires_at;
         return;
     end if;
 
@@ -322,7 +323,7 @@ begin
         v_path,p_original_filename,p_mime_type,p_file_size_bytes,p_width,p_height,p_duration_ms,p_checksum_sha256,p_waveform,
         v_thumbnail_path,p_thumbnail_size_bytes,v_expires
     );
-    return query select p_attachment_id, v_path, v_thumbnail_path, v_expires;
+    return query select p_attachment_id, v_path, v_thumbnail_path, 'reserved'::text, v_expires;
 end;
 $function$;
 
