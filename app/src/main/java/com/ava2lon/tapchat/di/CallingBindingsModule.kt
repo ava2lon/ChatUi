@@ -2,6 +2,7 @@ package com.ava2lon.tapchat.di
 
 import com.ava2lon.tapchat.calling.audio.AndroidCallAudioRouteRepository
 import com.ava2lon.tapchat.calling.media.AndroidCallMediaRepository
+import com.ava2lon.tapchat.calling.media.CallVideoRendererRepository
 import com.ava2lon.tapchat.calling.notifications.AndroidCallNotificationRepository
 import com.ava2lon.tapchat.calling.telecom.AndroidCallTelecomRepository
 import com.ava2lon.tapchat.calling.data.local.CallHistoryRepositoryImpl
@@ -17,6 +18,7 @@ import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallSignalingRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
+import com.ava2lon.tapchat.calling.webrtc.AndroidCallVideoRendererRepository
 import com.ava2lon.tapchat.calling.webrtc.WebRtcRepositoryImpl
 import dagger.Binds
 import dagger.Module
@@ -62,4 +64,8 @@ abstract class CallingBindingsModule {
     @Binds
     @Singleton
     abstract fun bindWebRtcRepository(implementation: WebRtcRepositoryImpl): WebRtcRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCallVideoRendererRepository(implementation: AndroidCallVideoRendererRepository): CallVideoRendererRepository
 }
