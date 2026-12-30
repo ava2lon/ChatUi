@@ -78,7 +78,7 @@ class MediaUploadProcessor @Inject constructor(
                 )
                 var lastPersisted = operation.bytes_uploaded
                 try {
-                    remote.upload(attachment.id, storagePath, file, attachment.mime_type).collect { progress ->
+                    remote.upload(attachment.id, storagePath, file).collect { progress ->
                         val stateChanged = progress.state != MediaTransferState.UPLOADING
                         if (stateChanged || progress.transferredBytes - lastPersisted >= PROGRESS_PERSIST_INTERVAL_BYTES) {
                             transfers.updateUpload(
