@@ -35,6 +35,9 @@ class CallActionReceiver : BroadcastReceiver() {
                         }
                         ContextCompat.startActivity(context, open, null)
                     }
+                    ACTION_END -> {
+                        callSessionCoordinator.endCall(callId)
+                    }
                     ACTION_REJECT -> {
                         notificationRepository.cancelCallNotification(callId)
                         notificationRepository.cancelCallNotification(callId)
@@ -49,5 +52,6 @@ class CallActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_ACCEPT = "com.ava2lon.tapchat.calling.ACCEPT"
         const val ACTION_REJECT = "com.ava2lon.tapchat.calling.REJECT"
+        const val ACTION_END = "com.ava2lon.tapchat.calling.END"
     }
 }
