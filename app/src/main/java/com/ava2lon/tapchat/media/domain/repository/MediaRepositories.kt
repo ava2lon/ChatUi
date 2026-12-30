@@ -5,6 +5,7 @@ import com.ava2lon.tapchat.media.domain.model.MediaDownloadPreferences
 import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import com.ava2lon.tapchat.media.domain.model.ProcessedMedia
+import androidx.media3.common.Player
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.UUID
@@ -49,6 +50,7 @@ data class PlaybackState(
 )
 
 interface MediaPlaybackRepository {
+    val player: Player
     val state: StateFlow<PlaybackState>
     suspend fun play(attachmentId: UUID, localPath: String)
     suspend fun pause()
