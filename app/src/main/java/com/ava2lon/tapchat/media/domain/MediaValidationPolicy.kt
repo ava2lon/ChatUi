@@ -30,7 +30,11 @@ object MediaValidationPolicy {
         "application/zip"
     )
 
-    fun validate(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult {
+    fun validate(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult = validateInternal(selection, detectedMimeType, allowVoice = false)
+
+    fun validateVoice(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult = validateInternal(selection, detectedMimeType, allowVoice = true)
+
+    private fun validateInternal(selection: MediaSelection, detectedMimeType: String?, allowVoice: Boolean): MediaValidationResult {
         if (selection.sizeBytes <= 0L) return rejected("Empty files are not supported.")
         val mime = (detectedMimeType ?: selection.declaredMimeType)
             ?.substringBefore(';')
@@ -41,7 +45,7 @@ object MediaValidationPolicy {
         val (type, maxBytes) = when (mime) {
             in imageTypes -> AttachmentType.IMAGE to MAX_IMAGE_BYTES
             in videoTypes -> AttachmentType.VIDEO to MAX_VIDEO_BYTES
-            in audioTypes -> AttachmentType.AUDIO to MAX_AUDIO_BYTES
+            in audioTypes -> (if (allowVoice) AttachmentType.VOICE to MAX_VOICE_BYTES else AttachmentType.AUDIO to MAX_AUDIO_BYTES)
             in documentTypes -> AttachmentType.DOCUMENT to MAX_DOCUMENT_BYTES
             else -> return rejected("This file type is not supported.")
         }
