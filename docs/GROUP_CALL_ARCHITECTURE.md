@@ -1,20 +1,17 @@
 # Group call architecture
 
 ## Selected model
-Use LiveKit SFU, not full mesh. LiveKit routes encoded WebRTC tracks and adapts subscriptions to participant bandwidth. Supabase remains the source of truth for conversation membership and call authorization.
+Use LiveKit SFU, not full mesh. Each publisher sends encoded tracks to the SFU; the SFU forwards selected tracks to subscribers. This avoids unbounded mesh upload fan-out and CPU growth.
 
 ## Authorization flow
-1. Authenticated user requests a group-call join token through a trusted Edge Function.
-2. Backend verifies current group membership, call status, block/privacy restrictions and participant capacity.
-3. Backend creates or reuses the authorized LiveKit room and issues a short-lived participant token with least-privilege grants.
-4. Android joins the room and publishes only permitted audio/video tracks.
-5. Join/leave and call history are synchronized to Supabase through trusted lifecycle operations.
+1. User requests a group call through `tapchat-call-control`.
+2. SQL verifies current conversation membership, group invitee membership, privacy/block restrictions and participant limits.
+3. Accepted participants request a LiveKit token from `tapchat-group-call-token`.
+4. The token issuer verifies an active group call and accepted participant membership, then issues a 10-minute token scoped to that room and identity.
+5. Android connects to the configured LiveKit SFU, publishes permitted tracks and synchronizes lifecycle through trusted call-control operations.
 
-## Limits
-Initial app-level participant cap: 16, subject to SFU deployment capacity and device/network testing. Video subscriptions should be adaptive and bounded by visible tiles; audio remains prioritized. Do not create fake participants or present a group call as connected until the SFU room and media tracks are actually connected.
+## Limits and state
+The SQL creation path currently accepts at most 15 invitees plus the caller (16 total). The Android LiveKit room UI, participant grid, active-speaker layout and production SFU integration are not yet verified. No mesh fallback is used. No group call is complete until a deployed SFU and two or more real media publishers/subscribers are tested.
 
 ## Deployment
-LiveKit Cloud is the initial provider target; no project, API key or room service is provisioned yet. The LiveKit Cloud Build plan currently includes 5,000 WebRTC participant minutes and 50 GB downstream transfer per month; overage and plan pricing are usage-based and must be checked before production rollout. Self-hosting requires a compute-optimized VM, public DNS/TLS, Redis for production multi-node deployments, and open UDP/TCP/TURN ports.
-
-## Current state
-The Android SDK integration is being added, but group calls are not production-enabled until a LiveKit project or approved self-hosted SFU is configured and tested.
+LiveKit Cloud is the initial provider target. Configure `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` as Edge Function secrets. Self-hosting requires compute-optimized nodes, public UDP/TCP media ports, TURN fallback, TLS, observability and autoscaling. Price depends on participant minutes and downstream egress; verify current provider pricing before production.
