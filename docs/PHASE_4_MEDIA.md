@@ -22,7 +22,7 @@
 5. Room moves from v3 to v4 additively. Extend/replace the existing local attachment metadata shape only with a non-destructive migration. Store app-private file paths and transfer state, never media bytes.
 6. Keep the media subsystem behind domain repository interfaces and Hilt bindings. Use ContentResolver streams and SAF/Photo Picker contracts; do not derive filesystem paths from content URIs.
 7. Use WorkManager for durable upload/download tasks with network constraints, bounded concurrency, stable operation IDs, capped exponential retry, cancellation and process-death recovery.
-8. Use AndroidX Media3 ExoPlayer for playback. Use MediaRecorder for voice capture with explicit RECORD_AUDIO permission, bounded recording duration and unconditional resource release.
+8. Use AndroidX Media3 ExoPlayer for playback. Use MediaRecorder for voice capture with explicit RECORD_AUDIO permission, minimum-duration validation, file-size validation and unconditional resource release.
 9. Treat client MIME type, filename, file size and checksum as claims. Validate path, membership, reservation, size and allowed content type server-side; perform content sniffing on-device as an early filter, not as the security boundary.
 10. No E2EE is implemented. Keep encryption metadata nullable and the processing/storage interfaces capable of accepting future ciphertext and authenticated integrity metadata; do not invent cryptography.
 
@@ -77,3 +77,6 @@ The Storage authorization audit confirmed the Android FileProvider is non-export
 - Live video calls, E2EE/key exchange and production acceptance testing are outside this implementation iteration.
 - Production migrations and Storage policy changes require explicit deployment approval. Local/disposable CI validation is allowed.
 - Full cross-account, device and physical microphone/camera acceptance testing will be performed after all phases, as directed by the user.
+
+
+Voice recorder lifecycle operations (`start`, `finish` and `cancel`) now share a coroutine `Mutex`; metering reads the active recorder under the same lock. This prevents overlapping UI/lifecycle calls from stopping, releasing or sampling a `MediaRecorder` while another operation is changing its state. Process `onStop` cancellation and `onDestroy` cleanup are serialized through the same repository path, with the recorder released before the repository scope is closed. This is a source-level concurrency hardening change; microphone/device acceptance tests remain deferred.
