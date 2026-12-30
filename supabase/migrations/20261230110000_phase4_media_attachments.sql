@@ -231,8 +231,10 @@ begin
        or jsonb_typeof(p_waveform) <> 'array'
        or jsonb_array_length(p_waveform) > 80
        or exists (
-           select 1 from jsonb_array_elements_text(p_waveform) sample(value)
-           where sample.value::numeric not between 0 and 1
+           select 1
+           from jsonb_array_elements(p_waveform) sample(value)
+           where jsonb_typeof(sample.value) <> 'number'
+              or (sample.value #>> '{}')::numeric not between 0 and 1
        )
        or (p_attachment_type <> 'VOICE' and jsonb_array_length(p_waveform) > 0) then
         raise exception 'Invalid attachment metadata' using errcode = '22023';
