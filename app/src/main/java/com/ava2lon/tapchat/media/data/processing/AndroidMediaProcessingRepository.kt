@@ -59,7 +59,7 @@ class AndroidMediaProcessingRepository @Inject constructor(
             val actualSize = staged.length()
             val mime = detectMime(staged, selection.declaredMimeType)
             val verifiedSelection = selection.copy(sizeBytes = actualSize)
-            val validation = MediaValidationPolicy.validate(verifiedSelection, mime)
+            val validation = MediaValidationPolicy.validateSource(verifiedSelection, mime)
             require(validation.accepted) { validation.reason ?: "Unsupported media." }
             val dimensions = if (validation.attachmentType?.name == "IMAGE") imageDimensions(staged) else null
             val duration = if (validation.attachmentType?.name == "VIDEO" || validation.attachmentType?.name == "AUDIO") {
@@ -106,6 +106,9 @@ class AndroidMediaProcessingRepository @Inject constructor(
                 val format = if (selection.declaredMimeType == "image/png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
                 check(corrected.compress(format, quality, stream)) { "Image encoding failed." }
                 stream.fd.sync()
+            }
+            require(output.length() in 1..MediaValidationPolicy.MAX_IMAGE_BYTES) {
+                "Compressed image still exceeds the upload size limit."
             }
             val mime = if (selection.declaredMimeType == "image/png") "image/png" else "image/jpeg"
             ProcessedMedia(
