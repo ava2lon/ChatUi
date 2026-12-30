@@ -179,7 +179,7 @@ class MediaUploadProcessor @Inject constructor(
     suspend fun recoverInterruptedUploads() {
         val currentUserId = remote.currentUserId() ?: return
         val cutoff = System.currentTimeMillis() - RECOVERY_STALE_AGE_MS
-        transfers.getRecoverableUploads(cutoff)
+        transfers.getRecoverableUploads(cutoff, currentUserId)
             .map { it.message_id }
             .distinct()
             .forEach { messageId ->
@@ -202,7 +202,7 @@ class MediaUploadProcessor @Inject constructor(
         // than creation time so an actively progressing upload is never selected.
         val cutoff = System.currentTimeMillis() - STALE_UPLOAD_AGE_MS
         val currentUserId = remote.currentUserId() ?: return
-        transfers.getStaleUploads(cutoff).forEach { operation ->
+        transfers.getStaleUploads(cutoff, currentUserId).forEach { operation ->
             // Local metadata can outlive a login. Only the owning session may cancel
             // this reservation; server-side expiry sweep handles missing/offline owners.
             val attachment = attachments.getById(operation.attachment_id) ?: return@forEach
