@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Conversation::class, ConversationParticipant::class, Message::class,
         UserProfile::class, AttachmentMetadata::class, MessageReceiptEntity::class,
-        MessageReactionEntity::class, MediaUploadEntity::class, MediaDownloadEntity::class
+        MessageReactionEntity::class, MediaUploadEntity::class, MediaDownloadEntity::class,
+        CallEntity::class, CallParticipantEntity::class, CallEventEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(TapChatTypeConverters::class)
@@ -28,6 +29,9 @@ abstract class TapChatDatabase : RoomDatabase() {
     abstract fun messageReactionDao(): MessageReactionDao
     abstract fun mediaAttachmentDao(): MediaAttachmentDao
     abstract fun mediaTransferDao(): MediaTransferDao
+    abstract fun callDao(): CallDao
+    abstract fun callParticipantDao(): CallParticipantDao
+    abstract fun callEventDao(): CallEventDao
 
     companion object {
         const val DATABASE_NAME = "tapchat.db"
@@ -155,10 +159,56 @@ abstract class TapChatDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_media_downloads_account_id_status_updated_at ON media_downloads(account_id,status,updated_at)")
             }
         }
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS calls (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    conversation_id TEXT,
+                    call_type TEXT NOT NULL,
+                    call_scope TEXT NOT NULL,
+                    initiated_by TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    started_at INTEGER,
+                    answered_at INTEGER,
+                    ended_at INTEGER,
+                    ended_reason TEXT,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_calls_conversation_id_created_at ON calls(conversation_id,created_at)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_calls_initiated_by_created_at ON calls(initiated_by,created_at)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS call_participants (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    call_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    participant_status TEXT NOT NULL,
+                    joined_at INTEGER,
+                    left_at INTEGER,
+                    audio_enabled INTEGER NOT NULL,
+                    video_enabled INTEGER NOT NULL,
+                    connection_state TEXT NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    FOREIGN KEY(call_id) REFERENCES calls(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_call_participants_call_id_participant_status ON call_participants(call_id,participant_status)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_call_participants_user_id_participant_status_created_at ON call_participants(user_id,participant_status,created_at)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_call_participants_call_id_user_id ON call_participants(call_id,user_id)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS call_events (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    call_id TEXT NOT NULL,
+                    actor_id TEXT,
+                    event_type TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL DEFAULT '{}',
+                    created_at INTEGER NOT NULL,
+                    FOREIGN KEY(call_id) REFERENCES calls(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_call_events_call_id_created_at ON call_events(call_id,created_at)")
+            }
+        }
         @Volatile private var instance: TapChatDatabase? = null
         fun getInstance(context: Context): TapChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, TapChatDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build().also { instance = it }
         }
     }
