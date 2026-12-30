@@ -24,8 +24,8 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_uploads WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
     suspend fun getUploadsForMessage(messageId: UUID): List<MediaUploadEntity>
 
-    @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','UPLOADED') ORDER BY created_at LIMIT 100")
-    suspend fun getRecoverableUploads(): List<MediaUploadEntity>
+    @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','UPLOADED') AND updated_at <= :cutoff ORDER BY created_at LIMIT 100")
+    suspend fun getRecoverableUploads(cutoff: Long): List<MediaUploadEntity>
 
     @Query("SELECT * FROM media_uploads WHERE status != 'SENT' AND updated_at <= :cutoff LIMIT 100")
     suspend fun getStaleUploads(cutoff: Long): List<MediaUploadEntity>
@@ -54,8 +54,8 @@ interface MediaTransferDao {
     @Query("UPDATE media_downloads SET destination_path = COALESCE(:destinationPath, destination_path), status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
     suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null, destinationPath: String? = null)
 
-    @Query("SELECT * FROM media_downloads WHERE status IN ('QUEUED','DOWNLOADING') ORDER BY updated_at LIMIT 100")
-    suspend fun getRecoverableDownloads(): List<MediaDownloadEntity>
+    @Query("SELECT * FROM media_downloads WHERE status IN ('QUEUED','DOWNLOADING') AND updated_at <= :cutoff ORDER BY updated_at LIMIT 100")
+    suspend fun getRecoverableDownloads(cutoff: Long): List<MediaDownloadEntity>
 
     @Query("DELETE FROM media_downloads WHERE attachment_id = :attachmentId")
     suspend fun deleteDownload(attachmentId: UUID)
