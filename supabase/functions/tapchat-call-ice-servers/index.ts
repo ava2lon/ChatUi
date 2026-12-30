@@ -52,6 +52,10 @@ Deno.serve(async (request) => {
     .maybeSingle();
   if (!participant) return respond(403, { error: "active_call_participant_required" });
 
+  if (!turnUrls.length || !turnSecret) {
+    return respond(503, { error: "turn_service_not_configured" });
+  }
+
   const iceServers: Record<string, unknown>[] = [];
   if (stunUrls.length) iceServers.push({ urls: stunUrls });
   if (turnUrls.length && turnSecret) {
