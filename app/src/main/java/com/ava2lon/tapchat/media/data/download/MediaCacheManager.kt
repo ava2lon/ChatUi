@@ -18,15 +18,18 @@ class MediaCacheManager @Inject constructor(
     private val attachments: MediaAttachmentDao
 ) {
     private val lock = Any()
-    private val leasedAttachments = mutableSetOf<UUID>()
+    private val leaseCounts = mutableMapOf<UUID, Int>()
 
     /** Keeps a downloaded file out of eviction while a long-lived consumer has it loaded. */
     fun acquire(attachmentId: UUID) {
-        synchronized(lock) { leasedAttachments += attachmentId }
+        synchronized(lock) { leaseCounts[attachmentId] = (leaseCounts[attachmentId] ?: 0) + 1 }
     }
 
     fun release(attachmentId: UUID) {
-        synchronized(lock) { leasedAttachments -= attachmentId }
+        synchronized(lock) {
+            val remaining = (leaseCounts[attachmentId] ?: 0) - 1
+            if (remaining <= 0) leaseCounts.remove(attachmentId) else leaseCounts[attachmentId] = remaining
+        }
     }
 
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
@@ -46,7 +49,7 @@ class MediaCacheManager @Inject constructor(
             // Lease acquisition uses the same monitor, preventing a player from
             // acquiring the file between the final lease check and deletion.
             val deleted = synchronized(lock) {
-                if (entry.attachment_id in leasedAttachments) false else file.delete()
+                if (leaseCounts.containsKey(entry.attachment_id)) false else file.delete()
             }
             if (deleted) {
                 transfers.deleteDownload(entry.attachment_id)
