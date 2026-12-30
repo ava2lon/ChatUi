@@ -234,6 +234,8 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun onMediaPickerError(message: String) { error.value = message }
+
     fun onMediaSelected(items: List<MediaSelection>) {
         if (items.isEmpty()) return
         val combined = (selectedMedia.value + items).distinctBy { it.sourceUri }
