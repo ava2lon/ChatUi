@@ -34,7 +34,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
-async function broadcast(admin: SupabaseClient, topic: string, event: string, payload: Record<string, unknown>) {
+async function broadcast(admin: SupabaseClient<any, any, any, any, any>, topic: string, event: string, payload: Record<string, unknown>) {
   const channel = admin.channel(topic, { config: { private: true } });
   try {
     const result = await channel.httpSend(event, payload);
