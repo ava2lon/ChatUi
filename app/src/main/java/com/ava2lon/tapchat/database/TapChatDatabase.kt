@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserProfile::class, AttachmentMetadata::class, MessageReceiptEntity::class,
         MessageReactionEntity::class, MediaUploadEntity::class, MediaDownloadEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(TapChatTypeConverters::class)
@@ -146,10 +146,19 @@ abstract class TapChatDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE message_attachments ADD COLUMN thumbnail_local_path TEXT")
             }
         }
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Legacy rows are deliberately assigned a zero UUID sentinel. They
+                // must be re-enqueued under an authenticated account before reuse.
+                db.execSQL("ALTER TABLE media_downloads ADD COLUMN account_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_downloads_account_id ON media_downloads(account_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_downloads_account_id_status_updated_at ON media_downloads(account_id,status,updated_at)")
+            }
+        }
         @Volatile private var instance: TapChatDatabase? = null
         fun getInstance(context: Context): TapChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, TapChatDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }
