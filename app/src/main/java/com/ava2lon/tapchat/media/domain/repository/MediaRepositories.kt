@@ -11,6 +11,7 @@ import java.util.UUID
 
 interface MediaRepository {
     fun observeAttachments(messageId: UUID): Flow<List<MediaAttachment>>
+    suspend fun syncAttachments(messageIds: List<UUID>)
     suspend fun stageAttachment(
         conversationId: UUID,
         messageId: UUID,
