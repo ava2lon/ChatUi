@@ -60,7 +60,7 @@ async function broadcast(
   const channel = admin.channel(topic, { config: { private: true } });
   try {
     const result = await channel.httpSend(event, payload);
-    if (result !== "ok") throw new Error("realtime_delivery_failed");
+    if (!result.success) throw new Error("realtime_delivery_failed");
   } finally {
     await admin.removeChannel(channel);
   }
