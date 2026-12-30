@@ -19,6 +19,7 @@ class MediaCacheManager @Inject constructor(
 ) {
     private val lock = Any()
     private val leaseCounts = mutableMapOf<UUID, Int>()
+    private val pendingDeletes = mutableMapOf<UUID, List<File>>()
 
     /** Keeps a downloaded file out of eviction while a long-lived consumer has it loaded. */
     fun acquire(attachmentId: UUID) {
@@ -28,9 +29,43 @@ class MediaCacheManager @Inject constructor(
     fun release(attachmentId: UUID) {
         synchronized(lock) {
             val remaining = (leaseCounts[attachmentId] ?: 0) - 1
-            if (remaining <= 0) leaseCounts.remove(attachmentId) else leaseCounts[attachmentId] = remaining
+            if (remaining <= 0) {
+                leaseCounts.remove(attachmentId)
+                pendingDeletes.remove(attachmentId).orEmpty().forEach { it.delete() }
+            } else {
+                leaseCounts[attachmentId] = remaining
+            }
         }
     }
+
+    /**
+     * Removes app-private staged/cache files after a message is deleted.
+     * Active playback/view leases defer physical deletion until the last release.
+     * Isolated document share copies are intentionally left to their 30-day cleanup.
+     */
+    suspend fun removeAttachmentFiles(attachment: com.ava2lon.tapchat.media.domain.model.MediaAttachment) =
+        withContext(Dispatchers.IO) {
+            val roots = listOf(
+                File(context.filesDir, "media/cache").canonicalFile,
+                File(context.filesDir, "media/staging").canonicalFile
+            )
+            val candidates = listOfNotNull(attachment.localPath, attachment.thumbnailLocalPath)
+                .distinct()
+                .mapNotNull { raw ->
+                    runCatching { File(raw).canonicalFile }.getOrNull()?.takeIf { file ->
+                        roots.any { root ->
+                            file.canonicalPath.startsWith(root.canonicalPath + File.separator)
+                        } && file.isFile
+                    }
+                }
+            synchronized(lock) {
+                if (leaseCounts.containsKey(attachment.id)) {
+                    pendingDeletes[attachment.id] = (pendingDeletes[attachment.id].orEmpty() + candidates).distinct()
+                } else {
+                    candidates.forEach { it.delete() }
+                }
+            }
+        }
 
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
         val entries = transfers.getCacheEntries()
