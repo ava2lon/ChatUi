@@ -109,15 +109,37 @@ security definer
 set search_path = ''
 as $function$
 declare
+    v_bucket text;
+    v_path text;
     v_deleted integer;
 begin
     if auth.uid() is null then
         raise exception 'Authentication required' using errcode = '28000';
     end if;
-    delete from public.media_object_cleanup_queue q
+
+    -- Completion is acknowledged only after Storage confirms that the exact
+    -- queued object no longer exists. This also safely handles Storage DELETE
+    -- returning a not-found error after an earlier successful deletion.
+    select q.bucket_id, q.object_path into v_bucket, v_path
+    from public.media_object_cleanup_queue q
     where q.id = p_cleanup_id
       and q.uploader_id = auth.uid()
-      and q.lease_expires_at > now();
+      and q.lease_expires_at > now()
+    for update;
+
+    if v_path is null then
+        return false;
+    end if;
+
+    if exists (
+        select 1 from storage.objects o
+        where o.bucket_id = v_bucket and o.name = v_path
+    ) then
+        return false;
+    end if;
+
+    delete from public.media_object_cleanup_queue q
+    where q.id = p_cleanup_id and q.uploader_id = auth.uid();
     get diagnostics v_deleted = row_count;
     return v_deleted = 1;
 end;
