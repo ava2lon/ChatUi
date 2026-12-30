@@ -1,24 +1,19 @@
 # WebRTC architecture
 
-## Direct calls
-One-to-one voice and video use one managed PeerConnection per active call. The WebRTC engine owns the factory, EGL context, audio device module, camera capturer, local tracks, renderers and peer connection. The engine is application-scoped; per-call resources are released when the call reaches a terminal state.
+## Direct 1:1 calls
+The Android implementation owns one PeerConnection per call ID, one shared PeerConnectionFactory/EGL context, audio tracks, optional camera capturer/video track and the call-scoped resources. PeerConnections are closed and disposed when the call ends. Camera initialization is attempted only for video calls; camera failure emits an audio-only fallback event.
 
-Supabase Realtime is signaling only. It carries lifecycle messages and ephemeral SDP/ICE payloads on private call topics after a trusted Edge Function validates the authenticated sender, call membership, event type and call state. The function broadcasts with persistence disabled. SDP and ICE are never written to Postgres history or logs.
+ICE server configuration is requested from `tapchat-call-ice-servers`. The endpoint verifies the caller's active participant status and returns STUN/TURN URLs with short-lived Coturn REST credentials. It fails closed if no ICE server configuration exists.
 
-ICE server configuration comes from a trusted backend. STUN-only operation is a development fallback, not a production connectivity guarantee. Production calls require short-lived TURN credentials and relay fallback.
+SDP and ICE are sent through `tapchat-call-signaling`. The server derives the sender from the Supabase JWT, checks participant/call status, allocates a per-device sequence, rejects replayed event IDs and broadcasts ephemeral payloads on `call:<uuid>`. Realtime is never used for audio/video media.
+
+The client queues remote ICE candidates received before the remote SDP is installed and ignores repeated or stale sequence values per sender device. ICE restart creates a restart offer. Connection state is reported separately from call state; the backend marks a direct call connected only after both participants report media connectivity.
 
 ## Group calls
-Group calls use LiveKit SFU. Each publisher sends one encoded media stream to the SFU; the SFU forwards selected tracks to subscribers. This avoids the upload fan-out and CPU/bandwidth growth of a full peer mesh.
+Group calls use LiveKit SFU. `tapchat-group-call-token` checks the authenticated user is an accepted participant of an active group call before issuing a short-lived room token. The Android LiveKit room integration and production SFU deployment still require completion and verification. Do not present group calls as connected before actual room and media-track connection.
 
-Supabase remains authoritative for conversation membership, invitations, call history and app-level lifecycle. A trusted backend issues short-lived LiveKit participant tokens only after checking current conversation membership, call status, privacy settings and block relationships. LiveKit handles the SFU's internal media signaling and reconnection.
-
-## Resource ownership
-- Exactly one direct-call peer connection per call session.
-- Camera capturer starts only after camera permission and explicit video-call acceptance.
-- Audio-only fallback is available if camera initialization fails.
-- Local and remote renderers are attached/detached with Compose lifecycle.
-- ICE restart and bounded reconnection are state-machine transitions, not unbounded retries.
-- Terminal state cancels signaling subscriptions and releases peer connection, capturer, tracks, sources, EGL/renderers and audio resources.
-
-## Encryption
-WebRTC uses DTLS-SRTP for transport protection. This is not an E2EE claim. No custom cryptography or key exchange is introduced. Group media passes through the SFU; end-to-end media encryption requires a separately audited key-management design.
+## Security and operations
+- No static TURN credentials or LiveKit secrets in Android.
+- No SDP/ICE persistence or payload logging.
+- ICE relay and SFU traffic costs are usage-based.
+- DTLS-SRTP protects WebRTC transport; this is not a verified end-to-end encryption design.
