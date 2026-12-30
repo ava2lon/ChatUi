@@ -97,7 +97,7 @@ select public.report_call_connection_state(current_setting('test.direct_call_id'
 select is((select status from public.calls where id=current_setting('test.direct_call_id')::uuid), 'connecting', 'one connected peer does not mark the call connected');
 select public.set_call_media_state(current_setting('test.direct_call_id')::uuid,false,false,'40000000-0000-4000-8000-000000000003');
 select ok((select audio_enabled=false and video_enabled=false from public.call_participants where call_id=current_setting('test.direct_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000001'), 'media controls persist only the caller participant state');
-select throws_ok($select public.set_call_media_state(current_setting('test.direct_call_id')::uuid,false,true,'40000000-0000-4000-8000-000000000005')$,'22023',null,'voice calls cannot enable camera tracks');
+select throws_ok($$select public.set_call_media_state(current_setting('test.direct_call_id')::uuid,false,true,'40000000-0000-4000-8000-000000000005')$$,'22023',null,'voice calls cannot enable camera tracks');
 reset role;
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
