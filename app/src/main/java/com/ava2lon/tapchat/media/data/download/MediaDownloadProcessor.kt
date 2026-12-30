@@ -84,6 +84,11 @@ class MediaDownloadProcessor @Inject constructor(
                 thumbnailDestination.delete()
                 check(thumbnailPartial.renameTo(thumbnailDestination)) { "Unable to finalize downloaded video thumbnail." }
             }
+            // Persist usable attachment paths before publishing the durable AVAILABLE
+            // transfer state. If the process dies between these writes, recovery sees
+            // DOWNLOADING and safely retries; it can never observe AVAILABLE with a
+            // stale/null attachment path.
+            mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath, thumbnailDestination?.absolutePath)
             transfers.updateDownload(
                 attachmentId = attachmentId,
                 status = MediaTransferState.AVAILABLE.name,
@@ -91,7 +96,6 @@ class MediaDownloadProcessor @Inject constructor(
                 updatedAt = System.currentTimeMillis(),
                 destinationPath = destination.absolutePath
             )
-            mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath, thumbnailDestination?.absolutePath)
             cacheManager.evictIfNeeded(attachmentId)
         } catch (cancelled: CancellationException) {
             partial.delete()
