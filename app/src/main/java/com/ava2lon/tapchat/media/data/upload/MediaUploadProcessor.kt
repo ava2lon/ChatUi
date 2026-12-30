@@ -177,6 +177,7 @@ class MediaUploadProcessor @Inject constructor(
     }
 
     suspend fun recoverInterruptedUploads() {
+        val currentUserId = remote.currentUserId() ?: return
         val cutoff = System.currentTimeMillis() - RECOVERY_STALE_AGE_MS
         transfers.getRecoverableUploads(cutoff)
             .map { it.message_id }
@@ -188,8 +189,10 @@ class MediaUploadProcessor @Inject constructor(
                         MediaTransferState.QUEUED.name,
                         MediaTransferState.UPLOADING.name,
                         MediaTransferState.UPLOADED.name
-                    )
+                    ) && attachments.getById(it.attachment_id)?.uploader_id == currentUserId
                 }
+                // Jobs owned by another account remain untouched until that account
+                // signs in; the current account must not mutate their local state.
                 if (resumable) processMessage(messageId)
             }
     }
