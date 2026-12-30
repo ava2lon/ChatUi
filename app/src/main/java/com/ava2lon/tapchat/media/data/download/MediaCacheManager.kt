@@ -47,14 +47,17 @@ class MediaCacheManager @Inject constructor(
      */
     suspend fun removeAttachmentFiles(attachment: com.ava2lon.tapchat.media.domain.model.MediaAttachment) =
         withContext(Dispatchers.IO) {
-            val roots = listOf(
-                File(context.filesDir, "media/cache").canonicalFile,
-                File(context.filesDir, "media/staging").canonicalFile
-            )
+            val accountId = remote.currentUserId() ?: return@withContext
+            val roots = buildList {
+                add(File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile)
+                if (attachment.uploaderId == accountId) {
+                    add(File(context.filesDir, "media/staging").canonicalFile)
+                }
+            }
             val candidates = (listOfNotNull(attachment.localPath, attachment.thumbnailLocalPath) +
                 // A download worker may have created a partial file before the
                 // attachment's final localPath was committed to Room.
-                File(roots.first().path).listFiles().orEmpty()
+                roots.first().listFiles().orEmpty()
                     .filter { it.name.startsWith("${attachment.id}.") && it.name.endsWith(".part") }
                     .map { it.absolutePath })
                 .distinct()
