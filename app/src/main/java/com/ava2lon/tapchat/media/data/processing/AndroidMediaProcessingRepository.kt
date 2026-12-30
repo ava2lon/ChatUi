@@ -151,7 +151,6 @@ class AndroidMediaProcessingRepository @Inject constructor(
     private fun copyUriToPrivateFile(source: String, prefix: String): File {
         val directory = File(context.filesDir, "media/staging").apply { mkdirs() }
         val target = File(directory, "$prefix-${UUID.randomUUID()}.bin")
-        val digest = MessageDigest.getInstance("SHA-256")
         var copied = 0L
         try {
             resolver.openInputStream(Uri.parse(source))?.use { input ->
@@ -162,7 +161,6 @@ class AndroidMediaProcessingRepository @Inject constructor(
                         if (read < 0) break
                         copied += read
                         require(copied <= MediaValidationPolicy.MAX_DOCUMENT_BYTES) { "File exceeds the 50 MiB upload limit." }
-                        digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
                     }
                     output.fd.sync()
@@ -254,5 +252,5 @@ class AndroidMediaProcessingRepository @Inject constructor(
     }
 
     private fun safeDisplayName(value: String): String =
-        value.substringAfterLast('/').substringAfterLast('\\\\').take(255).ifBlank { "attachment" }
+        value.substringAfterLast('/').substringAfterLast('\\').take(255).ifBlank { "attachment" }
 }
