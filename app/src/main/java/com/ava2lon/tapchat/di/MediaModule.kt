@@ -1,0 +1,35 @@
+package com.ava2lon.tapchat.di
+
+import com.ava2lon.tapchat.media.data.processing.AndroidMediaProcessingRepository
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
+import com.ava2lon.tapchat.media.data.remote.SupabaseMediaRemoteDataSource
+import com.ava2lon.tapchat.media.data.repository.MediaRepositoryImpl
+import com.ava2lon.tapchat.media.domain.repository.MediaProcessingRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class MediaModule {
+    @Binds
+    @Singleton
+    abstract fun bindMediaProcessingRepository(
+        implementation: AndroidMediaProcessingRepository
+    ): MediaProcessingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMediaRemoteDataSource(
+        implementation: SupabaseMediaRemoteDataSource
+    ): MediaRemoteDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindMediaRepository(
+        implementation: MediaRepositoryImpl
+    ): MediaRepository
+}
