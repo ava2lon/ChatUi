@@ -39,7 +39,7 @@ class CallHistoryRepositoryImpl @Inject constructor(
     override fun observeHistory(limit: Int): Flow<List<Call>> {
         require(limit in 1..500)
         return accountIdFlow().flatMapLatest { accountId ->
-            callDao.observeHistory(accountId, limit).map { rows -> rows.map(CallEntity::toDomain) }
+            callDao.observeHistory(accountId, limit).map { rows -> rows.map { it.toDomain() } }
         }
     }
 
