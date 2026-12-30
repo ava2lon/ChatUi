@@ -7,11 +7,13 @@ import com.ava2lon.tapchat.media.data.repository.MediaRepositoryImpl
 import com.ava2lon.tapchat.media.data.upload.MediaUploadRepositoryImpl
 import com.ava2lon.tapchat.media.data.download.MediaDownloadRepositoryImpl
 import com.ava2lon.tapchat.media.data.playback.MediaPlaybackRepositoryImpl
+import com.ava2lon.tapchat.media.data.recording.VoiceRecordingRepositoryImpl
 import com.ava2lon.tapchat.media.domain.repository.MediaProcessingRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaDownloadRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaPlaybackRepository
+import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -44,6 +46,10 @@ abstract class MediaModule {
     @Binds
     @Singleton
     abstract fun bindMediaPlaybackRepository(implementation: MediaPlaybackRepositoryImpl): MediaPlaybackRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindVoiceRecordingRepository(implementation: VoiceRecordingRepositoryImpl): VoiceRecordingRepository
 
     @Binds
     @Singleton
