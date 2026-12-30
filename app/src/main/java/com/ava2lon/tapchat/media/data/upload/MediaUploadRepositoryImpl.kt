@@ -8,6 +8,8 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ava2lon.tapchat.database.MediaAttachmentDao
@@ -37,6 +39,21 @@ class MediaUploadRepositoryImpl @Inject constructor(
     private val remote: MediaRemoteDataSource
 ) : MediaUploadRepository {
     private val workManager = WorkManager.getInstance(context)
+
+    init {
+        val cleanup = PeriodicWorkRequestBuilder<MediaUploadCleanupWorker>(6, TimeUnit.HOURS)
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .build()
+        workManager.enqueueUniquePeriodicWork(
+            CLEANUP_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            cleanup
+        )
+    }
 
     override fun observeProgress(attachmentId: UUID): Flow<MediaTransferProgress> =
         transfers.observeUploadForAttachment(attachmentId).map { row ->
@@ -96,6 +113,7 @@ class MediaUploadRepositoryImpl @Inject constructor(
     companion object {
         const val KEY_MESSAGE_ID = "message_id"
         private const val UNIQUE_WORK_PREFIX = "tapchat-media-upload-"
+        private const val CLEANUP_WORK_NAME = "tapchat-media-upload-cleanup"
     }
 }
 
@@ -142,5 +160,30 @@ class MediaUploadWorker(
 
     private companion object {
         const val MAX_ATTEMPTS = 12
+    }
+}
+
+
+/**
+ * Periodically cancels abandoned upload reservations. Server authorization and
+ * Storage RLS remain authoritative; finalized objects cannot be deleted here.
+ */
+class MediaUploadCleanupWorker(
+    context: Context,
+    parameters: WorkerParameters
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val processor = EntryPointAccessors.fromApplication(
+            applicationContext,
+            MediaUploadWorkerEntryPoint::class.java
+        ).processor()
+        return try {
+            processor.cleanupStaleUploads()
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Result.retry()
+        }
     }
 }
