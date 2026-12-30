@@ -1,5 +1,6 @@
 package com.ava2lon.tapchat.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -28,8 +29,8 @@ data class MediaUploadEntity(
     val storage_path: String?,
     val status: String,
     val bytes_total: Long,
-    val bytes_uploaded: Long = 0L,
-    val attempt_count: Int = 0,
+    @ColumnInfo(defaultValue = "0") val bytes_uploaded: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val attempt_count: Int = 0,
     val last_error: String? = null,
     val created_at: Long,
     val updated_at: Long
@@ -52,8 +53,8 @@ data class MediaDownloadEntity(
     val destination_path: String?,
     val status: String,
     val bytes_total: Long,
-    val bytes_downloaded: Long = 0L,
-    val attempt_count: Int = 0,
+    @ColumnInfo(defaultValue = "0") val bytes_downloaded: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val attempt_count: Int = 0,
     val last_error: String? = null,
     val updated_at: Long
 )
