@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 set search_path=public,extensions;
 begin;
-select plan(25);
+select plan(28);
 
 select has_table('public','message_attachments','attachment metadata table exists');
 select has_table('public','media_uploads','upload reservation table exists');
