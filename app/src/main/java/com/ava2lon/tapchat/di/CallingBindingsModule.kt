@@ -1,11 +1,13 @@
 package com.ava2lon.tapchat.di
 
 import com.ava2lon.tapchat.calling.audio.AndroidCallAudioRouteRepository
+import com.ava2lon.tapchat.calling.media.AndroidCallMediaRepository
 import com.ava2lon.tapchat.calling.data.local.CallHistoryRepositoryImpl
 import com.ava2lon.tapchat.calling.data.remote.SupabaseCallRepository
 import com.ava2lon.tapchat.calling.data.remote.SupabaseCallSignalingRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallAudioRouteRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallHistoryRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallMediaRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallSignalingRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
@@ -26,6 +28,10 @@ abstract class CallingBindingsModule {
     @Binds
     @Singleton
     abstract fun bindCallAudioRouteRepository(implementation: AndroidCallAudioRouteRepository): CallAudioRouteRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCallMediaRepository(implementation: AndroidCallMediaRepository): CallMediaRepository
 
     @Binds
     @Singleton
