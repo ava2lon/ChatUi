@@ -51,6 +51,8 @@ import java.util.concurrent.ConcurrentHashMap
  * through the authenticated CallSignalingRepository; media never traverses Supabase.
  */
 @Singleton
+private const val MAX_SEEN_SIGNAL_IDS = 4096
+
 class WebRtcRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val signaling: CallSignalingRepository,
@@ -282,9 +284,15 @@ class WebRtcRepositoryImpl @Inject constructor(
         if (signal.callId != session.callId) return
         val currentUserId = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
         if (currentUserId != null && signal.actorId.toString() == currentUserId) return
+        if (!session.seenEventIds.add(signal.eventId)) return
+        if (session.seenEventIds.size > MAX_SEEN_SIGNAL_IDS) {
+            session.seenEventIds.remove(session.seenEventIds.first())
+        }
         val sequenceKey = "${signal.actorId}:${signal.deviceId}"
-        if (signal.sequence <= (session.lastSequenceByDevice[sequenceKey] ?: 0L)) return
-        session.lastSequenceByDevice[sequenceKey] = signal.sequence
+        session.lastSequenceByDevice[sequenceKey] = maxOf(
+            session.lastSequenceByDevice[sequenceKey] ?: 0L,
+            signal.sequence
+        )
         when (signal.type) {
             CallSignalType.SDP_OFFER -> signal.sdp?.let { acceptOffer(session.callId, it) }
             CallSignalType.SDP_ANSWER -> signal.sdp?.let { acceptAnswer(session.callId, it) }
@@ -365,5 +373,6 @@ class WebRtcRepositoryImpl @Inject constructor(
         var remoteDescriptionSet: Boolean = false
         val pendingCandidates = mutableListOf<IceCandidate>()
         val lastSequenceByDevice = mutableMapOf<String, Long>()
+        val seenEventIds = linkedSetOf<UUID>()
     }
 }
