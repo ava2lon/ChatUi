@@ -1,7 +1,9 @@
 package com.ava2lon.tapchat.di
 
+import com.ava2lon.tapchat.calling.data.local.CallHistoryRepositoryImpl
 import com.ava2lon.tapchat.calling.data.remote.SupabaseCallRepository
 import com.ava2lon.tapchat.calling.data.remote.SupabaseCallSignalingRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallHistoryRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallSignalingRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
@@ -18,6 +20,10 @@ abstract class CallingBindingsModule {
     @Binds
     @Singleton
     abstract fun bindCallRepository(implementation: SupabaseCallRepository): CallRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCallHistoryRepository(implementation: CallHistoryRepositoryImpl): CallHistoryRepository
 
     @Binds
     @Singleton
