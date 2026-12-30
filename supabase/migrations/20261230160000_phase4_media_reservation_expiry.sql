@@ -84,11 +84,12 @@ begin
             on conflict (bucket_id, object_path) do nothing;
         end if;
 
-        if v_upload.upload_status = 'reserved' then
-            update public.media_uploads
-            set upload_status = 'expired', updated_at = now(), expires_at = now()
-            where id = v_upload.id and upload_status = 'reserved';
-        end if;
+        -- Move both expired reservations and aged cancellations out of the
+        -- candidate set so the same rows cannot starve later cleanup batches.
+        update public.media_uploads
+        set upload_status = 'expired', updated_at = now(), expires_at = now()
+        where id = v_upload.id
+          and upload_status in ('reserved', 'cancelled');
 
         v_processed := v_processed + 1;
     end loop;
