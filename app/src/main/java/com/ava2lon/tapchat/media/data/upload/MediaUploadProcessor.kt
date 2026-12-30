@@ -142,7 +142,7 @@ class MediaUploadProcessor @Inject constructor(
                 )
                 attachments.updateTransferState(attachment.id, MediaTransferState.UPLOADED.name, storagePath)
             }
-                ensureUploadActive(messageId, operation.operation_id)
+                ensureUploadActive(messageId, operation.operation_id, expectedAccountId)
                 val thumbnailStoragePath = reservation.thumbnailStoragePath
                 if (!reservation.isFinalized && thumbnailStoragePath != null) {
                     val file = thumbnailFile
