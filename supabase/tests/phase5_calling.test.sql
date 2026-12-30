@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 begin;
-select plan(61);
+select plan(72);
 
 select has_table('public', 'calls', 'calls table exists');
 select has_table('public', 'call_participants', 'call participants table exists');
@@ -208,6 +208,19 @@ reset role;
 select is((select status from public.calls where id=current_setting('test.expired_call_id')::uuid), 'missed', 'expired direct call becomes missed');
 select is((select participant_status from public.call_participants where call_id=current_setting('test.expired_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000002'), 'missed', 'unanswered invitee is marked missed');
 select is((select participant_status from public.call_participants where call_id=current_setting('test.expired_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000001'), 'left', 'initiator is closed after a missed call');
+
+select has_table('public', 'call_notification_outbox', 'call notification outbox table exists');
+select has_function('public', 'claim_call_notifications_service', array['integer'], 'trusted outbox claim function exists');
+select has_function('public', 'complete_call_notification_service', array['uuid'], 'trusted outbox completion function exists');
+select has_function('public', 'verify_call_maintenance_cron_secret', array['text'], 'maintenance secret verifier exists');
+select ok((select relrowsecurity from pg_class where oid='public.call_notification_outbox'::regclass), 'notification outbox has RLS enabled');
+select ok(not has_table_privilege('authenticated','public.call_notification_outbox','SELECT'), 'authenticated users cannot read notification outbox');
+select is((select count(*)::integer from public.call_notification_outbox where call_id=current_setting('test.expired_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000002' and notification_type='missed_call'),1,'expired invite enqueues exactly one missed-call notification');
+select is((select count(*)::integer from public.claim_call_notifications_service(25)),1,'trusted worker claims missed-call notification');
+select is((select status from public.call_notification_outbox where call_id=current_setting('test.expired_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000002'),'processing','claimed notification is leased for delivery');
+select is(public.complete_call_notification_service((select id from public.call_notification_outbox where call_id=current_setting('test.expired_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000002')),true,'trusted worker can complete delivery');
+select is((select status from public.call_notification_outbox where call_id=current_setting('test.expired_call_id')::uuid and user_id='10000000-0000-4000-8000-000000000002'),'sent','completed notification is marked sent');
+select ok(exists(select 1 from cron.job where jobname='tapchat-call-maintenance-every-minute' and active),'missed-call notification maintenance is scheduled');
 
 select throws_ok(
   format(
