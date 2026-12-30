@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -34,11 +34,11 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   return value as Record<string, unknown>;
 }
 
-async function broadcast(admin: ReturnType<typeof createClient>, topic: string, event: string, payload: Record<string, unknown>) {
+async function broadcast(admin: SupabaseClient, topic: string, event: string, payload: Record<string, unknown>) {
   const channel = admin.channel(topic, { config: { private: true } });
   try {
     const result = await channel.httpSend(event, payload);
-    if (result !== "ok") throw new Error("broadcast_failed");
+    if (!result.success) throw new Error("broadcast_failed");
   } finally {
     await admin.removeChannel(channel);
   }
