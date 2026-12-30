@@ -97,6 +97,11 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
  var viewingVideo by remember { mutableStateOf<MediaAttachment?>(null) }
  val context = LocalContext.current
  androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.pausePlayback() } }
+ androidx.compose.runtime.DisposableEffect(viewingImage?.id) {
+  val attachmentId = viewingImage?.id
+  if (attachmentId != null) viewModel.acquireMediaLease(attachmentId)
+  onDispose { if (attachmentId != null) viewModel.releaseMediaLease(attachmentId) }
+ }
  LaunchedEffect(state.messages.lastOrNull()?.messageId){if(state.messages.isNotEmpty())listState.animateScrollToItem(state.messages.lastIndex)}
  Column(modifier.fillMaxSize()){
   if(state.isGroup) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
