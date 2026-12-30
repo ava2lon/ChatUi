@@ -11,6 +11,7 @@ import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
 import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
+import com.ava2lon.tapchat.media.data.download.MediaCacheManager
 import com.ava2lon.tapchat.media.domain.model.AttachmentType
 import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
@@ -45,6 +46,7 @@ class ChatViewModel @Inject constructor(
     private val mediaDownloadRepository: MediaDownloadRepository,
     private val mediaPlaybackRepository: MediaPlaybackRepository,
     private val voiceRecordingRepository: VoiceRecordingRepository,
+    private val mediaCacheManager: MediaCacheManager,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
@@ -312,6 +314,9 @@ class ChatViewModel @Inject constructor(
         voiceStartJob = null
         viewModelScope.launch { voiceRecordingRepository.cancel() }
     }
+    fun acquireMediaLease(attachmentId: UUID) = mediaCacheManager.acquire(attachmentId)
+    fun releaseMediaLease(attachmentId: UUID) = mediaCacheManager.release(attachmentId)
+
     fun playAttachment(attachment: MediaAttachment) {
         val path = attachment.localPath ?: return
         viewModelScope.launch { runCatching { mediaPlaybackRepository.play(attachment.id, path) }.onFailure { error.value = it.message } }
