@@ -1,0 +1,211 @@
+package com.ava2lon.tapchat.media.data.download
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.ava2lon.tapchat.database.MediaAttachmentDao
+import com.ava2lon.tapchat.database.MediaDownloadEntity
+import com.ava2lon.tapchat.database.MediaTransferDao
+import com.ava2lon.tapchat.media.domain.model.AttachmentType
+import com.ava2lon.tapchat.media.domain.model.AutomaticDownloadPolicy
+import com.ava2lon.tapchat.media.domain.model.MediaDownloadPreferences
+import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
+import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import com.ava2lon.tapchat.media.domain.repository.MediaDownloadRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+
+@Singleton
+class MediaDownloadRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val attachments: MediaAttachmentDao,
+    private val transfers: MediaTransferDao
+) : MediaDownloadRepository {
+    private val workManager = WorkManager.getInstance(context)
+    private val preferencesStore = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
+    private val preferences = MutableStateFlow(readPreferences())
+
+    override fun download(attachmentId: UUID): Flow<MediaTransferProgress> = channelFlow {
+        enqueue(attachmentId, manual = true)
+        val observer = launch {
+            transfers.observeDownload(attachmentId).collect { row ->
+                if (row != null) {
+                    val state = runCatching { MediaTransferState.valueOf(row.status) }
+                        .getOrDefault(MediaTransferState.FAILED)
+                    send(MediaTransferProgress(attachmentId, row.bytes_downloaded, row.bytes_total, state))
+                    if (state in TERMINAL_STATES) close()
+                }
+            }
+        }
+        awaitClose { observer.cancel() }
+    }
+
+    override suspend fun enqueue(attachmentId: UUID, manual: Boolean) {
+        val attachment = attachments.getById(attachmentId) ?: return
+        val current = preferences.value
+        if (!manual && !shouldAutoDownload(attachment.type, attachment.size_bytes, current)) return
+        val networkType = if (!manual && current.policy == AutomaticDownloadPolicy.WIFI_ONLY) {
+            NetworkType.UNMETERED
+        } else {
+            NetworkType.CONNECTED
+        }
+        val destination = File(
+            File(context.filesDir, "media/cache").apply { mkdirs() },
+            "$attachmentId.${attachment.file_name.substringAfterLast('.', "bin").take(8)}"
+        )
+        val existing = transfers.getDownload(attachmentId)
+        transfers.upsertDownload(
+            MediaDownloadEntity(
+                attachment_id = attachmentId,
+                destination_path = existing?.destination_path ?: destination.absolutePath,
+                status = MediaTransferState.QUEUED.name,
+                bytes_total = attachment.size_bytes,
+                bytes_downloaded = existing?.bytes_downloaded ?: 0L,
+                attempt_count = existing?.attempt_count ?: 0,
+                updated_at = System.currentTimeMillis()
+            )
+        )
+        val constraints = Constraints.Builder().setRequiredNetworkType(networkType).build()
+        val request = OneTimeWorkRequestBuilder<MediaDownloadWorker>()
+            .setInputData(Data.Builder().putString(KEY_ATTACHMENT_ID, attachmentId.toString()).build())
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        workManager.enqueueUniqueWork(workName(attachmentId), ExistingWorkPolicy.KEEP, request)
+    }
+
+    override suspend fun cancel(attachmentId: UUID) {
+        workManager.cancelUniqueWork(workName(attachmentId))
+        val row = transfers.getDownload(attachmentId) ?: return
+        row.destination_path?.let { File(it + ".part").delete() }
+        transfers.updateDownload(
+            attachmentId,
+            MediaTransferState.CANCELLED.name,
+            row.bytes_downloaded,
+            System.currentTimeMillis(),
+            "Cancelled by user.",
+            row.destination_path
+        )
+    }
+
+    override suspend fun updatePreferences(preferences: MediaDownloadPreferences) {
+        this.preferences.value = preferences
+        preferencesStore.edit()
+            .putString(KEY_POLICY, preferences.policy.name)
+            .putBoolean(KEY_IMAGES, preferences.autoDownloadImages)
+            .putBoolean(KEY_VIDEOS, preferences.autoDownloadVideos)
+            .putBoolean(KEY_AUDIO, preferences.autoDownloadAudio)
+            .putBoolean(KEY_DOCUMENTS, preferences.autoDownloadDocuments)
+            .putLong(KEY_LARGE_THRESHOLD, preferences.largeFileThresholdBytes)
+            .apply()
+    }
+
+    override fun observePreferences(): Flow<MediaDownloadPreferences> = preferences
+
+    private fun shouldAutoDownload(
+        type: AttachmentType,
+        sizeBytes: Long,
+        value: MediaDownloadPreferences
+    ): Boolean {
+        if (value.policy == AutomaticDownloadPolicy.NEVER || sizeBytes > value.largeFileThresholdBytes) return false
+        return when (type) {
+            AttachmentType.IMAGE -> value.autoDownloadImages
+            AttachmentType.VIDEO -> value.autoDownloadVideos
+            AttachmentType.AUDIO, AttachmentType.VOICE -> value.autoDownloadAudio
+            AttachmentType.DOCUMENT -> value.autoDownloadDocuments
+        }
+    }
+
+    private fun readPreferences(): MediaDownloadPreferences {
+        val policy = runCatching {
+            AutomaticDownloadPolicy.valueOf(preferencesStore.getString(KEY_POLICY, null) ?: "")
+        }.getOrDefault(AutomaticDownloadPolicy.WIFI_ONLY)
+        return MediaDownloadPreferences(
+            policy = policy,
+            autoDownloadImages = preferencesStore.getBoolean(KEY_IMAGES, true),
+            autoDownloadVideos = preferencesStore.getBoolean(KEY_VIDEOS, false),
+            autoDownloadAudio = preferencesStore.getBoolean(KEY_AUDIO, true),
+            autoDownloadDocuments = preferencesStore.getBoolean(KEY_DOCUMENTS, false),
+            largeFileThresholdBytes = preferencesStore.getLong(KEY_LARGE_THRESHOLD, 10L * 1024L * 1024L)
+                .coerceIn(1L * 1024L * 1024L, 50L * 1024L * 1024L)
+        )
+    }
+
+    private fun workName(id: UUID) = "$UNIQUE_WORK_PREFIX$id"
+
+    companion object {
+        const val KEY_ATTACHMENT_ID = "attachment_id"
+        private const val PREFERENCES_FILE = "tapchat_media_download_preferences"
+        private const val UNIQUE_WORK_PREFIX = "tapchat-media-download-"
+        private const val KEY_POLICY = "policy"
+        private const val KEY_IMAGES = "images"
+        private const val KEY_VIDEOS = "videos"
+        private const val KEY_AUDIO = "audio"
+        private const val KEY_DOCUMENTS = "documents"
+        private const val KEY_LARGE_THRESHOLD = "large_threshold"
+        private val TERMINAL_STATES = setOf(
+            MediaTransferState.AVAILABLE,
+            MediaTransferState.FAILED,
+            MediaTransferState.CANCELLED
+        )
+    }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface MediaDownloadWorkerEntryPoint {
+    fun processor(): MediaDownloadProcessor
+}
+
+class MediaDownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val id = inputData.getString(MediaDownloadRepositoryImpl.KEY_ATTACHMENT_ID)
+            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?: return Result.failure()
+        val processor = EntryPointAccessors.fromApplication(
+            applicationContext,
+            MediaDownloadWorkerEntryPoint::class.java
+        ).processor()
+        return try {
+            processor.process(id)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val message = (error.message ?: "").lowercase()
+            val permanent = listOf("401", "403", "404", "413", "42501", "invalid attachment", "checksum verification")
+                .any(message::contains)
+            if (permanent || runAttemptCount >= MAX_ATTEMPTS - 1) {
+                processor.markFailed(id, error.message ?: "Media download failed.")
+                Result.failure()
+            } else {
+                Result.retry()
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 10
+    }
+}
