@@ -6,7 +6,6 @@ import com.ava2lon.tapchat.data.remote.BackendUnavailableException
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.database.AttachmentMetadata
 import com.ava2lon.tapchat.database.MediaAttachmentDao
-import com.ava2lon.tapchat.database.MediaDownloadEntity
 import com.ava2lon.tapchat.database.MediaTransferDao
 import com.ava2lon.tapchat.database.MediaUploadEntity
 import com.ava2lon.tapchat.database.TapChatDatabase
@@ -40,7 +39,7 @@ class MediaRepositoryImpl @Inject constructor(
 ) : MediaRepository {
 
     override fun observeAttachments(messageId: UUID): Flow<List<MediaAttachment>> =
-        attachments.observeForMessage(messageId).map { rows -> rows.map(AttachmentMetadata::toDomain) }
+        attachments.observeForMessage(messageId).map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun stageAttachment(
         conversationId: UUID,
@@ -55,11 +54,12 @@ class MediaRepositoryImpl @Inject constructor(
             val validation = if (selection.requestedType == AttachmentType.VOICE) {
                 MediaValidationPolicy.validateVoice(selection.copy(sizeBytes = inspected.sizeBytes), inspected.mimeType)
             } else {
-                MediaValidationPolicy.validate(selection.copy(sizeBytes = inspected.sizeBytes), inspected.mimeType)
+                MediaValidationPolicy.validateSource(selection.copy(sizeBytes = inspected.sizeBytes), inspected.mimeType)
             }
             require(validation.accepted) { validation.reason ?: "Unsupported media." }
             if (validation.attachmentType == AttachmentType.IMAGE) {
-                val output = File(context.filesDir, "media/staging/processed-${UUID.randomUUID()}.jpg")
+                val outputExtension = if (selection.declaredMimeType == "image/png") "png" else "jpg"
+                val output = File(context.filesDir, "media/staging/processed-${UUID.randomUUID()}.$outputExtension")
                 prepared = try {
                     processing.processImage(selection, output.absolutePath, maxDimensionPx = 2560, quality = 88)
                 } catch (firstError: Exception) {
