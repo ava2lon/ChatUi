@@ -63,7 +63,7 @@ create table if not exists public.media_uploads (
     uploader_id uuid not null references auth.users(id) on delete cascade,
     conversation_id uuid not null references public.conversations(id) on delete cascade,
     message_id uuid not null,
-    attachment_id uuid not null unique references public.message_attachments(id) on delete cascade deferrable initially deferred,
+    attachment_id uuid not null unique,
     attachment_type text not null check (attachment_type in ('IMAGE','VIDEO','AUDIO','VOICE','DOCUMENT')),
     storage_path text not null unique,
     original_filename text not null check (
@@ -227,8 +227,10 @@ begin
            or v_existing.original_filename is distinct from p_original_filename
            or v_existing.mime_type is distinct from p_mime_type
            or v_existing.file_size_bytes is distinct from p_file_size_bytes
-           or v_existing.storage_path is distinct from v_path then
-            raise exception 'Upload operation ID reused with different metadata' using errcode = 'P0001';
+           or v_existing.storage_path is distinct from v_path
+           or v_existing.upload_status not in ('reserved','finalized')
+           or (v_existing.upload_status = 'reserved' and v_existing.expires_at <= now()) then
+            raise exception 'Upload operation ID is expired or was reused with different metadata' using errcode = 'P0001';
         end if;
         return query select v_existing.attachment_id, v_existing.storage_path, v_existing.expires_at;
         return;
