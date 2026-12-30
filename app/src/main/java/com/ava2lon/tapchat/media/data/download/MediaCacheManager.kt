@@ -1,7 +1,9 @@
 package com.ava2lon.tapchat.media.data.download
 
+import android.content.Context
 import com.ava2lon.tapchat.database.MediaAttachmentDao
 import com.ava2lon.tapchat.database.MediaTransferDao
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
@@ -11,21 +13,45 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 class MediaCacheManager @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val transfers: MediaTransferDao,
     private val attachments: MediaAttachmentDao
 ) {
+    private val lock = Any()
+    private val leasedAttachments = mutableSetOf<UUID>()
+
+    /** Keeps a downloaded file out of eviction while a long-lived consumer has it loaded. */
+    fun acquire(attachmentId: UUID) {
+        synchronized(lock) { leasedAttachments += attachmentId }
+    }
+
+    fun release(attachmentId: UUID) {
+        synchronized(lock) { leasedAttachments -= attachmentId }
+    }
+
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
         val entries = transfers.getCacheEntries()
-        var cachedBytes = entries.sumOf { it.size_bytes }
+        var cachedBytes = entries.sumOf { it.size_bytes.coerceAtLeast(0L) }
         if (cachedBytes <= MAX_CACHE_BYTES) return@withContext
+
+        val cacheRoot = File(context.filesDir, "media/cache").canonicalFile
+        val cachePrefix = cacheRoot.canonicalPath + File.separator
         for (entry in entries) {
             if (cachedBytes <= MAX_CACHE_BYTES) break
             if (entry.attachment_id == protectedAttachmentId) continue
             val path = entry.destination_path ?: continue
-            if (File(path).delete()) {
+            val file = runCatching { File(path).canonicalFile }.getOrNull() ?: continue
+            if (!file.canonicalPath.startsWith(cachePrefix) || !file.isFile) continue
+
+            // Lease acquisition uses the same monitor, preventing a player from
+            // acquiring the file between the final lease check and deletion.
+            val deleted = synchronized(lock) {
+                if (entry.attachment_id in leasedAttachments) false else file.delete()
+            }
+            if (deleted) {
                 transfers.deleteDownload(entry.attachment_id)
                 attachments.clearDownloadedFile(entry.attachment_id)
-                cachedBytes -= entry.size_bytes
+                cachedBytes = (cachedBytes - entry.size_bytes).coerceAtLeast(0L)
             }
         }
     }
