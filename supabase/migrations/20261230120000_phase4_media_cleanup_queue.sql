@@ -164,7 +164,7 @@ begin
     set lease_expires_at = null,
         available_at = now() + least(
             interval '6 hours',
-            interval '30 seconds' * power(2::numeric, least(q.attempt_count, 10))
+            interval '30 seconds' * power(2::double precision, least(q.attempt_count, 10))
         ),
         last_error = left(coalesce(p_error, 'Storage deletion failed'), 500)
     where q.id = p_cleanup_id
