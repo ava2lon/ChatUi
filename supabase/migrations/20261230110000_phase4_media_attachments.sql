@@ -4,7 +4,8 @@ begin;
 
 -- Phase 2 helper functions are installed in this non-exposed schema.
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
 
 alter table public.messages
     drop constraint if exists messages_message_type_check;
