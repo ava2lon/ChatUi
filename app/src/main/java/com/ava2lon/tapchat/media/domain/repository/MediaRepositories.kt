@@ -31,6 +31,7 @@ interface MediaUploadRepository {
 
 interface MediaDownloadRepository {
     fun download(attachmentId: UUID): Flow<MediaTransferProgress>
+    suspend fun enqueue(attachmentId: UUID, manual: Boolean = true)
     suspend fun cancel(attachmentId: UUID)
     suspend fun updatePreferences(preferences: MediaDownloadPreferences)
     fun observePreferences(): Flow<MediaDownloadPreferences>
