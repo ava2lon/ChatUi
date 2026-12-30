@@ -47,7 +47,7 @@ create table if not exists public.message_attachments (
     ),
     constraint message_attachments_thumbnail_path_format check (
         thumbnail_storage_path is null
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
+        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif)$'
     )
 );
 
@@ -484,7 +484,7 @@ commit;
     ),
     constraint message_attachments_thumbnail_path_format check (
         thumbnail_storage_path is null
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
+        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif)$'
     )
 );
 
@@ -1324,7 +1324,7 @@ commit;
     ),
     constraint message_attachments_thumbnail_path_format check (
         thumbnail_storage_path is null
-        storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif|mp4|mov|webm|mp3|m4a|aac|ogg|wav|weba|pdf|txt|doc|docx|xls|xlsx|ppt|pptx|zip)$'
+        or thumbnail_storage_path ~* '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|gif)$'
     )
 );
 
