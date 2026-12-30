@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 begin;
-select plan(47);
+select plan(61);
 
 select has_table('public', 'calls', 'calls table exists');
 select has_table('public', 'call_participants', 'call participants table exists');
@@ -25,6 +25,16 @@ select ok(exists(select 1 from pg_policies where schemaname='realtime' and table
 select ok(exists(select 1 from pg_policies where schemaname='realtime' and tablename='messages' and policyname='TapChat users receive their private call invitations' and cmd='SELECT'), 'private user invitation receive policy exists');
 select ok(not exists(select 1 from pg_policies where schemaname='realtime' and tablename='messages' and cmd='INSERT' and policyname ilike '%call%'), 'clients cannot publish directly to call topics');
 select ok(exists(select 1 from cron.job where jobname='tapchat-call-expiry-every-minute' and schedule='* * * * *' and active), 'stale call expiry is scheduled every minute');
+select has_table('public', 'call_devices', 'temporary call device routing table exists');
+select has_table('public', 'call_signal_replay_guard', 'signaling replay guard table exists');
+select ok((select relrowsecurity from pg_class where oid = 'public.call_devices'::regclass), 'call devices has RLS enabled');
+select ok((select relrowsecurity from pg_class where oid = 'public.call_signal_replay_guard'::regclass), 'signal replay guard has RLS enabled');
+select ok(not has_table_privilege('authenticated', 'public.call_devices', 'SELECT'), 'clients cannot read transient call device routing');
+select ok(not has_table_privilege('authenticated', 'public.call_signal_replay_guard', 'INSERT'), 'clients cannot write replay guard rows');
+select has_function('public', 'authorize_call_signal_service', array['uuid','uuid','uuid','uuid','text'], 'trusted signaling authorization RPC exists');
+select ok(not has_function_privilege('authenticated', 'public.authorize_call_signal_service(uuid,uuid,uuid,uuid,text)', 'EXECUTE'), 'authenticated clients cannot bypass signaling Edge Function');
+select ok(has_function_privilege('service_role', 'public.authorize_call_signal_service(uuid,uuid,uuid,uuid,text)', 'EXECUTE'), 'service role can authorize signaling events');
+select ok(exists(select 1 from cron.job where jobname='tapchat-call-signal-cleanup-every-minute' and schedule='* * * * *' and active), 'expired signaling state is cleaned every minute');
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
@@ -93,6 +103,12 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002'
 set local role authenticated;
 select public.report_call_connection_state(current_setting('test.direct_call_id')::uuid,'connected','40000000-0000-4000-8000-000000000004');
 select is((select status from public.calls where id=current_setting('test.direct_call_id')::uuid), 'connected', 'direct call connects only after both peers report media connectivity');
+set local role service_role;
+select is(public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','sdp_offer'),1::bigint,'first signal receives sequence one');
+select is(public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','ice_candidate'),2::bigint,'next signal receives a strictly increasing sequence');
+select throws_ok($select public.authorize_call_signal_service(current_setting('test.direct_call_id')::uuid,'50000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','ice_candidate')$,'23505',null,'duplicate signal event ID is rejected');
+select ok(not exists(select 1 from information_schema.columns where table_schema='public' and table_name='call_signal_replay_guard' and column_name in ('sdp','candidate','payload')), 'replay guard stores no SDP or ICE payload');
+reset role;
 reset role;
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
