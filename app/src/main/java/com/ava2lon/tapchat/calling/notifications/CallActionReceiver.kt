@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.ava2lon.tapchat.MainActivity
-import com.ava2lon.tapchat.calling.domain.model.CallEndReason
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
 import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,8 +38,7 @@ class CallActionReceiver : BroadcastReceiver() {
                         callSessionCoordinator.endCall(callId)
                     }
                     ACTION_REJECT -> {
-                        notificationRepository.cancelCallNotification(callId)
-                        notificationRepository.cancelCallNotification(callId)
+                        callSessionCoordinator.rejectIncoming(callId)
                     }
                 }
             } finally {
