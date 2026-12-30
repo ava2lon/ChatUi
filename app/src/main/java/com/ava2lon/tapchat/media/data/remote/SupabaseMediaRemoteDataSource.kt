@@ -85,7 +85,11 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         ).decodeList<MediaUploadReservationDto>()
         val reservation = result.singleOrNull()
             ?: error("Supabase did not return a valid media upload reservation.")
-        return MediaUploadReservation(reservation.storagePath, reservation.thumbnailStoragePath)
+        return MediaUploadReservation(
+            storagePath = reservation.storagePath,
+            thumbnailStoragePath = reservation.thumbnailStoragePath,
+            isFinalized = reservation.uploadStatus == MediaTransferState.SENT.name
+        )
     }
 
     override fun upload(
@@ -250,6 +254,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         @SerialName("attachment_id") val attachmentId: String,
         @SerialName("storage_path") val storagePath: String,
         @SerialName("thumbnail_storage_path") val thumbnailStoragePath: String? = null,
+        @SerialName("upload_status") val uploadStatus: String,
         @SerialName("expires_at") val expiresAt: String
     )
 
