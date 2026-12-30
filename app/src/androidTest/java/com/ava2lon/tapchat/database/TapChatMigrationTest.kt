@@ -150,7 +150,8 @@ class TapChatMigrationTest {
                 TapChatDatabase.MIGRATION_2_3,
                 TapChatDatabase.MIGRATION_3_4,
                 TapChatDatabase.MIGRATION_4_5,
-                TapChatDatabase.MIGRATION_5_6
+                TapChatDatabase.MIGRATION_5_6,
+                TapChatDatabase.MIGRATION_6_7
             )
             .build()
         try {
