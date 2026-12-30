@@ -3,6 +3,8 @@ package com.ava2lon.tapchat.feature.auth
 import com.ava2lon.tapchat.MainDispatcherRule
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
+import com.ava2lon.tapchat.calling.notifications.PushTokenRegistrationCoordinator
+import org.mockito.kotlin.mock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -17,7 +19,7 @@ class AuthViewModelTest {
     fun restoresExistingAuthenticatedSession() = runTest {
         val userId = "a8a8eec5-bc45-4a62-8fb4-91d2f5d9e5d1"
         val repository = FakeAuthRepository(MutableStateFlow(AuthSessionState.SignedIn(userId)))
-        val viewModel = AuthViewModel(repository)
+        val viewModel = AuthViewModel(repository, mock<PushTokenRegistrationCoordinator>())
 
         advanceUntilIdle()
 
