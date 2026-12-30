@@ -14,6 +14,7 @@ class MessageLocalDataSource(private val dao:MessageDao){
  suspend fun getOlderMessages(id:UUID,cursorAt:Long,cursorId:UUID,limit:Int)=dao.getOlderThan(id,cursorAt,cursorId,limit).map(::toDomain)
  suspend fun updateStatus(id:UUID,status:String)=dao.updateStatus(id,status)
  suspend fun deleteById(id:UUID)=dao.deleteById(id)
+ suspend fun deleteByIds(ids:List<UUID>) { ids.distinct().chunked(500).forEach { dao.deleteByIds(it) } }
  suspend fun getConversationId(id:UUID)=dao.getConversationId(id)
  suspend fun failPendingMessages()=dao.failPendingMessages()
  suspend fun pendingMessages()=dao.getPendingMessages()
