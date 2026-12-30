@@ -211,6 +211,14 @@ class MediaUploadProcessor @Inject constructor(
         }
     }
 
+    suspend fun isOwnedByCurrentAccount(messageId: UUID): Boolean {
+        val currentUserId = remote.currentUserId() ?: return false
+        val operations = transfers.getUploadsForMessage(messageId)
+        return operations.isNotEmpty() && operations.all { operation ->
+            attachments.getById(operation.attachment_id)?.uploader_id == currentUserId
+        }
+    }
+
     suspend fun markFailed(messageId: UUID, reason: String) {
         // A permanent failure must not leave a live reservation or an orphaned
         // partially uploaded object. Cancellation is idempotent on the server;
