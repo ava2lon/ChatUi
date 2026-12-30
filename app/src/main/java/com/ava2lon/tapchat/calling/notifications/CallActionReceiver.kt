@@ -8,6 +8,7 @@ import com.ava2lon.tapchat.MainActivity
 import com.ava2lon.tapchat.calling.domain.model.CallEndReason
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallRepository
+import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.UUID
 import javax.inject.Inject
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class CallActionReceiver : BroadcastReceiver() {
     @Inject lateinit var callRepository: CallRepository
+    @Inject lateinit var callSessionCoordinator: CallSessionCoordinator
     @Inject lateinit var notificationRepository: CallNotificationRepository
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -29,7 +31,7 @@ class CallActionReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     ACTION_ACCEPT -> {
-                        callRepository.acceptCall(callId)
+                        callSessionCoordinator.acceptIncoming(callId)
                         notificationRepository.cancelCallNotification(callId)
                         val open = Intent(context, MainActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -38,7 +40,7 @@ class CallActionReceiver : BroadcastReceiver() {
                         ContextCompat.startActivity(context, open, null)
                     }
                     ACTION_REJECT -> {
-                        callRepository.rejectCall(callId, CallEndReason.DECLINED)
+                        callSessionCoordinator.rejectIncoming(callId)
                         notificationRepository.cancelCallNotification(callId)
                     }
                 }
