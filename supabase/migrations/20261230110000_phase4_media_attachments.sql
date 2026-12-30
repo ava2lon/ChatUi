@@ -148,12 +148,33 @@ as $function$
               select 1 from public.message_user_deletions d
               where d.message_id = a.message_id and d.user_id = auth.uid()
           )
+    ) or exists (
+        select 1 from public.media_uploads u
+        where u.storage_path = p_path
+          and u.uploader_id = auth.uid()
+          and u.upload_status in ('reserved','cancelled')
     );
 $function$;
 revoke all on function private.can_upload_chat_attachment_path(text) from public, anon;
 revoke all on function private.can_read_chat_attachment_path(text) from public, anon;
+create or replace function private.can_delete_chat_attachment_path(p_path text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+    select auth.uid() is not null and exists (
+        select 1 from public.media_uploads u
+        where u.storage_path = p_path
+          and u.uploader_id = auth.uid()
+          and u.upload_status = 'cancelled'
+    );
+$function$;
+revoke all on function private.can_delete_chat_attachment_path(text) from public, anon;
 grant execute on function private.can_upload_chat_attachment_path(text) to authenticated;
 grant execute on function private.can_read_chat_attachment_path(text) to authenticated;
+grant execute on function private.can_delete_chat_attachment_path(text) to authenticated;
 
 create or replace function public.create_media_upload(
     p_operation_id uuid,
@@ -433,6 +454,14 @@ on storage.objects for select to authenticated
 using (
     bucket_id = 'chat-attachments'
     and private.can_read_chat_attachment_path(name)
+);
+
+drop policy if exists "TapChat owners delete cancelled uploads" on storage.objects;
+create policy "TapChat owners delete cancelled uploads"
+on storage.objects for delete to authenticated
+using (
+    bucket_id = 'chat-attachments'
+    and private.can_delete_chat_attachment_path(name)
 );
 
 commit;
