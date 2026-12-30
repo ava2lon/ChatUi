@@ -48,6 +48,13 @@ class MediaValidationPolicyTest {
         assertFalse(result.accepted)
     }
 
+
+    @Test fun allowsLargeSourceImageOnlyBeforeCompression() {
+        val source = selection(bytes = MediaValidationPolicy.MAX_IMAGE_BYTES + 1)
+        assertTrue(MediaValidationPolicy.validateSource(source, "image/jpeg").accepted)
+        assertFalse(MediaValidationPolicy.validate(source, "image/jpeg").accepted)
+    }
+
     @Test fun appliesVoiceSpecificSizeLimit() {
         val valid = MediaValidationPolicy.validateVoice(selection("voice.m4a", "audio/mp4"), "audio/mp4")
         val tooLarge = MediaValidationPolicy.validateVoice(
