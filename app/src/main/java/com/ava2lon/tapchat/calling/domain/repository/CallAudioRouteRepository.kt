@@ -13,5 +13,7 @@ data class CallAudioRoute(
 
 interface CallAudioRouteRepository {
     fun observeRoutes(): Flow<List<CallAudioRoute>>
+    suspend fun startCallAudio()
+    suspend fun stopCallAudio()
     suspend fun selectRoute(routeId: String)
 }
