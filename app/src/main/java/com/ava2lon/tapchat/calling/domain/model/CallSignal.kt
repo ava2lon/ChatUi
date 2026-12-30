@@ -12,6 +12,7 @@ data class CallSignal(
     val callId: UUID,
     val eventId: UUID,
     val actorId: UUID,
+    val deviceId: UUID,
     val sequence: Long,
     val protocolVersion: Int,
     val type: CallSignalType,
