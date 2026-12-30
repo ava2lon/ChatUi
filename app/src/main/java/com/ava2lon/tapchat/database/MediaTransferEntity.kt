@@ -38,7 +38,7 @@ data class MediaUploadEntity(
 
 @Entity(
     tableName = "media_downloads",
-    indices = [Index("status"), Index("updated_at")],
+    indices = [Index("status"), Index("updated_at"), Index("account_id"), Index(value = ["account_id", "status", "updated_at"])],
     foreignKeys = [
         ForeignKey(
             entity = AttachmentMetadata::class,
