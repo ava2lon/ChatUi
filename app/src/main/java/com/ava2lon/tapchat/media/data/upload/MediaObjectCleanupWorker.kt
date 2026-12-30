@@ -66,7 +66,7 @@ class MediaObjectCleanupProcessor @Inject constructor(
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface MediaObjectCleanupWorkerEntryPoint {
-    fun processor(): MediaObjectCleanupProcessor
+    fun cleanupProcessor(): MediaObjectCleanupProcessor
 }
 
 class MediaObjectCleanupWorker(
