@@ -107,11 +107,15 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         }
     }
 
-    override suspend fun cancelUpload(operationId: UUID) {
-        client().postgrest.rpc(
+    override suspend fun cancelUpload(operationId: UUID, storagePath: String?) {
+        val client = client()
+        client.postgrest.rpc(
             "cancel_media_upload",
             buildJsonObject { put("p_operation_id", operationId.toString()) }
         )
+        if (!storagePath.isNullOrBlank()) {
+            runCatching { client.storage.from(CHAT_ATTACHMENTS_BUCKET).delete(storagePath) }
+        }
     }
 
     override fun download(
