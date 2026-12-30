@@ -30,7 +30,14 @@ class MediaUploadProcessor @Inject constructor(
         if (remote.currentUserId() != expectedAccountId) throw CancellationException("Upload belongs to a different signed-in account.")
         val message = messages.getById(messageId)
         if (message == null) {
-            transfers.getUploadsForMessage(messageId).forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
+            // A deleted message can leave local transfer rows behind. Only the
+            // owning account may cancel its reservations from this shared Room DB.
+            transfers.getUploadsForMessage(messageId).forEach { operation ->
+                val attachment = attachments.getById(operation.attachment_id)
+                if (attachment?.uploader_id == expectedAccountId) {
+                    remote.cancelUpload(operation.operation_id, operation.storage_path)
+                }
+            }
             return
         }
         require(message.message_type in setOf("image", "video", "audio", "voice", "document")) {
