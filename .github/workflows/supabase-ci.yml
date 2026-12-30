@@ -208,6 +208,8 @@ jobs:
         run: deno check --config supabase/functions/tapchat-call-control/deno.json supabase/functions/tapchat-group-call-token/index.ts
       - name: Type-check call FCM sender Edge Function
         run: deno check --config supabase/functions/tapchat-call-push/deno.json supabase/functions/tapchat-call-push/index.ts
+      - name: Type-check push token registration Edge Function
+        run: deno check --config supabase/functions/tapchat-register-push-token/deno.json supabase/functions/tapchat-register-push-token/index.ts
 
       - name: Stop disposable Supabase stack
         if: always()
