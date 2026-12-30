@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.data.remote
 
 import android.util.Log
+import androidx.work.WorkManager
 import com.ava2lon.tapchat.di.ApplicationScope
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
@@ -24,6 +25,7 @@ class MediaAccountSessionCoordinator @Inject constructor(
     private val authRepository: AuthRepository,
     private val playback: MediaPlaybackRepository,
     private val cacheManager: MediaCacheManager,
+    private val workManager: WorkManager,
     @ApplicationScope private val scope: CoroutineScope
 ) {
     private var job: Job? = null
@@ -45,6 +47,7 @@ class MediaAccountSessionCoordinator @Inject constructor(
                 val previous = previousAccountId
                 if (previous != null && previous != currentAccountId) {
                     try {
+                        workManager.cancelAllWorkByTag(previous.toString())
                         playback.stop()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
