@@ -27,7 +27,7 @@ begin
     if p_idempotency_key is null or p_conversation_id is null then
         raise exception 'Conversation and idempotency key are required' using errcode = '22023';
     end if;
-    if p_call_type not in ('voice', 'video') then
+    if p_call_type is null or p_call_type not in ('voice', 'video') then
         raise exception 'Unsupported call type' using errcode = '22023';
     end if;
 
@@ -323,8 +323,8 @@ begin
     if v_actor is null then
         raise exception 'Authentication required' using errcode = '42501';
     end if;
-    if p_event_key is null then
-        raise exception 'Event idempotency key is required' using errcode = '22023';
+    if p_event_key is null or p_audio_enabled is null or p_video_enabled is null then
+        raise exception 'Media state and event idempotency key are required' using errcode = '22023';
     end if;
     if exists (
         select 1 from public.call_events e
@@ -378,7 +378,7 @@ begin
     if v_actor is null then
         raise exception 'Authentication required' using errcode = '42501';
     end if;
-    if p_connection_state not in ('connecting', 'connected', 'disconnected', 'failed') then
+    if p_connection_state is null or p_connection_state not in ('connecting', 'connected', 'disconnected', 'failed') then
         raise exception 'Unsupported connection state' using errcode = '22023';
     end if;
     if p_event_key is null then
@@ -428,8 +428,10 @@ begin
         update public.calls
            set status = 'connected', started_at = coalesce(started_at, v_now), updated_at = v_now
          where id = p_call_id;
+        v_event_type := case when v_call_status = 'reconnecting' then 'call_reconnected' else 'call_connected' end;
     elsif p_connection_state = 'disconnected' and v_call_status = 'connected' then
         update public.calls set status = 'reconnecting', updated_at = v_now where id = p_call_id;
+        v_event_type := 'call_reconnecting';
     elsif p_connection_state = 'failed'
        and v_active_count = 0
        and not exists (
@@ -494,6 +496,13 @@ begin
              and cp.user_id <> c.initiated_by
              and cp.participant_status in ('accepted', 'joined')
        );
+
+    insert into public.call_events (call_id, actor_id, event_type, event_key, metadata, created_at)
+    select c.id, null, 'call_missed', gen_random_uuid(),
+           jsonb_build_object('reason', 'no_answer'), v_now
+      from public.calls c
+     where c.status = 'missed'
+       and c.ended_at = v_now;
 
     update public.call_participants cp
        set participant_status = 'left',
