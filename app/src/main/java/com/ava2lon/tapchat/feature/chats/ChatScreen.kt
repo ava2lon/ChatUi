@@ -228,20 +228,203 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
 
 }
 @Composable
-private fun MessageBubble(message:MessageModel){
- val outgoing=message.direction==MessageDirection.Sent
- Row(Modifier.fillMaxWidth(),horizontalArrangement=if(outgoing)Arrangement.End else Arrangement.Start){
-  Surface(shape=RoundedCornerShape(18.dp),color=if(outgoing)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-   modifier=Modifier.fillMaxWidth(0.84f)){
-   Column(Modifier.padding(horizontal=12.dp,vertical=8.dp)){
-    if(message.deletedAt!=null)Text("This message was deleted",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    else Text(message.body,style=MaterialTheme.typography.bodyLarge,color=if(outgoing)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically){
-     if(message.editedAt!=null)Text("Edited · ",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.createdAt)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     if(outgoing)Text(" · "+when(message.status){MessageStatus.Pending->"Pending";MessageStatus.Sending->"Sending";MessageStatus.Sent->"Sent";MessageStatus.Delivered->"Delivered";MessageStatus.Read->"Read";MessageStatus.Failed->"Failed"},style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+private fun MessageBubble(
+    message: MessageModel,
+    attachments: List<MediaAttachment>,
+    downloadProgress: Map<java.util.UUID, MediaTransferProgress>,
+    playback: PlaybackState,
+    onDownload: (java.util.UUID) -> Unit,
+    onPlay: (MediaAttachment) -> Unit,
+    onPause: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onSpeed: (Float) -> Unit,
+    onImageClick: (MediaAttachment) -> Unit,
+    onVideoClick: (MediaAttachment) -> Unit,
+    onOpen: (MediaAttachment) -> Unit
+) {
+    val outgoing = message.direction == MessageDirection.Sent
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = if (outgoing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth(0.84f)
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                if (message.deletedAt != null) {
+                    Text("This message was deleted", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    if (message.body.isNotBlank()) {
+                        Text(
+                            message.body,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (outgoing) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    attachments.forEach { attachment ->
+                        MediaAttachmentCard(
+                            attachment = attachment,
+                            progress = downloadProgress[attachment.id],
+                            playback = playback,
+                            onDownload = { onDownload(attachment.id) },
+                            onPlay = { onPlay(attachment) },
+                            onPause = onPause,
+                            onSeek = onSeek,
+                            onSpeed = onSpeed,
+                            onImageClick = { onImageClick(attachment) },
+                            onVideoClick = { onVideoClick(attachment) },
+                            onOpen = { onOpen(attachment) }
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    if (message.editedAt != null) Text("Edited · ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.createdAt)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (outgoing) Text(
+                        " · " + when (message.status) {
+                            MessageStatus.Pending -> "Pending"
+                            MessageStatus.Sending -> "Sending"
+                            MessageStatus.Sent -> "Sent"
+                            MessageStatus.Delivered -> "Delivered"
+                            MessageStatus.Read -> "Read"
+                            MessageStatus.Failed -> "Failed"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
-   }
-  }
- }
+}
+
+@Composable
+private fun MediaAttachmentCard(
+    attachment: MediaAttachment,
+    progress: MediaTransferProgress?,
+    playback: PlaybackState,
+    onDownload: () -> Unit,
+    onPlay: () -> Unit,
+    onPause: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onSpeed: (Float) -> Unit,
+    onImageClick: () -> Unit,
+    onVideoClick: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val localPath = attachment.localPath
+    val transferState = progress?.state ?: attachment.transferState
+    val progressFraction = if (progress != null && progress.totalBytes > 0L) {
+        (progress.transferredBytes.toFloat() / progress.totalBytes).coerceIn(0f, 1f)
+    } else 0f
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        when (attachment.type) {
+            AttachmentType.IMAGE -> {
+                if (localPath != null) {
+                    AsyncImage(
+                        model = File(localPath),
+                        contentDescription = attachment.originalFilename,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clickable(onClick = onImageClick),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    DownloadAttachmentAction(transferState, progressFraction, onDownload)
+                }
+                Text(formatBytes(attachment.fileSizeBytes), style = MaterialTheme.typography.labelSmall)
+            }
+            AttachmentType.VIDEO -> {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(32.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text("Video", style = MaterialTheme.typography.bodyMedium)
+                        Text(formatDuration(attachment.durationMs ?: 0L) + " · " + formatBytes(attachment.fileSizeBytes), style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (localPath != null) Button(onClick = onVideoClick) { Text("Play") }
+                    else TextButton(onClick = onDownload) { Text(if (transferState == MediaTransferState.FAILED) "Retry" else "Download") }
+                }
+                if (localPath == null && transferState == MediaTransferState.DOWNLOADING) {
+                    LinearProgressIndicator(progress = progressFraction, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            AttachmentType.AUDIO, AttachmentType.VOICE -> {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val current = playback.attachmentId == attachment.id
+                    val isPlaying = current && playback.isPlaying
+                    IconButton(onClick = if (isPlaying) onPause else onPlay, enabled = localPath != null) {
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (isPlaying) "Pause audio" else "Play audio")
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(if (attachment.type == AttachmentType.VOICE) "Voice message" else "Audio", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            formatDuration(if (current) playback.durationMs else attachment.durationMs ?: 0L),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    if (localPath == null) {
+                        TextButton(onClick = onDownload) { Text(if (transferState == MediaTransferState.FAILED) "Retry" else "Download") }
+                    } else {
+                        TextButton(onClick = {
+                            val speed = if (current) playback.speed else 1f
+                            onSpeed(when (speed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f })
+                        }) { Text(if (current) playback.speed.toString() + "x" else "1x") }
+                    }
+                }
+                if (localPath != null && playback.attachmentId == attachment.id && playback.durationMs > 0L) {
+                    Slider(
+                        value = (playback.positionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f),
+                        onValueChange = { onSeek((it * playback.durationMs).toLong()) }
+                    )
+                }
+                if (localPath == null && transferState == MediaTransferState.DOWNLOADING) {
+                    LinearProgressIndicator(progress = progressFraction, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            AttachmentType.DOCUMENT -> {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(32.dp))
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(attachment.originalFilename, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                        Text(formatBytes(attachment.fileSizeBytes), style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = if (localPath != null) onOpen else onDownload) {
+                        Text(if (localPath != null) "Open" else if (transferState == MediaTransferState.FAILED) "Retry" else "Download")
+                    }
+                }
+                if (localPath == null && transferState == MediaTransferState.DOWNLOADING) {
+                    LinearProgressIndicator(progress = progressFraction, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadAttachmentAction(
+    state: MediaTransferState,
+    progress: Float,
+    onDownload: () -> Unit
+) {
+    if (state == MediaTransferState.DOWNLOADING) {
+        LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+        Text((progress * 100).toInt().toString() + "%", style = MaterialTheme.typography.labelSmall)
+    } else {
+        TextButton(onClick = onDownload) {
+            Icon(Icons.Default.Download, contentDescription = null)
+            Text(if (state == MediaTransferState.FAILED) "Retry download" else "Download")
+        }
+    }
+}
+
+private fun formatDuration(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "%.0f KB".format(bytes / 1024.0)
+    else -> bytes.toString() + " B"
 }
