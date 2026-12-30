@@ -232,7 +232,8 @@ begin
        or (p_width is not null and p_width not between 1 and 50000)
        or (p_height is not null and p_height not between 1 and 50000)
        or (p_duration_ms is not null and p_duration_ms not between 0 and 86400000)
-       or (p_checksum_sha256 is not null and p_checksum_sha256 !~ '^[0-9a-f]{64}
+       or (p_checksum_sha256 is not null and p_checksum_sha256 !~ '^[0-9a-f]{64}$')
+       or (p_thumbnail_size_bytes is not null and (p_attachment_type <> 'VIDEO' or p_thumbnail_size_bytes not between 1 and 2097152))
        or jsonb_typeof(p_waveform) <> 'array'
        or jsonb_array_length(p_waveform) > 80
        or exists (
