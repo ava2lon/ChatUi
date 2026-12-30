@@ -332,6 +332,11 @@ begin
     ) then
         return;
     end if;
+    if p_video_enabled and not exists (
+        select 1 from public.calls c where c.id = p_call_id and c.call_type = 'video'
+    ) then
+        raise exception 'Camera cannot be enabled in a voice call' using errcode = '22023';
+    end if;
 
     update public.call_participants
        set audio_enabled = p_audio_enabled,
