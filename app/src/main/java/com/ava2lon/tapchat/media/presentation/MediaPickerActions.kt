@@ -45,9 +45,9 @@ fun MediaPickerActions(
     fun dispatch(uris: List<Uri>) {
         if (uris.isEmpty()) return
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                uris.take(10).mapNotNull { uri ->
-                    runCatching {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    uris.take(10).map { uri ->
                         runCatching {
                             context.contentResolver.takePersistableUriPermission(
                                 uri,
@@ -55,10 +55,12 @@ fun MediaPickerActions(
                             )
                         }
                         readSelection(context.contentResolver, uri)
-                    }.getOrElse { throw it }
+                    }
                 }
+                onPicked(result)
+            } catch (error: Exception) {
+                onError(error.message ?: "Unable to read the selected file.")
             }
-            onPicked(result)
         }
     }
 
@@ -149,7 +151,7 @@ private fun readSelection(
     }
     val safeName = (name ?: uri.lastPathSegment ?: "attachment")
         .substringAfterLast('/')
-        .substringAfterLast('\\\\')
+        .substringAfterLast('\\')
         .take(255)
         .ifBlank { "attachment" }
     return MediaSelection(
