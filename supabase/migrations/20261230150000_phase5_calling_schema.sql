@@ -151,19 +151,7 @@ create policy "TapChat participants receive private call signals"
         and split_part(realtime.topic(), ':', 1) = 'call'
         and array_length(string_to_array(realtime.topic(), ':'), 1) = 2
         and case
-            when split_part(realtime.topic(), ':', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-
-create policy "TapChat users receive their private call invitations"
-    on realtime.messages for select to authenticated
-    using (
-        realtime.messages."extension" = 'broadcast'
-        and split_part(realtime.topic(), ':', 1) = 'user'
-        and split_part(realtime.topic(), ':', 2) = (select auth.uid())::text
-        and split_part(realtime.topic(), ':', 3) = 'calls'
-    );
-
-commit;
-
+            when split_part(realtime.topic(), ':', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
             then private.is_active_call_participant(split_part(realtime.topic(), ':', 2)::uuid)
             else false
         end
@@ -176,6 +164,7 @@ create policy "TapChat users receive their private call invitations"
         and split_part(realtime.topic(), ':', 1) = 'user'
         and split_part(realtime.topic(), ':', 2) = (select auth.uid())::text
         and split_part(realtime.topic(), ':', 3) = 'calls'
+        and array_length(string_to_array(realtime.topic(), ':'), 1) = 3
     );
 
 commit;
