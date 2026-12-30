@@ -73,6 +73,7 @@ class MediaRepositoryImpl @Inject constructor(
                     duration_ms = item.durationMs,
                     thumbnail_storage_path = item.thumbnailStoragePath,
                     checksum_sha256 = item.checksumSha256,
+                    waveform_json = item.waveform.joinToString(prefix = "[", postfix = "]"),
                     transfer_state = existing?.transfer_state ?: MediaTransferState.SENT.name
                 )
             }
@@ -135,6 +136,7 @@ class MediaRepositoryImpl @Inject constructor(
                 width = prepared.width,
                 height = prepared.height,
                 duration_ms = prepared.durationMs,
+                waveform_json = selection.waveform.map { it.coerceIn(0f, 1f) }.take(80).joinToString(prefix = "[", postfix = "]"),
                 transfer_state = MediaTransferState.QUEUED.name
             )
             val upload = MediaUploadEntity(
@@ -224,6 +226,7 @@ class MediaRepositoryImpl @Inject constructor(
         durationMs = duration_ms,
         thumbnailStoragePath = thumbnail_storage_path,
         checksumSha256 = checksum_sha256,
+        waveform = waveform_json.removePrefix("[").removeSuffix("]").split(",").mapNotNull { it.trim().toFloatOrNull() }.filter { it in 0f..1f }.take(80),
         localPath = local_path,
         transferState = runCatching { MediaTransferState.valueOf(transfer_state) }.getOrDefault(MediaTransferState.FAILED),
         createdAtEpochMs = created_at
