@@ -21,5 +21,5 @@ class MessageLocalDataSource(private val dao:MessageDao){
  suspend fun reconcile(sender:UUID,client:UUID,row:Message)=dao.reconcile(sender,client,row)
  private fun toDomain(m:Message)=MessageModel(m.id,m.conversation_id,m.sender_id,if(m.direction=="Sent")MessageDirection.Sent else MessageDirection.Received,
   when(m.status){"Pending"->MessageStatus.Pending;"Sending"->MessageStatus.Sending;"Sent"->MessageStatus.Sent;"Delivered"->MessageStatus.Delivered;"Read"->MessageStatus.Read;else->MessageStatus.Failed},
-  m.body,m.created_at,m.attachment_id,m.clientMessageId,m.replyToId,m.forwardedFromMessageId,m.editedAt,m.deletedAt)
+  m.body,m.created_at,m.attachment_id,m.clientMessageId,m.replyToId,m.forwardedFromMessageId,m.editedAt,m.deletedAt,m.message_type)
 }

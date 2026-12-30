@@ -16,3 +16,8 @@ verify_jwt = false
 [functions.tapchat-phone-discovery]
 # The phone discovery endpoint requires a valid Supabase user JWT.
 verify_jwt = true
+
+[functions.tapchat-media-cleanup]
+# Requests require the dedicated TAPCHAT_MEDIA_CLEANUP_CRON_SECRET header.
+# The function uses its server-only service-role key for Storage and queue RPCs.
+verify_jwt = false

@@ -14,6 +14,6 @@ interface MessageRemoteDataSource {
  suspend fun setReaction(messageId:UUID,reaction:String)
  suspend fun removeReaction(messageId:UUID,reaction:String)
 }
-data class RemoteMessage(val id:UUID,val conversationId:UUID,val senderId:UUID,val clientMessageId:UUID,val body:String,val createdAt:Long,val replyToMessageId:UUID?,val forwardedFromMessageId:UUID?,val editedAt:Long?,val deletedAt:Long?)
+data class RemoteMessage(val id:UUID,val conversationId:UUID,val senderId:UUID,val clientMessageId:UUID,val body:String,val createdAt:Long,val replyToMessageId:UUID?,val forwardedFromMessageId:UUID?,val editedAt:Long?,val deletedAt:Long?,val messageType:String="text")
 data class RemoteReceiptStatus(val messageId:UUID,val deliveredCount:Int,val readCount:Int,val recipientCount:Int)
 data class RemoteMessageReaction(val messageId:UUID,val userId:UUID,val reaction:String)

@@ -21,5 +21,6 @@ data class Message(
  @ColumnInfo(name="updated_at") val updatedAt: Long? = null,
  @ColumnInfo(name="edited_at") val editedAt: Long? = null,
  @ColumnInfo(name="deleted_at") val deletedAt: Long? = null,
- @ColumnInfo(name="metadata_json",defaultValue="'{}'") val metadataJson: String = "{}"
+ @ColumnInfo(name="metadata_json",defaultValue="'{}'") val metadataJson: String = "{}",
+ @ColumnInfo(name="message_type",defaultValue="'text'") val message_type: String = "text"
 )

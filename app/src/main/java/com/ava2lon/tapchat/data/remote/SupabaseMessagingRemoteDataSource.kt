@@ -26,7 +26,8 @@ private data class MessageRpcDto(
  @SerialName("reply_to_id") val replyToId:String?=null,
  @SerialName("forwarded_from_message_id") val forwardedFromMessageId:String?=null,
  @SerialName("edited_at") val editedAt:String?=null,
- @SerialName("deleted_at") val deletedAt:String?=null
+ @SerialName("deleted_at") val deletedAt:String?=null,
+ @SerialName("message_type") val messageType:String="text"
 )
 @Singleton
 class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider:SupabaseClientProvider):MessageRemoteDataSource {
@@ -126,6 +127,6 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
   UUID.fromString(id),UUID.fromString(conversationId),UUID.fromString(senderId),
   UUID.fromString(clientMessageId),body,Instant.parse(createdAt).toEpochMilli(),
   replyToId?.let(UUID::fromString),forwardedFromMessageId?.let(UUID::fromString),
-  editedAt?.let{Instant.parse(it).toEpochMilli()},deletedAt?.let{Instant.parse(it).toEpochMilli()}
+  editedAt?.let{Instant.parse(it).toEpochMilli()},deletedAt?.let{Instant.parse(it).toEpochMilli()},messageType
  )
 }
