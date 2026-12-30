@@ -4,6 +4,7 @@ interface MessageRemoteDataSource {
  suspend fun sendMessage(conversationId:UUID,clientMessageId:UUID,body:String,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):RemoteMessage
  suspend fun fetchLatestMessages(conversationId:UUID,limit:Int):List<RemoteMessage>
  suspend fun fetchOlderMessages(conversationId:UUID,beforeAt:Long,beforeId:UUID,limit:Int):List<RemoteMessage>
+ suspend fun fetchMyDeletedMessageIds(conversationId:UUID):List<UUID>
  suspend fun acknowledgeDelivered(messageIds:List<UUID>)
  suspend fun fetchReceiptStatuses(messageIds:List<UUID>):List<RemoteReceiptStatus>
  suspend fun editMessage(messageId:UUID,body:String)
