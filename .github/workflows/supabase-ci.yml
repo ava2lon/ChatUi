@@ -39,6 +39,7 @@ jobs:
           mv supabase/migrations/20261230070000_restrict_client_realtime_publication.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230080000_sync_per_user_message_deletions.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230090000_harden_group_member_limits.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230110000_phase4_media_attachments.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
@@ -116,6 +117,9 @@ jobs:
       - name: Harden group membership limits on local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230090000_harden_group_member_limits.sql
 
+      - name: Apply Phase 4 media migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230110000_phase4_media_attachments.sql
+
       - name: Run Phase 3 messaging pgTAP checks
         shell: bash
         run: |
@@ -124,6 +128,17 @@ jobs:
           printf '%s\\n' "$output"
           if grep -Eq '^[[:space:]]*not ok' <<<"$output"; then
             echo "Phase 3 pgTAP reported failed assertions."
+            exit 1
+          fi
+
+      - name: Run Phase 4 media pgTAP checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase4_media.test.sql)"
+          printf '%s\\n' "$output"
+          if grep -Eq '^[[:space:]]*not ok' <<<"$output"; then
+            echo "Phase 4 media pgTAP reported failed assertions."
             exit 1
           fi
 
