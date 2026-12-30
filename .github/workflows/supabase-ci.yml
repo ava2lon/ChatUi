@@ -40,6 +40,11 @@ jobs:
           mv supabase/migrations/20261230080000_sync_per_user_message_deletions.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230090000_harden_group_member_limits.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230110000_phase4_media_attachments.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230120000_phase4_media_cleanup_queue.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230130000_phase4_media_cascade_cleanup.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230140000_phase4_trusted_media_cleanup.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230150000_phase4_media_cleanup_audit.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230160000_phase4_media_reservation_expiry.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
