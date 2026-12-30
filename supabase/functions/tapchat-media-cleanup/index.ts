@@ -68,6 +68,15 @@ Deno.serve(async (request: Request) => {
     },
   });
 
+  const { data: expiredReservations, error: expiryError } = await admin.rpc(
+    "expire_media_upload_reservations_service",
+    { p_limit: 100 },
+  );
+  if (expiryError) {
+    console.error("tapchat-media-cleanup reservation expiry failed", { code: expiryError.code });
+    return response(500, { error: "reservation_expiry_failed" });
+  }
+
   let processed = 0;
   let deleted = 0;
   let deferred = 0;
@@ -136,6 +145,7 @@ Deno.serve(async (request: Request) => {
 
   return response(200, {
     ok: true,
+    expiredReservations: expiredReservations ?? 0,
     claimed,
     processed,
     deleted,
