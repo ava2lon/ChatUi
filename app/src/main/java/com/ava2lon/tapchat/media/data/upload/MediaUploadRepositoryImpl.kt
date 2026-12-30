@@ -89,9 +89,13 @@ class MediaUploadRepositoryImpl @Inject constructor(
     }
 
     override suspend fun cancelMessage(messageId: UUID) {
+        // Persist the cancellation first. The worker checks this durable state before
+        // reserving, uploading, and finalizing, so a racing worker cannot intentionally
+        // advance a message after deletion has started.
         workManager.cancelUniqueWork(workName(messageId))
-        transfers.getUploadsForMessage(messageId).filter { it.status != MediaTransferState.SENT.name }.forEach { operation ->
-            runCatching { remote.cancelUpload(operation.operation_id, operation.storage_path) }
+        val operations = transfers.getUploadsForMessage(messageId)
+            .filter { it.status != MediaTransferState.SENT.name }
+        operations.forEach { operation ->
             transfers.updateUpload(
                 operation.operation_id,
                 MediaTransferState.CANCELLED.name,
@@ -105,6 +109,11 @@ class MediaUploadRepositoryImpl @Inject constructor(
                 operation.storage_path,
                 "Cancelled by user."
             )
+        }
+        // Remote cancellation is idempotent and best-effort. A periodic stale
+        // reservation cleanup can retry if the device loses connectivity here.
+        operations.forEach { operation ->
+            runCatching { remote.cancelUpload(operation.operation_id, operation.storage_path) }
         }
     }
 
