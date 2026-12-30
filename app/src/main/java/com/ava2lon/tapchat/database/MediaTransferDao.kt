@@ -64,8 +64,8 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_downloads WHERE attachment_id = :attachmentId LIMIT 1")
     fun observeDownload(attachmentId: UUID): Flow<MediaDownloadEntity?>
 
-    @Query("SELECT d.attachment_id, d.destination_path, a.size_bytes, d.updated_at FROM media_downloads d JOIN message_attachments a ON a.id=d.attachment_id WHERE d.status='AVAILABLE' ORDER BY d.updated_at ASC")
-    suspend fun getCacheEntries(): List<MediaCacheEntry>
+    @Query("SELECT d.attachment_id, d.destination_path, a.size_bytes, d.updated_at FROM media_downloads d JOIN message_attachments a ON a.id=d.attachment_id WHERE d.status='AVAILABLE' AND d.account_id = :accountId ORDER BY d.updated_at ASC")
+    suspend fun getCacheEntries(accountId: UUID): List<MediaCacheEntry>
 
     @Query("UPDATE media_downloads SET destination_path = COALESCE(:destinationPath, destination_path), status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
     suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null, destinationPath: String? = null)
@@ -75,7 +75,7 @@ interface MediaTransferDao {
         INNER JOIN message_attachments a ON a.id = d.attachment_id
         WHERE d.status IN ('QUEUED','DOWNLOADING')
           AND d.updated_at <= :cutoff
-          AND a.uploader_id = :accountId
+          AND d.account_id = :accountId
         ORDER BY d.updated_at
         LIMIT 100
     """)
