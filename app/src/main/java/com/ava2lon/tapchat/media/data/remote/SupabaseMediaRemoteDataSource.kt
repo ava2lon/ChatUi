@@ -2,6 +2,8 @@ package com.ava2lon.tapchat.media.data.remote
 
 import com.ava2lon.tapchat.data.remote.BackendUnavailableException
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import com.ava2lon.tapchat.media.domain.model.AttachmentType
+import com.ava2lon.tapchat.media.domain.model.MediaAttachment
 import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
 import com.ava2lon.tapchat.media.domain.model.MediaTransferState
 import io.github.jan.supabase.postgrest.postgrest
@@ -21,12 +23,42 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.datetime.Instant
 
 @Singleton
 class SupabaseMediaRemoteDataSource @Inject constructor(
     private val clientProvider: SupabaseClientProvider
 ) : MediaRemoteDataSource {
     private val json = Json { ignoreUnknownKeys = true }
+
+    override suspend fun fetchAttachments(messageIds: List<UUID>): List<MediaAttachment> {
+        if (messageIds.isEmpty()) return emptyList()
+        val ids = messageIds.distinct().take(100).map(UUID::toString)
+        val rows = client().postgrest.from("message_attachments").select {
+            filter { isIn("message_id", ids) }
+        }.decodeList<MediaAttachmentDto>()
+        return rows.map { row ->
+            MediaAttachment(
+                id = UUID.fromString(row.id),
+                messageId = UUID.fromString(row.messageId),
+                conversationId = UUID.fromString(row.conversationId),
+                uploaderId = UUID.fromString(row.uploaderId),
+                type = AttachmentType.valueOf(row.attachmentType),
+                storagePath = row.storagePath,
+                originalFilename = row.originalFilename,
+                mimeType = row.mimeType,
+                fileSizeBytes = row.fileSizeBytes,
+                width = row.width,
+                height = row.height,
+                durationMs = row.durationMs,
+                thumbnailStoragePath = row.thumbnailStoragePath,
+                checksumSha256 = row.checksumSha256,
+                localPath = null,
+                transferState = MediaTransferState.SENT,
+                createdAtEpochMs = Instant.parse(row.createdAt).toEpochMilliseconds()
+            )
+        }
+    }
 
     override suspend fun reserveUpload(request: MediaUploadReservationRequest): String {
         val result = client().postgrest.rpc(
@@ -154,6 +186,25 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
     }
 
     private fun client() = clientProvider.client ?: throw BackendUnavailableException()
+
+    @Serializable
+    private data class MediaAttachmentDto(
+        val id: String,
+        @SerialName("message_id") val messageId: String,
+        @SerialName("conversation_id") val conversationId: String,
+        @SerialName("uploader_id") val uploaderId: String,
+        @SerialName("attachment_type") val attachmentType: String,
+        @SerialName("storage_path") val storagePath: String,
+        @SerialName("original_filename") val originalFilename: String,
+        @SerialName("mime_type") val mimeType: String,
+        @SerialName("file_size_bytes") val fileSizeBytes: Long,
+        val width: Int? = null,
+        val height: Int? = null,
+        @SerialName("duration_ms") val durationMs: Long? = null,
+        @SerialName("thumbnail_storage_path") val thumbnailStoragePath: String? = null,
+        @SerialName("checksum_sha256") val checksumSha256: String? = null,
+        @SerialName("created_at") val createdAt: String
+    )
 
     @Serializable
     private data class MediaUploadReservationDto(
