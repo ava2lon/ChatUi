@@ -36,12 +36,13 @@ class MediaCacheManager @Inject constructor(
         val entries = transfers.getCacheEntries()
         val cacheRoot = File(context.filesDir, "media/cache").canonicalFile
         val cachePrefix = cacheRoot.canonicalPath + File.separator
-        fun thumbnailBytes(attachmentId: UUID): Long {
+        suspend fun thumbnailBytes(attachmentId: UUID): Long {
             val path = attachments.getById(attachmentId)?.thumbnail_local_path ?: return 0L
             val thumbnail = runCatching { File(path).canonicalFile }.getOrNull() ?: return 0L
             return if (thumbnail.canonicalPath.startsWith(cachePrefix) && thumbnail.isFile) thumbnail.length() else 0L
         }
-        val thumbnailSizes = entries.associate { it.attachment_id to thumbnailBytes(it.attachment_id) }
+        val thumbnailSizes = mutableMapOf<UUID, Long>()
+        for (entry in entries) thumbnailSizes[entry.attachment_id] = thumbnailBytes(entry.attachment_id)
         var cachedBytes = entries.sumOf { it.size_bytes.coerceAtLeast(0L) + (thumbnailSizes[it.attachment_id] ?: 0L) }
         if (cachedBytes <= MAX_CACHE_BYTES) return@withContext
 
