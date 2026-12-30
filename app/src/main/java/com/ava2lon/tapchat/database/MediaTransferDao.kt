@@ -48,8 +48,8 @@ interface MediaTransferDao {
     @Query("SELECT d.attachment_id, d.destination_path, a.size_bytes, d.updated_at FROM media_downloads d JOIN message_attachments a ON a.id=d.attachment_id WHERE d.status='AVAILABLE' ORDER BY d.updated_at ASC")
     suspend fun getCacheEntries(): List<MediaCacheEntry>
 
-    @Query("UPDATE media_downloads SET status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
-    suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null)
+    @Query("UPDATE media_downloads SET destination_path = COALESCE(:destinationPath, destination_path), status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
+    suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null, destinationPath: String? = null)
 
     @Query("SELECT * FROM media_downloads WHERE status IN ('QUEUED','DOWNLOADING','FAILED') ORDER BY updated_at LIMIT 100")
     suspend fun getRecoverableDownloads(): List<MediaDownloadEntity>
