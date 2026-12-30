@@ -110,7 +110,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         val upload = bucket.resumable.createOrContinueUpload(
             channel = { offset ->
                 val input = file.inputStream()
-                input.skipNBytes(offset)
+                skipFully(input, offset)
                 input.toByteReadChannel(Dispatchers.IO)
             },
             source = file.canonicalPath,
@@ -151,7 +151,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         val upload = bucket.resumable.createOrContinueUpload(
             channel = { offset ->
                 val input = file.inputStream()
-                input.skipNBytes(offset)
+                skipFully(input, offset)
                 input.toByteReadChannel(Dispatchers.IO)
             },
             source = file.canonicalPath,
@@ -309,6 +309,20 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
     }
 
     override suspend fun currentUserId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
+    private fun skipFully(input: java.io.InputStream, byteCount: Long) {
+        var remaining = byteCount
+        while (remaining > 0L) {
+            val skipped = input.skip(remaining)
+            if (skipped > 0L) {
+                remaining -= skipped
+            } else if (input.read() == -1) {
+                throw java.io.EOFException("Staged media file ended before the resumable upload offset.")
+            } else {
+                remaining--
+            }
+        }
+    }
 
     private fun client() = clientProvider.client ?: throw BackendUnavailableException()
 
