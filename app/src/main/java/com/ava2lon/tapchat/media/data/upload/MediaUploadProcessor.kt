@@ -141,7 +141,8 @@ class MediaUploadProcessor @Inject constructor(
     }
 
     suspend fun recoverInterruptedUploads() {
-        transfers.getRecoverableUploads()
+        val cutoff = System.currentTimeMillis() - RECOVERY_STALE_AGE_MS
+        transfers.getRecoverableUploads(cutoff)
             .map { it.message_id }
             .distinct()
             .forEach { messageId ->
@@ -197,5 +198,6 @@ class MediaUploadProcessor @Inject constructor(
     private companion object {
         const val PROGRESS_PERSIST_INTERVAL_BYTES = 512L * 1024L
         const val STALE_UPLOAD_AGE_MS = 24L * 60L * 60L * 1000L
+        const val RECOVERY_STALE_AGE_MS = 60L * 60L * 1000L
     }
 }
