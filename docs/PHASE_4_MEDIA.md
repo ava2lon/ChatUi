@@ -122,3 +122,18 @@ A follow-up migration adds a BEFORE DELETE trigger on `message_attachments`. It 
 Removing one participant from a conversation does not delete shared media: remaining active participants may still need those attachments. Membership removal therefore does not enqueue object deletion. “Delete for me” likewise does not delete shared Storage objects.
 
 **Known limitation:** cleanup claims and Storage DELETE authorization are uploader-scoped. If an account is deleted, its queued rows survive but that user can no longer authenticate to claim them. A trusted server-side sweeper (for example, a narrowly scoped Edge Function using server credentials, with queue leasing and audit controls) is still required to process orphaned-account jobs. This is not implemented or deployed in this change. No service-role key is included in Android.
+
+
+### Trusted cleanup for deleted uploader accounts
+
+Added a server-only cleanup path for queue records whose uploader has been deleted and can no longer authenticate from Android:
+
+- `supabase/functions/tapchat-media-cleanup/index.ts` accepts POST only and requires a dedicated high-entropy `TAPCHAT_MEDIA_CLEANUP_CRON_SECRET` bearer token. The function endpoint has platform JWT verification disabled only because it uses this separate shared secret.
+- The function uses the Edge Function's server-side `SUPABASE_SERVICE_ROLE_KEY`; it is never bundled into Android or returned to clients.
+- Dedicated service-only RPCs claim jobs across uploader IDs, acknowledge deletion only after the database confirms the exact Storage object is absent, and reschedule failures with capped exponential backoff. The RPCs check the JWT role claim and grant EXECUTE only to `service_role`.
+- Each service-worker success and retry is recorded in `media_object_cleanup_audit`. The audit table has RLS enabled and no client/service-role table grants; writes occur inside trusted security-definer RPCs.
+- Each invocation claims at most 100 jobs (four batches of 25). The supplied optional scheduler template runs every 10 minutes using `pg_cron` + `pg_net` and Vault-held project URL, publishable/anon API key, and cron bearer secret.
+
+**Deployment is intentionally not automatic.** Configure the Edge Function secret `TAPCHAT_MEDIA_CLEANUP_CRON_SECRET` to the same high-entropy value stored in Vault, verify the platform-provided `SUPABASE_SERVICE_ROLE_KEY` is available to the function, deploy the function, apply reviewed migrations in order, then enable the scheduler using `supabase/operations/phase4_media_cleanup_schedule.sql`. The template contains placeholders only. Do not store a service-role key in Vault for the cron caller; the Edge Function already obtains it server-side.
+
+Operational checks: inspect `cron.job` and `cron.job_run_details`; query the audit table through an authorized operator SQL session; alert on sustained `retry_scheduled` growth or old queue rows. Do not expose the audit table through the Data API.
