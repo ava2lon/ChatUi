@@ -67,6 +67,12 @@ interface MediaTransferDao {
     @Query("SELECT d.attachment_id, d.destination_path, a.size_bytes, d.updated_at FROM media_downloads d JOIN message_attachments a ON a.id=d.attachment_id WHERE d.status='AVAILABLE' AND d.account_id = :accountId ORDER BY d.updated_at ASC")
     suspend fun getCacheEntries(accountId: UUID): List<MediaCacheEntry>
 
+    @Query("SELECT * FROM media_downloads WHERE account_id = :accountId")
+    suspend fun getDownloadsForAccount(accountId: UUID): List<MediaDownloadEntity>
+
+    @Query("DELETE FROM media_downloads WHERE account_id = :accountId")
+    suspend fun deleteDownloadsForAccount(accountId: UUID)
+
     @Query("UPDATE media_downloads SET destination_path = COALESCE(:destinationPath, destination_path), status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId AND account_id = :accountId")
     suspend fun updateDownload(attachmentId: UUID, accountId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null, destinationPath: String? = null)
 
