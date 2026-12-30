@@ -30,11 +30,21 @@ object MediaValidationPolicy {
         "application/zip"
     )
 
-    fun validate(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult = validateInternal(selection, detectedMimeType, allowVoice = false)
+    fun validate(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult =
+        validateInternal(selection, detectedMimeType, allowVoice = false, sourceImage = false)
 
-    fun validateVoice(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult = validateInternal(selection, detectedMimeType, allowVoice = true)
+    fun validateSource(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult =
+        validateInternal(selection, detectedMimeType, allowVoice = false, sourceImage = true)
 
-    private fun validateInternal(selection: MediaSelection, detectedMimeType: String?, allowVoice: Boolean): MediaValidationResult {
+    fun validateVoice(selection: MediaSelection, detectedMimeType: String?): MediaValidationResult =
+        validateInternal(selection, detectedMimeType, allowVoice = true, sourceImage = false)
+
+    private fun validateInternal(
+        selection: MediaSelection,
+        detectedMimeType: String?,
+        allowVoice: Boolean,
+        sourceImage: Boolean
+    ): MediaValidationResult {
         if (selection.sizeBytes <= 0L) return rejected("Empty files are not supported.")
         val mime = (detectedMimeType ?: selection.declaredMimeType)
             ?.substringBefore(';')
@@ -43,7 +53,7 @@ object MediaValidationPolicy {
             ?: return rejected("Unable to determine the file type.")
 
         val (type, maxBytes) = when (mime) {
-            in imageTypes -> AttachmentType.IMAGE to MAX_IMAGE_BYTES
+            in imageTypes -> AttachmentType.IMAGE to if (sourceImage) MAX_DOCUMENT_BYTES else MAX_IMAGE_BYTES
             in videoTypes -> AttachmentType.VIDEO to MAX_VIDEO_BYTES
             in audioTypes -> (if (allowVoice) AttachmentType.VOICE to MAX_VOICE_BYTES else AttachmentType.AUDIO to MAX_AUDIO_BYTES)
             in documentTypes -> AttachmentType.DOCUMENT to MAX_DOCUMENT_BYTES
