@@ -48,7 +48,7 @@ class AndroidCallTelecomRepository @Inject constructor(
     ) {
         val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
         mutex.withLock {
-            check(callId !in jobs) { "Call is already registered with Android Telecom." }
+            check(!jobs.containsKey(callId)) { "Call is already registered with Android Telecom." }
             val job = scope.launch {
                 val attributes = CallAttributesCompat(
                     displayName = displayName.ifBlank { "TapChat contact" },
