@@ -220,7 +220,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface MediaDownloadWorkerEntryPoint {
-    fun processor(): MediaDownloadProcessor
+    fun downloadProcessor(): MediaDownloadProcessor
 }
 
 class MediaDownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
