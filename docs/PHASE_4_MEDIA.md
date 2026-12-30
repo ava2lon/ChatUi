@@ -46,7 +46,7 @@
 - [ ] Complete repository-level edge-case review, remaining tests, and Phase 4 documentation.
 - [x] Add bounded download-cache eviction with app-private path validation and reference-counted leases for visible chat media, image dialogs and Media3 playback.
 - [x] Open documents through an isolated app-private share copy rather than the evictable download-cache file; retain share copies for 30 days and schedule daily cleanup so external viewers are not dependent on the original cache entry.
-- [ ] Review Android FileProvider URI-grant behavior and retention policy on supported Android versions.
+- [x] Verify FileProvider is non-exported, has URI grants enabled, and exposes only the app-private `files-path` under `media/`; the share-copy directory is inside this allowlisted subtree. Runtime Android-version acceptance testing remains deferred.
 - [x] Open draft PR #13 targeting `main`; keep it unmerged pending final verification and explicit approval.
 
 ## Current implementation checkpoint
@@ -64,6 +64,9 @@ The local download cache is capped at 500 MiB and evicts least-recently-updated 
 A unique six-hour WorkManager task now revisits local upload operations that have had no persisted activity for at least 24 hours. The cancellation RPC returns the storage path only for the authenticated uploader's reserved/cancelled operation. That makes object deletion retryable even if the app died after creating the reservation but before persisting its path locally. Finalization locks the matching reservation rows before validation, so cleanup and finalization cannot race into deleting an object that is being registered as a message attachment. If finalization already succeeded, the RPC does not return a path and Storage RLS continues to protect the registered attachment. The cleanup worker does not alter message or attachment delivery state.
 
 Full Android/Supabase test execution and cross-account/device/microphone acceptance testing remain deferred until all phases are complete, as instructed. No test result is claimed here.
+
+
+The Storage authorization audit confirmed the Android FileProvider is non-exported, has URI grants enabled, and exposes only the app-private `files/media/` subtree; the isolated share directory is covered without exposing cache or arbitrary filesystem paths. The Storage policy audit also removed the cancelled-reservation exception from attachment reads: cancelled objects remain deletable by their authenticated uploader for cleanup, but are no longer readable through the download policy. The migration now fails closed if an existing `chat-attachments` bucket is public or its size/MIME configuration differs from the required private 50 MiB allowlist, rather than silently accepting a conflicting bucket. These are source-level migration changes only; the migration has not been applied to production.
 
 ## Initial limits and explicit non-goals
 
