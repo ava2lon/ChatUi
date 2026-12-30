@@ -84,7 +84,9 @@ class MediaCacheManager @Inject constructor(
             attachments.clearDownloadedFile(entry.attachment_id)
             transfers.deleteDownload(entry.attachment_id)
         }
-        val root = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
+        val cacheBase = File(context.filesDir, "media/cache").canonicalFile
+        val root = File(cacheBase, accountId.toString()).canonicalFile
+        if (!root.canonicalPath.startsWith(cacheBase.canonicalPath + File.separator)) return@withContext
         val files = root.listFiles().orEmpty().filter { it.isFile }
         files.forEach { file ->
             val attachmentId = runCatching {
