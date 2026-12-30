@@ -42,8 +42,9 @@ class CallForegroundService : Service() {
                         return START_NOT_STICKY
                     }
                 val isVideo = intent.getBooleanExtra(EXTRA_IS_VIDEO, false)
+                val cameraActive = intent.getBooleanExtra(EXTRA_CAMERA_ACTIVE, isVideo)
                 val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-                    if (isVideo) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
+                    if (cameraActive) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(callId, isVideo), type)
                 return START_NOT_STICKY
             }
@@ -104,14 +105,16 @@ class CallForegroundService : Service() {
         const val ACTION_STOP = "com.ava2lon.tapchat.calling.STOP"
         const val EXTRA_CALL_ID = "call_id"
         const val EXTRA_IS_VIDEO = "is_video"
+        const val EXTRA_CAMERA_ACTIVE = "camera_active"
         private const val CHANNEL_ID = "tapchat_active_calls"
         private const val NOTIFICATION_ID = 5012
 
-        fun start(context: Context, callId: UUID, isVideo: Boolean) {
+        fun start(context: Context, callId: UUID, isVideo: Boolean, cameraActive: Boolean = isVideo) {
             val intent = Intent(context, CallForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_CALL_ID, callId.toString())
                 putExtra(EXTRA_IS_VIDEO, isVideo)
+                putExtra(EXTRA_CAMERA_ACTIVE, cameraActive)
             }
             androidx.core.content.ContextCompat.startForegroundService(context, intent)
         }
