@@ -100,7 +100,8 @@ class MediaDownloadProcessor @Inject constructor(
     }
 
     suspend fun recoverInterruptedDownloads() {
-        transfers.getRecoverableDownloads().forEach { row ->
+        val cutoff = System.currentTimeMillis() - RECOVERY_STALE_AGE_MS
+        transfers.getRecoverableDownloads(cutoff).forEach { row ->
             process(row.attachment_id)
         }
     }
@@ -120,5 +121,6 @@ class MediaDownloadProcessor @Inject constructor(
     private companion object {
         const val MAX_MEDIA_BYTES = 50L * 1024L * 1024L
         const val PROGRESS_PERSIST_INTERVAL_BYTES = 512L * 1024L
+        const val RECOVERY_STALE_AGE_MS = 60L * 60L * 1000L
     }
 }
