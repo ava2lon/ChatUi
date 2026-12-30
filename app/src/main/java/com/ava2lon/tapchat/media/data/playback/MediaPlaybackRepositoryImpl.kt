@@ -87,16 +87,20 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
     }
 
     override suspend fun play(attachmentId: UUID, localPath: String) = withContext(Dispatchers.Main.immediate) {
+        val alreadyLoaded = mutableState.value.attachmentId == attachmentId && exoPlayer.mediaItemCount > 0
+        if (!alreadyLoaded) cacheManager.acquire(attachmentId)
         val file = File(localPath)
-        require(file.isFile && file.length() > 0L) { "Downloaded media file is unavailable." }
-        if (mutableState.value.attachmentId == attachmentId && exoPlayer.mediaItemCount > 0) {
+        if (!file.isFile || file.length() <= 0L) {
+            if (!alreadyLoaded) cacheManager.release(attachmentId)
+            throw IllegalArgumentException("Downloaded media file is unavailable.")
+        }
+        if (alreadyLoaded) {
             exoPlayer.play()
         } else {
             progressJob?.cancel()
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
             releaseCurrentLease()
-            cacheManager.acquire(attachmentId)
             leasedAttachmentId = attachmentId
             mutableState.value = PlaybackState(attachmentId = attachmentId)
             exoPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
