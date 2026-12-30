@@ -85,7 +85,7 @@ class MediaDownloadRepositoryImpl @Inject constructor(
             ?: throw CancellationException("Media download paused until an account is signed in.")
         val attachment = attachments.getById(attachmentId) ?: return
         val current = preferences.value
-        if (!manual && !shouldAutoDownload(attachment.type, attachment.size_bytes, current)) return
+        if (!manual && !shouldAutoDownload(AttachmentType.valueOf(attachment.attachment_type), attachment.size_bytes, current)) return
         val existing = transfers.getDownload(attachmentId)
         val existingForAccount = existing?.takeIf { it.account_id == accountId }
         val accountCacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
