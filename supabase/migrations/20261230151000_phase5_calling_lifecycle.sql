@@ -404,11 +404,9 @@ begin
        set connection_state = p_connection_state,
            participant_status = case
                when p_connection_state = 'connected' then 'joined'
-               when p_connection_state = 'failed' then 'failed'
                else participant_status
            end,
-           joined_at = case when p_connection_state = 'connected' then coalesce(joined_at, v_now) else joined_at end,
-           left_at = case when p_connection_state = 'failed' then v_now else left_at end
+           joined_at = case when p_connection_state = 'connected' then coalesce(joined_at, v_now) else joined_at end
      where call_id = p_call_id
        and user_id = v_actor
        and participant_status in ('accepted', 'joined')
@@ -429,19 +427,10 @@ begin
            set status = 'connected', started_at = coalesce(started_at, v_now), updated_at = v_now
          where id = p_call_id;
         v_event_type := case when v_call_status = 'reconnecting' then 'call_reconnected' else 'call_connected' end;
-    elsif p_connection_state = 'disconnected' and v_call_status = 'connected' then
+    elsif p_connection_state in ('disconnected', 'failed')
+       and v_call_status in ('connected', 'reconnecting') then
         update public.calls set status = 'reconnecting', updated_at = v_now where id = p_call_id;
         v_event_type := 'call_reconnecting';
-    elsif p_connection_state = 'failed'
-       and v_active_count = 0
-       and not exists (
-           select 1 from public.call_participants cp
-           where cp.call_id = p_call_id
-             and cp.participant_status in ('invited', 'ringing')
-       ) then
-        update public.calls
-           set status = 'failed', ended_at = v_now, ended_reason = 'network', updated_at = v_now
-         where id = p_call_id;
     end if;
 
     insert into public.call_events (call_id, actor_id, event_type, event_key, metadata, created_at)
@@ -519,12 +508,16 @@ begin
            ended_at = v_now,
            ended_reason = 'network',
            updated_at = v_now
-     where c.status = 'connecting'
-       and c.answered_at <= v_now - interval '60 seconds'
-       and not exists (
-           select 1 from public.call_participants cp
-           where cp.call_id = c.id
-             and cp.connection_state = 'connected'
+     where (
+            (c.status = 'connecting'
+             and c.answered_at <= v_now - interval '60 seconds'
+             and not exists (
+                 select 1 from public.call_participants cp
+                 where cp.call_id = c.id
+                   and cp.connection_state = 'connected'
+             ))
+            or (c.status = 'reconnecting'
+                and c.updated_at <= v_now - interval '60 seconds')
        );
 
     update public.call_participants cp
