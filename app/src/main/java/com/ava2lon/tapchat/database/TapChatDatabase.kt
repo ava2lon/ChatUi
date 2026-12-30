@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Conversation::class, ConversationParticipant::class, Message::class,
         UserProfile::class, AttachmentMetadata::class, MessageReceiptEntity::class,
-        MessageReactionEntity::class
+        MessageReactionEntity::class, AttachmentMetadata::class,
+        MediaUploadEntity::class, MediaDownloadEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(TapChatTypeConverters::class)
@@ -26,6 +27,8 @@ abstract class TapChatDatabase : RoomDatabase() {
     abstract fun attachmentMetadataDao(): AttachmentMetadataDao
     abstract fun messageReceiptDao(): MessageReceiptDao
     abstract fun messageReactionDao(): MessageReactionDao
+    abstract fun mediaAttachmentDao(): MediaAttachmentDao
+    abstract fun mediaTransferDao(): MediaTransferDao
 
     companion object {
         const val DATABASE_NAME = "tapchat.db"
@@ -79,10 +82,68 @@ abstract class TapChatDatabase : RoomDatabase() {
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_reactions_message_id_user_id_reaction ON message_reactions(message_id,user_id,reaction)")
             }
         }
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_attachment_metadata_message_id")
+                db.execSQL("ALTER TABLE attachment_metadata RENAME TO message_attachments")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN conversation_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN uploader_id TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN attachment_type TEXT NOT NULL DEFAULT 'DOCUMENT'")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN storage_path TEXT")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN width INTEGER")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN height INTEGER")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN duration_ms INTEGER")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN thumbnail_storage_path TEXT")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN checksum_sha256 TEXT")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN transfer_state TEXT NOT NULL DEFAULT 'AVAILABLE'")
+                db.execSQL("ALTER TABLE message_attachments ADD COLUMN error_message TEXT")
+                db.execSQL("""UPDATE message_attachments
+                    SET conversation_id = (SELECT conversation_id FROM messages WHERE messages.id = message_attachments.message_id),
+                        uploader_id = (SELECT sender_id FROM messages WHERE messages.id = message_attachments.message_id)
+                    WHERE EXISTS (SELECT 1 FROM messages WHERE messages.id = message_attachments.message_id)""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_attachments_message_id ON message_attachments(message_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_attachments_conversation_id_created_at ON message_attachments(conversation_id,created_at)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_attachments_storage_path ON message_attachments(storage_path)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS media_uploads (
+                    operation_id TEXT NOT NULL PRIMARY KEY,
+                    attachment_id TEXT NOT NULL,
+                    conversation_id TEXT NOT NULL,
+                    message_id TEXT NOT NULL,
+                    source_uri TEXT NOT NULL,
+                    staged_path TEXT,
+                    storage_path TEXT,
+                    status TEXT NOT NULL,
+                    bytes_total INTEGER NOT NULL,
+                    bytes_uploaded INTEGER NOT NULL DEFAULT 0,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    last_error TEXT,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    FOREIGN KEY(attachment_id) REFERENCES message_attachments(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_uploads_attachment_id ON media_uploads(attachment_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_uploads_status ON media_uploads(status)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_uploads_conversation_id ON media_uploads(conversation_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_uploads_updated_at ON media_uploads(updated_at)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS media_downloads (
+                    attachment_id TEXT NOT NULL PRIMARY KEY,
+                    destination_path TEXT,
+                    status TEXT NOT NULL,
+                    bytes_total INTEGER NOT NULL,
+                    bytes_downloaded INTEGER NOT NULL DEFAULT 0,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    last_error TEXT,
+                    updated_at INTEGER NOT NULL,
+                    FOREIGN KEY(attachment_id) REFERENCES message_attachments(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_downloads_status ON media_downloads(status)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_media_downloads_updated_at ON media_downloads(updated_at)")
+            }
+        }
         @Volatile private var instance: TapChatDatabase? = null
         fun getInstance(context: Context): TapChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, TapChatDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }
