@@ -135,6 +135,10 @@ class MediaRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun markAttachmentAvailable(attachmentId: UUID, localPath: String) {
+        attachments.updateDownloadedFile(attachmentId, localPath)
+    }
+
     override suspend fun markAttachmentFailed(attachmentId: UUID, reason: String?) {
         val upload = transfers.getUploadForAttachment(attachmentId)
         database.withTransaction {
