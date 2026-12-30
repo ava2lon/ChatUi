@@ -256,6 +256,38 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    fun startVoiceRecording() {
+        val path = File(appContext.filesDir, "media/staging/voice-" + UUID.randomUUID() + ".m4a").absolutePath
+        viewModelScope.launch { runCatching { voiceRecordingRepository.start(path) }.onFailure { error.value = it.message ?: "Microphone recording could not start." } }
+    }
+
+    fun finishVoiceRecording() {
+        viewModelScope.launch {
+            var path: String? = null
+            val messageId = UUID.randomUUID()
+            try {
+                path = voiceRecordingRepository.finish()
+                val file = File(path)
+                val selection = MediaSelection(
+                    sourceUri = Uri.fromFile(file).toString(),
+                    displayName = file.name,
+                    declaredMimeType = "audio/mp4",
+                    sizeBytes = file.length(),
+                    requestedType = AttachmentType.VOICE
+                )
+                repository.createPendingMediaMessage(conversationId, draft.value, "voice", messageId)
+                val attachment = mediaRepository.stageAttachment(UUID.fromString(conversationId), messageId, selection)
+                mediaUploadRepository.enqueue(attachment.id)
+                draft.value = ""
+            } catch (failure: Exception) {
+                path?.let { File(it).delete() }
+                runCatching { repository.updateMediaMessageStatus(messageId, "Failed") }
+                error.value = failure.message ?: "Unable to send the voice message."
+            }
+        }
+    }
+
+    fun cancelVoiceRecording() { viewModelScope.launch { voiceRecordingRepository.cancel() } }
     fun playAttachment(attachment: MediaAttachment) {
         val path = attachment.localPath ?: return
         viewModelScope.launch { runCatching { mediaPlaybackRepository.play(attachment.id, path) }.onFailure { error.value = it.message } }
