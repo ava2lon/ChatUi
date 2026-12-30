@@ -222,6 +222,7 @@ class MediaRepositoryImpl @Inject constructor(
             attachments.delete(attachmentId)
         }
         row.local_path?.let(::File)?.delete()
+        row.thumbnail_local_path?.let(::File)?.delete()
     }
 
     private fun AttachmentMetadata.toDomain() = MediaAttachment(
