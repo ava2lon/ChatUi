@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(40);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -36,5 +36,9 @@ select ok((select qual like '%is_active_conversation_member%' from pg_policies w
 select ok(not has_table_privilege('authenticated','public.message_reactions','INSERT'),'clients cannot forge reactions');
 select ok(not has_table_privilege('authenticated','public.conversation_settings','UPDATE'),'clients cannot directly alter settings');
 select ok(not has_table_privilege('authenticated','public.message_receipts','INSERT'),'clients cannot forge receipts');
+select ok(position('v_active_count>=200' in pg_get_functiondef('public.add_group_member(uuid,uuid)'::regprocedure))>0,'group member additions enforce the 200-member cap');
+select ok(position('if p_user_id=v_me' in pg_get_functiondef('public.add_group_member(uuid,uuid)'::regprocedure))>0,'group admins cannot add themselves to reactivate membership');
+select ok(position('if exists(select 1 from public.conversation_members' in pg_get_functiondef('public.add_group_member(uuid,uuid)'::regprocedure))>0,'adding an active member is an idempotent no-op');
+select ok(position('length(p_description)>500' in pg_get_functiondef('public.create_group_conversation(text,text,uuid[])'::regprocedure))>0,'group descriptions are limited to 500 characters');
 select * from finish();
 rollback;
