@@ -19,7 +19,13 @@ data class MediaUploadReservationRequest(
     val height: Int?,
     val durationMs: Long?,
     val checksumSha256: String?,
+    val thumbnailSizeBytes: Long?,
     val waveform: List<Float>
+)
+
+data class MediaUploadReservation(
+    val storagePath: String,
+    val thumbnailStoragePath: String?
 )
 
 data class MediaMessageFinalization(
@@ -35,12 +41,13 @@ data class MediaMessageFinalization(
 
 interface MediaRemoteDataSource {
     suspend fun fetchAttachments(messageIds: List<UUID>): List<com.ava2lon.tapchat.media.domain.model.MediaAttachment>
-    suspend fun reserveUpload(request: MediaUploadReservationRequest): String
+    suspend fun reserveUpload(request: MediaUploadReservationRequest): MediaUploadReservation
     fun upload(
         attachmentId: UUID,
         storagePath: String,
         file: File
     ): Flow<MediaTransferProgress>
+    suspend fun uploadThumbnail(storagePath: String, file: File)
     suspend fun finalizeMessage(request: MediaMessageFinalization)
     suspend fun cancelUpload(operationId: UUID, storagePath: String?)
     fun download(
