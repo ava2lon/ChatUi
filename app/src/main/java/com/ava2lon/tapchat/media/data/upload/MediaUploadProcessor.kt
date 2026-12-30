@@ -44,7 +44,12 @@ class MediaUploadProcessor @Inject constructor(
             val attachment = attachments.getById(operation.attachment_id)
                 ?: error("Staged attachment metadata is missing.")
             val thumbnailFile = attachment.thumbnail_local_path?.let(::File)
-            val thumbnailSize = thumbnailFile?.takeIf { it.isFile }?.length()?.takeIf { it in 1..MAX_THUMBNAIL_BYTES }
+            val thumbnailSize = thumbnailFile?.let { file ->
+                check(file.isFile && file.length() in 1..MAX_THUMBNAIL_BYTES) {
+                    "Staged video thumbnail is missing or invalid."
+                }
+                file.length()
+            }
             val reservation = remote.reserveUpload(
                 MediaUploadReservationRequest(
                     operationId = operation.operation_id,
@@ -118,14 +123,6 @@ class MediaUploadProcessor @Inject constructor(
                     // to persist UPLOADED locally. Finalization below performs authoritative
                     // object existence and byte-size verification before registering metadata.
                 }
-                val thumbnailStoragePath = reservation.thumbnailStoragePath
-                if (thumbnailStoragePath != null && thumbnailFile?.isFile == true) {
-                    try {
-                        remote.uploadThumbnail(thumbnailStoragePath, thumbnailFile)
-                    } catch (error: Exception) {
-                        if (!error.isStorageObjectAlreadyExists()) throw error
-                    }
-                }
                 transfers.updateUpload(
                     operation.operation_id,
                     MediaTransferState.UPLOADED.name,
@@ -135,6 +132,14 @@ class MediaUploadProcessor @Inject constructor(
                 )
                 attachments.updateTransferState(attachment.id, MediaTransferState.UPLOADED.name, storagePath)
             }
+                val thumbnailStoragePath = reservation.thumbnailStoragePath
+                if (thumbnailStoragePath != null && thumbnailFile?.isFile == true) {
+                    try {
+                        remote.uploadThumbnail(thumbnailStoragePath, thumbnailFile)
+                    } catch (error: Exception) {
+                        if (!error.isStorageObjectAlreadyExists()) throw error
+                    }
+                }
             attachmentIds += attachment.id
         }
 
