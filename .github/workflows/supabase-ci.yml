@@ -29,16 +29,16 @@ jobs:
         run: |
           mkdir -p /tmp/tapchat-migrations
           mv supabase/migrations/20261229131919_phase2_account_security.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261229152344_harden_message_write_permissions.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261229153025_harden_phase2_table_privileges.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261229170000_phase3_messaging_engine.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261229180000_server_attributed_typing_broadcast.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261229190000_guard_group_only_rpcs.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261229200000_persist_message_deletions_in_history.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261230060000_require_active_membership_for_reaction_removal.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261230070000_restrict_client_realtime_publication.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261230080000_sync_per_user_message_deletions.sql /tmp/tapchat-migrations/
-          mv supabase/migrations/20261230090000_harden_group_member_limits.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261229155127_harden_message_write_permissions.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261229155129_harden_phase2_table_privileges.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083215_phase3_messaging_engine.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083221_server_attributed_typing_broadcast.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083224_guard_group_only_rpcs.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083226_persist_message_deletions_in_history.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083229_require_active_membership_for_reaction_removal.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083231_restrict_client_realtime_publication.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083233_sync_per_user_message_deletions.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230083236_harden_group_member_limits.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230142938_phase4_media_attachments.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230142944_phase4_media_cleanup_queue.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230142946_phase4_media_cascade_cleanup.sql /tmp/tapchat-migrations/
@@ -69,7 +69,7 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229131919_phase2_account_security.sql
 
       - name: Apply Phase 2 table privilege hardening to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229153025_harden_phase2_table_privileges.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229155129_harden_phase2_table_privileges.sql
 
       - name: Run pgTAP security checks
         shell: bash
@@ -86,7 +86,7 @@ jobs:
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/messaging_schema.sql
 
       - name: Apply messaging write-permission migration to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229152344_harden_message_write_permissions.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229155127_harden_message_write_permissions.sql
 
       - name: Run messaging write-permission pgTAP checks
         shell: bash
@@ -100,28 +100,28 @@ jobs:
           fi
 
       - name: Apply Phase 3 messaging migration to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229170000_phase3_messaging_engine.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083215_phase3_messaging_engine.sql
 
       - name: Apply server-attributed typing migration to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229180000_server_attributed_typing_broadcast.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083221_server_attributed_typing_broadcast.sql
 
       - name: Apply group RPC scope guards to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229190000_guard_group_only_rpcs.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083224_guard_group_only_rpcs.sql
 
       - name: Apply message deletion history fix to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261229200000_persist_message_deletions_in_history.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083226_persist_message_deletions_in_history.sql
 
       - name: Apply reaction-removal membership guard to local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230060000_require_active_membership_for_reaction_removal.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083229_require_active_membership_for_reaction_removal.sql
 
       - name: Restrict client Realtime publication to Presence on local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230070000_restrict_client_realtime_publication.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083231_restrict_client_realtime_publication.sql
 
       - name: Reconcile per-user deletions across devices on local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230080000_sync_per_user_message_deletions.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083233_sync_per_user_message_deletions.sql
 
       - name: Harden group membership limits on local database only
-        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230090000_harden_group_member_limits.sql
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230083236_harden_group_member_limits.sql
 
       - name: Apply Phase 4 media migration to local database only
         run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230142938_phase4_media_attachments.sql
