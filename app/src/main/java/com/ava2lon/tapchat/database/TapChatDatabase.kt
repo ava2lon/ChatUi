@@ -12,8 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Conversation::class, ConversationParticipant::class, Message::class,
         UserProfile::class, AttachmentMetadata::class, MessageReceiptEntity::class,
-        MessageReactionEntity::class, AttachmentMetadata::class,
-        MediaUploadEntity::class, MediaDownloadEntity::class
+        MessageReactionEntity::class, MediaUploadEntity::class, MediaDownloadEntity::class
     ],
     version = 4,
     exportSchema = true
