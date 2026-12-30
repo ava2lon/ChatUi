@@ -25,15 +25,19 @@ class MainActivity : ComponentActivity() {
     lateinit var pushTokenRegistrationCoordinator: PushTokenRegistrationCoordinator
 
     private var passwordRecoveryPending by mutableStateOf(false)
+    private var pendingCallId by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleAuthIntent(intent)
+        handleCallIntent(intent)
         setContent {
             TapChatTheme {
                 TapChatRoot(
                     passwordRecoveryPending = passwordRecoveryPending,
-                    onPasswordRecoveryComplete = { passwordRecoveryPending = false }
+                    onPasswordRecoveryComplete = { passwordRecoveryPending = false },
+                    pendingCallId = pendingCallId,
+                    onCallHandled = { pendingCallId = null }
                 )
             }
         }
@@ -48,6 +52,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAuthIntent(intent)
+        handleCallIntent(intent)
+    }
+
+    private fun handleCallIntent(intent: Intent?) {
+        pendingCallId = intent?.getStringExtra("call_id")
+            ?.takeIf { runCatching { java.util.UUID.fromString(it) }.isSuccess }
     }
 
     private fun handleAuthIntent(intent: Intent?) {
