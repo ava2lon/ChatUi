@@ -96,6 +96,12 @@ class SupabaseMessagingRemoteDataSource @Inject constructor(private val provider
    put("p_reaction",reaction)
   })
  }
+ override suspend fun fetchMyDeletedMessageIds(conversationId:UUID):List<UUID>{
+  val client=provider.client?:throw BackendUnavailableException()
+  return client.postgrest.rpc("list_my_deleted_message_ids",buildJsonObject {
+   put("p_conversation_id",conversationId.toString())
+  }).decodeList<String>().map(UUID::fromString)
+ }
  override suspend fun fetchOlderMessages(conversationId:UUID,beforeAt:Long,beforeId:UUID,limit:Int):List<RemoteMessage>{
   require(limit in 1..100)
   val client=provider.client?:throw BackendUnavailableException()
