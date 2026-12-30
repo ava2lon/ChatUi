@@ -41,6 +41,7 @@ class MediaUploadProcessor @Inject constructor(
 
         val attachmentIds = ArrayList<UUID>(operations.size)
         for (operation in operations) {
+            ensureUploadActive(messageId, operation.operation_id)
             val attachment = attachments.getById(operation.attachment_id)
                 ?: error("Staged attachment metadata is missing.")
             val thumbnailFile = attachment.thumbnail_local_path?.let(::File)
@@ -68,6 +69,7 @@ class MediaUploadProcessor @Inject constructor(
                     waveform = attachment.waveform_json.removePrefix("[").removeSuffix("]").split(",").mapNotNull { it.trim().toFloatOrNull() }.filter { it in 0f..1f }.take(80)
                 )
             )
+            ensureUploadActive(messageId, operation.operation_id)
             val storagePath = reservation.storagePath
             attachments.updateStoragePaths(attachment.id, storagePath, reservation.thumbnailStoragePath)
             transfers.updateUpload(
@@ -133,6 +135,7 @@ class MediaUploadProcessor @Inject constructor(
                 )
                 attachments.updateTransferState(attachment.id, MediaTransferState.UPLOADED.name, storagePath)
             }
+                ensureUploadActive(messageId, operation.operation_id)
                 val thumbnailStoragePath = reservation.thumbnailStoragePath
                 if (!reservation.isFinalized && thumbnailStoragePath != null) {
                     val file = thumbnailFile
@@ -146,6 +149,7 @@ class MediaUploadProcessor @Inject constructor(
             attachmentIds += attachment.id
         }
 
+        operations.forEach { ensureUploadActive(messageId, it.operation_id) }
         if (messages.getById(messageId) == null) {
             operations.forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
             return
@@ -217,6 +221,15 @@ class MediaUploadProcessor @Inject constructor(
             mediaRepository.markAttachmentFailed(operation.attachment_id, reason)
         }
         messageRepository.updateMediaMessageStatus(messageId, "Failed")
+    }
+
+    private suspend fun ensureUploadActive(messageId: UUID, operationId: UUID) {
+        val operation = transfers.getUpload(operationId)
+        if (operation == null || operation.status == MediaTransferState.CANCELLED.name ||
+            messages.getById(messageId) == null
+        ) {
+            throw CancellationException("Media upload was cancelled because its message was deleted.")
+        }
     }
 
     private fun Exception.isStorageObjectAlreadyExists(): Boolean {
