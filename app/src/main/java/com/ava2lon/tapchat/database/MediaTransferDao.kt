@@ -81,8 +81,8 @@ interface MediaTransferDao {
     """)
     suspend fun getRecoverableDownloads(cutoff: Long, accountId: UUID): List<MediaDownloadEntity>
 
-    @Query("DELETE FROM media_downloads WHERE attachment_id = :attachmentId")
-    suspend fun deleteDownload(attachmentId: UUID)
+    @Query("DELETE FROM media_downloads WHERE attachment_id = :attachmentId AND account_id = :accountId")
+    suspend fun deleteDownload(attachmentId: UUID, accountId: UUID)
 }
 
 data class MediaCacheEntry(
@@ -118,11 +118,23 @@ interface MediaAttachmentDao {
     @Query("UPDATE message_attachments SET transfer_state = :state, storage_path = :storagePath, error_message = :error WHERE id = :attachmentId")
     suspend fun updateTransferState(attachmentId: UUID, state: String, storagePath: String?, error: String? = null)
 
-    @Query("UPDATE message_attachments SET local_path = :localPath, thumbnail_local_path = :thumbnailLocalPath, transfer_state = 'AVAILABLE', error_message = NULL WHERE id = :attachmentId")
-    suspend fun updateDownloadedFile(attachmentId: UUID, localPath: String, thumbnailLocalPath: String?)
+    @Query("""
+        UPDATE message_attachments
+        SET local_path = :localPath, thumbnail_local_path = :thumbnailLocalPath,
+            transfer_state = 'AVAILABLE', error_message = NULL
+        WHERE id = :attachmentId
+          AND EXISTS (SELECT 1 FROM media_downloads d WHERE d.attachment_id = :attachmentId AND d.account_id = :accountId)
+    """)
+    suspend fun updateDownloadedFile(attachmentId: UUID, accountId: UUID, localPath: String, thumbnailLocalPath: String?)
 
-    @Query("UPDATE message_attachments SET local_path = NULL, thumbnail_local_path = NULL, transfer_state = 'SENT' WHERE id = :attachmentId")
-    suspend fun clearDownloadedFile(attachmentId: UUID)
+    @Query("""
+        UPDATE message_attachments
+        SET local_path = NULL, thumbnail_local_path = NULL, transfer_state = 'SENT'
+        WHERE id = :attachmentId
+          AND local_path LIKE '%/media/cache/' || :accountId || '/%'
+          AND EXISTS (SELECT 1 FROM media_downloads d WHERE d.attachment_id = :attachmentId AND d.account_id = :accountId)
+    """)
+    suspend fun clearDownloadedFile(attachmentId: UUID, accountId: UUID)
 
     @Query("DELETE FROM message_attachments WHERE id = :attachmentId")
     suspend fun delete(attachmentId: UUID)
