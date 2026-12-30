@@ -6,6 +6,7 @@ import com.ava2lon.tapchat.database.MessageDao
 import com.ava2lon.tapchat.domain.repository.MessageRepository
 import com.ava2lon.tapchat.media.data.remote.MediaMessageFinalization
 import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
+import com.ava2lon.tapchat.media.data.remote.MediaUploadReservation
 import com.ava2lon.tapchat.media.data.remote.MediaUploadReservationRequest
 import com.ava2lon.tapchat.media.domain.model.AttachmentType
 import com.ava2lon.tapchat.media.domain.model.MediaTransferState
@@ -42,7 +43,9 @@ class MediaUploadProcessor @Inject constructor(
         for (operation in operations) {
             val attachment = attachments.getById(operation.attachment_id)
                 ?: error("Staged attachment metadata is missing.")
-            val storagePath = operation.storage_path ?: remote.reserveUpload(
+            val thumbnailFile = attachment.thumbnail_local_path?.let(::File)
+            val thumbnailSize = thumbnailFile?.takeIf { it.isFile }?.length()?.takeIf { it in 1..MAX_THUMBNAIL_BYTES }
+            val reservation = remote.reserveUpload(
                 MediaUploadReservationRequest(
                     operationId = operation.operation_id,
                     conversationId = operation.conversation_id,
@@ -56,8 +59,18 @@ class MediaUploadProcessor @Inject constructor(
                     height = attachment.height,
                     durationMs = attachment.duration_ms,
                     checksumSha256 = attachment.checksum_sha256,
+                    thumbnailSizeBytes = thumbnailSize,
                     waveform = attachment.waveform_json.removePrefix("[").removeSuffix("]").split(",").mapNotNull { it.trim().toFloatOrNull() }.filter { it in 0f..1f }.take(80)
                 )
+            )
+            val storagePath = reservation.storagePath
+            attachments.updateStoragePaths(attachment.id, storagePath, reservation.thumbnailStoragePath)
+            transfers.updateUpload(
+                operation.operation_id,
+                operation.status,
+                operation.bytes_uploaded,
+                System.currentTimeMillis(),
+                storagePath = storagePath
             )
 
             if (operation.status != MediaTransferState.UPLOADED.name &&
@@ -104,6 +117,14 @@ class MediaUploadProcessor @Inject constructor(
                     // A previous process may have completed the object upload before it was able
                     // to persist UPLOADED locally. Finalization below performs authoritative
                     // object existence and byte-size verification before registering metadata.
+                }
+                val thumbnailStoragePath = reservation.thumbnailStoragePath
+                if (thumbnailStoragePath != null && thumbnailFile?.isFile == true) {
+                    try {
+                        remote.uploadThumbnail(thumbnailStoragePath, thumbnailFile)
+                    } catch (error: Exception) {
+                        if (!error.isStorageObjectAlreadyExists()) throw error
+                    }
                 }
                 transfers.updateUpload(
                     operation.operation_id,
@@ -199,5 +220,6 @@ class MediaUploadProcessor @Inject constructor(
         const val PROGRESS_PERSIST_INTERVAL_BYTES = 512L * 1024L
         const val STALE_UPLOAD_AGE_MS = 24L * 60L * 60L * 1000L
         const val RECOVERY_STALE_AGE_MS = 60L * 60L * 1000L
+        const val MAX_THUMBNAIL_BYTES = 2L * 1024L * 1024L
     }
 }
