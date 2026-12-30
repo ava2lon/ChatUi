@@ -1,0 +1,152 @@
+package com.ava2lon.tapchat.media.data.playback
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.ava2lon.tapchat.media.domain.repository.MediaPlaybackRepository
+import com.ava2lon.tapchat.media.domain.repository.PlaybackState
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+
+@Singleton
+class MediaPlaybackRepositoryImpl @Inject constructor(
+    @ApplicationContext context: Context
+) : MediaPlaybackRepository, DefaultLifecycleObserver {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mutableState = MutableStateFlow(PlaybackState())
+    private var progressJob: Job? = null
+    private val exoPlayer = ExoPlayer.Builder(context).build().apply {
+        setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                .build(),
+            true
+        )
+        setHandleAudioBecomingNoisy(true)
+        addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                mutableState.update { it.copy(isPlaying = isPlaying, positionMs = currentPosition.coerceAtLeast(0L), durationMs = duration.coerceAtLeast(0L)) }
+                if (isPlaying) startProgressUpdates() else progressJob?.cancel()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                mutableState.update {
+                    it.copy(
+                        positionMs = currentPosition.coerceAtLeast(0L),
+                        durationMs = duration.coerceAtLeast(0L),
+                        isPlaying = isPlaying
+                    )
+                }
+                if (playbackState == Player.STATE_ENDED) {
+                    mutableState.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
+                    progressJob?.cancel()
+                }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                mutableState.update { it.copy(isPlaying = false, error = error.message ?: "Media playback failed.") }
+            }
+        })
+    }
+
+    override val player: Player get() = exoPlayer
+    override val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
+
+    init {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+    }
+
+    override suspend fun play(attachmentId: UUID, localPath: String) = withContext(Dispatchers.Main.immediate) {
+        val file = File(localPath)
+        require(file.isFile && file.length() > 0L) { "Downloaded media file is unavailable." }
+        if (mutableState.value.attachmentId == attachmentId && exoPlayer.mediaItemCount > 0) {
+            exoPlayer.play()
+        } else {
+            progressJob?.cancel()
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            mutableState.value = PlaybackState(attachmentId = attachmentId)
+            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+            exoPlayer.prepare()
+            exoPlayer.play()
+        }
+        startProgressUpdates()
+    }
+
+    override suspend fun pause() = withContext(Dispatchers.Main.immediate) {
+        exoPlayer.pause()
+        mutableState.update { it.copy(isPlaying = false, positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)) }
+        progressJob?.cancel()
+    }
+
+    override suspend fun seekTo(positionMs: Long) = withContext(Dispatchers.Main.immediate) {
+        exoPlayer.seekTo(positionMs.coerceIn(0L, exoPlayer.duration.coerceAtLeast(0L)))
+        mutableState.update { it.copy(positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)) }
+    }
+
+    override suspend fun setSpeed(speed: Float) = withContext(Dispatchers.Main.immediate) {
+        require(speed in setOf(1f, 1.5f, 2f)) { "Playback speed must be 1.0x, 1.5x or 2.0x." }
+        exoPlayer.playbackParameters = PlaybackParameters(speed)
+        mutableState.update { it.copy(speed = speed) }
+    }
+
+    override suspend fun stop() = withContext(Dispatchers.Main.immediate) {
+        progressJob?.cancel()
+        exoPlayer.stop()
+        exoPlayer.clearMediaItems()
+        mutableState.value = PlaybackState()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        exoPlayer.pause()
+        mutableState.update { it.copy(isPlaying = false, positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)) }
+        progressJob?.cancel()
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        progressJob?.cancel()
+        exoPlayer.release()
+        scope.cancel()
+    }
+
+    private fun startProgressUpdates() {
+        if (progressJob?.isActive == true) return
+        progressJob = scope.launch {
+            while (isActive) {
+                mutableState.update {
+                    it.copy(
+                        isPlaying = exoPlayer.isPlaying,
+                        positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                        durationMs = exoPlayer.duration.coerceAtLeast(0L)
+                    )
+                }
+                delay(250)
+            }
+        }
+    }
+}
