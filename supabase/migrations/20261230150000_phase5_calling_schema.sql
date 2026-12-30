@@ -136,7 +136,7 @@ create policy "Call participants can read participant states"
 
 create policy "Call participants can read lifecycle events"
     on public.call_events for select to authenticated
-    using (private.is_active_call_participant(call_id));
+    using (private.is_call_participant(call_id));
 
 revoke all on public.calls from anon, authenticated;
 revoke all on public.call_participants from anon, authenticated;
