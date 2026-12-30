@@ -1,7 +1,9 @@
 package com.ava2lon.tapchat.data.remote
 
+import android.content.Context
 import android.util.Log
 import androidx.work.WorkManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.ava2lon.tapchat.di.ApplicationScope
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
@@ -27,9 +29,10 @@ class MediaAccountSessionCoordinator @Inject constructor(
     private val playback: MediaPlaybackRepository,
     private val voiceRecording: VoiceRecordingRepository,
     private val cacheManager: MediaCacheManager,
-    private val workManager: WorkManager,
+    @ApplicationContext private val context: Context,
     @ApplicationScope private val scope: CoroutineScope
 ) {
+    private val workManager: WorkManager by lazy { WorkManager.getInstance(context) }
     private var job: Job? = null
 
     fun start() {
