@@ -285,7 +285,7 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         }
     }
 
-    override fun currentUserId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+    override suspend fun currentUserId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
     private fun client() = clientProvider.client ?: throw BackendUnavailableException()
 
