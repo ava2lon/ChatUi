@@ -1,0 +1,146 @@
+package com.ava2lon.tapchat.media.data.upload
+
+import com.ava2lon.tapchat.data.remote.MessageRemoteDataSource
+import com.ava2lon.tapchat.database.MediaAttachmentDao
+import com.ava2lon.tapchat.database.MediaTransferDao
+import com.ava2lon.tapchat.database.MessageDao
+import com.ava2lon.tapchat.domain.repository.MessageRepository
+import com.ava2lon.tapchat.media.data.remote.MediaMessageFinalization
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
+import com.ava2lon.tapchat.media.data.remote.MediaUploadReservationRequest
+import com.ava2lon.tapchat.media.domain.model.AttachmentType
+import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import com.ava2lon.tapchat.media.domain.repository.MediaRepository
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+
+@Singleton
+class MediaUploadProcessor @Inject constructor(
+    private val messages: MessageDao,
+    private val attachments: MediaAttachmentDao,
+    private val transfers: MediaTransferDao,
+    private val remote: MediaRemoteDataSource,
+    private val mediaRepository: MediaRepository,
+    private val messageRepository: MessageRepository
+) {
+    suspend fun processMessage(messageId: UUID) {
+        val message = messages.getById(messageId) ?: return
+        require(message.message_type in setOf("image", "video", "audio", "voice", "document")) {
+            "Message is not a media message."
+        }
+        val operations = transfers.getUploadsForMessage(messageId)
+        require(operations.isNotEmpty()) { "Media message has no staged attachments." }
+        messageRepository.updateMediaMessageStatus(messageId, "Sending")
+
+        val attachmentIds = ArrayList<UUID>(operations.size)
+        for (operation in operations) {
+            val attachment = attachments.getById(operation.attachment_id)
+                ?: error("Staged attachment metadata is missing.")
+            val storagePath = operation.storage_path ?: remote.reserveUpload(
+                MediaUploadReservationRequest(
+                    operationId = operation.operation_id,
+                    conversationId = operation.conversation_id,
+                    messageId = operation.message_id,
+                    attachmentId = operation.attachment_id,
+                    type = AttachmentType.valueOf(attachment.attachment_type),
+                    filename = attachment.file_name,
+                    mimeType = attachment.mime_type,
+                    sizeBytes = attachment.size_bytes
+                )
+            )
+
+            if (operation.status != MediaTransferState.UPLOADED.name &&
+                operation.status != MediaTransferState.SENT.name
+            ) {
+                val localPath = operation.staged_path ?: attachment.local_path
+                    ?: error("Staged media file path is missing.")
+                val file = File(localPath)
+                check(file.isFile && file.length() == operation.bytes_total) {
+                    "Staged media file is missing or changed after selection."
+                }
+                transfers.updateUpload(
+                    operation.operation_id,
+                    MediaTransferState.UPLOADING.name,
+                    operation.bytes_uploaded,
+                    System.currentTimeMillis(),
+                    storagePath = storagePath
+                )
+                attachments.updateTransferState(
+                    attachment.id,
+                    MediaTransferState.UPLOADING.name,
+                    storagePath
+                )
+                var lastPersisted = operation.bytes_uploaded
+                try {
+                    remote.upload(attachment.id, storagePath, file, attachment.mime_type).collect { progress ->
+                        val stateChanged = progress.state != MediaTransferState.UPLOADING
+                        if (stateChanged || progress.transferredBytes - lastPersisted >= PROGRESS_PERSIST_INTERVAL_BYTES) {
+                            transfers.updateUpload(
+                                operation.operation_id,
+                                progress.state.name,
+                                progress.transferredBytes,
+                                System.currentTimeMillis(),
+                                storagePath = storagePath
+                            )
+                            attachments.updateTransferState(attachment.id, progress.state.name, storagePath)
+                            lastPersisted = progress.transferredBytes
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    if (!error.isStorageObjectAlreadyExists()) throw error
+                    // A previous process may have completed the object upload before it was able
+                    // to persist UPLOADED locally. Finalization below performs authoritative
+                    // object existence and byte-size verification before registering metadata.
+                }
+                transfers.updateUpload(
+                    operation.operation_id,
+                    MediaTransferState.UPLOADED.name,
+                    operation.bytes_total,
+                    System.currentTimeMillis(),
+                    storagePath = storagePath
+                )
+                attachments.updateTransferState(attachment.id, MediaTransferState.UPLOADED.name, storagePath)
+            }
+            attachmentIds += attachment.id
+        }
+
+        remote.finalizeMessage(
+            MediaMessageFinalization(
+                conversationId = message.conversation_id,
+                messageId = message.id,
+                clientMessageId = message.clientMessageId ?: message.id,
+                caption = message.body,
+                messageType = message.message_type,
+                replyToMessageId = message.replyToId,
+                forwardedFromMessageId = message.forwardedFromMessageId,
+                attachmentIds = attachmentIds
+            )
+        )
+        attachmentIds.forEach { id ->
+            val path = attachments.getById(id)?.storage_path ?: error("Registered attachment path is missing.")
+            mediaRepository.markAttachmentSent(id, path)
+        }
+        messageRepository.updateMediaMessageStatus(messageId, "Sent")
+    }
+
+    suspend fun markFailed(messageId: UUID, reason: String) {
+        transfers.getUploadsForMessage(messageId).forEach { operation ->
+            mediaRepository.markAttachmentFailed(operation.attachment_id, reason)
+        }
+        messageRepository.updateMediaMessageStatus(messageId, "Failed")
+    }
+
+    private fun Exception.isStorageObjectAlreadyExists(): Boolean {
+        val text = (message ?: "").lowercase()
+        return text.contains("already exists") || text.contains("409") || text.contains("resource exists")
+    }
+
+    private companion object {
+        const val PROGRESS_PERSIST_INTERVAL_BYTES = 512L * 1024L
+    }
+}
