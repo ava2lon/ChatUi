@@ -9,6 +9,8 @@ import com.ava2lon.tapchat.calling.domain.model.IceServer
 import com.ava2lon.tapchat.calling.domain.model.WebRtcEvent
 import com.ava2lon.tapchat.calling.domain.repository.CallSignalingRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
+import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
@@ -51,7 +53,8 @@ import java.util.concurrent.ConcurrentHashMap
 @Singleton
 class WebRtcRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val signaling: CallSignalingRepository
+    private val signaling: CallSignalingRepository,
+    private val supabaseProvider: SupabaseClientProvider
 ) : WebRtcRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessions = mutableMapOf<UUID, Session>()
@@ -275,6 +278,8 @@ class WebRtcRepositoryImpl @Inject constructor(
 
     private suspend fun handleSignal(session: Session, signal: CallSignal) {
         if (signal.callId != session.callId) return
+        val currentUserId = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
+        if (currentUserId != null && signal.actorId.toString() == currentUserId) return
         val sequenceKey = "${signal.actorId}:${signal.deviceId}"
         if (signal.sequence <= (session.lastSequenceByDevice[sequenceKey] ?: 0L)) return
         session.lastSequenceByDevice[sequenceKey] = signal.sequence
