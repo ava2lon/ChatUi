@@ -14,6 +14,7 @@ import java.util.UUID
  @Query("SELECT * FROM messages WHERE sender_id=:senderId AND client_message_id=:clientId LIMIT 1") suspend fun getByClientMessageId(senderId:UUID,clientId:UUID):Message?
  @Query("SELECT * FROM messages WHERE status IN ('Pending','Sending') ORDER BY created_at ASC LIMIT 100") suspend fun getPendingMessages():List<Message>
  @Query("DELETE FROM messages WHERE id=:id") suspend fun deleteById(id:UUID)
+ @Query("DELETE FROM messages WHERE id IN (:ids)") suspend fun deleteByIds(ids:List<UUID>)
  @Query("UPDATE messages SET status=:status WHERE id=:id") suspend fun updateStatus(id:UUID,status:String)
  @Query("UPDATE messages SET status='Failed' WHERE status IN ('Pending','Sending')") suspend fun failPendingMessages()
  @Query("DELETE FROM messages WHERE sender_id=:senderId AND client_message_id=:clientId AND id<>:serverId") suspend fun deleteOptimisticDuplicate(senderId:UUID,clientId:UUID,serverId:UUID)
