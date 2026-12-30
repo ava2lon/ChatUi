@@ -42,7 +42,7 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val client=provider.client?:return
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:return
   val rows=remote.fetchLatestMessages(id,50)
-  local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt)})
+  local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt,message_type=m.messageType)})
   local.deleteByIds(remote.fetchMyDeletedMessageIds(id))
   remote.acknowledgeDelivered(rows.filter{it.senderId!=sender}.map{it.id})
   remote.fetchReceiptStatuses(rows.filter{it.senderId==sender}.map{it.id}).forEach{status->
@@ -83,6 +83,19 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
  override suspend fun setReaction(messageId:UUID,reaction:String) = remote.setReaction(messageId,reaction)
  override suspend fun removeReaction(messageId:UUID,reaction:String) = remote.removeReaction(messageId,reaction)
  private suspend fun localConversationId(messageId:UUID):UUID? = local.getConversationId(messageId)
+ override suspend fun createPendingMediaMessage(conversationId:String,body:String,messageType:String,messageId:UUID,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):UUID {
+  require(messageType in setOf("image","video","audio","voice","document"))
+  require(body.length<=10000)
+  val conversation=UUID.fromString(conversationId)
+  val client=provider.client?:error("Supabase backend is unavailable.")
+  val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:error("Authentication is required.")
+  local.insert(Message(messageId,conversation,sender,"Sent","Pending",body,created_at=System.currentTimeMillis(),clientMessageId=messageId,replyToId=replyToMessageId,forwardedFromMessageId=forwardedFromMessageId,message_type=messageType))
+  return messageId
+ }
+ override suspend fun updateMediaMessageStatus(messageId:UUID,status:String) {
+  require(status in setOf("Pending","Sending","Sent","Failed"))
+  local.updateStatus(messageId,status)
+ }
  override suspend fun sendMessage(conversationId:String,body:String){sendMessage(conversationId,body,UUID.randomUUID())}
  override suspend fun sendMessage(conversationId:String,body:String,clientMessageId:UUID,replyToMessageId:UUID?,forwardedFromMessageId:UUID?):UUID{
   val conversation=UUID.fromString(conversationId);require(body.isNotBlank()&&body.length<=10000){"Message must contain 1 to 10000 characters."}
