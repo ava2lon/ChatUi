@@ -1,0 +1,118 @@
+package com.ava2lon.tapchat.media.data.download
+
+import android.content.Context
+import com.ava2lon.tapchat.database.MediaAttachmentDao
+import com.ava2lon.tapchat.database.MediaDownloadEntity
+import com.ava2lon.tapchat.database.MediaTransferDao
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
+import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
+import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import com.ava2lon.tapchat.media.domain.repository.MediaProcessingRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+
+@Singleton
+class MediaDownloadProcessor @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val attachments: MediaAttachmentDao,
+    private val transfers: MediaTransferDao,
+    private val remote: MediaRemoteDataSource,
+    private val processing: MediaProcessingRepository,
+    private val mediaRepository: MediaRepository,
+    private val cacheManager: MediaCacheManager
+) {
+    suspend fun process(attachmentId: UUID) {
+        val attachment = attachments.getById(attachmentId) ?: return
+        val storagePath = attachment.storage_path ?: error("Attachment is not registered on the server.")
+        require(attachment.size_bytes in 1..MAX_MEDIA_BYTES) { "Invalid attachment download size." }
+        val directory = File(context.filesDir, "media/cache").apply { mkdirs() }
+        val extension = attachment.file_name.substringAfterLast('.', "bin")
+            .lowercase()
+            .filter { it.isLetterOrDigit() }
+            .take(8)
+            .ifBlank { "bin" }
+        val destination = File(directory, "$attachmentId.$extension")
+        val partial = File(directory, "$attachmentId.$extension.part")
+        val now = System.currentTimeMillis()
+        transfers.upsertDownload(
+            MediaDownloadEntity(
+                attachment_id = attachmentId,
+                destination_path = destination.absolutePath,
+                status = MediaTransferState.DOWNLOADING.name,
+                bytes_total = attachment.size_bytes,
+                bytes_downloaded = 0L,
+                updated_at = now
+            )
+        )
+        var lastPersisted = 0L
+        try {
+            remote.download(attachmentId, storagePath, partial, attachment.size_bytes).collect { progress ->
+                if (progress.state != MediaTransferState.DOWNLOADING ||
+                    progress.transferredBytes - lastPersisted >= PROGRESS_PERSIST_INTERVAL_BYTES
+                ) {
+                    transfers.updateDownload(
+                        attachmentId = attachmentId,
+                        status = progress.state.name,
+                        bytesDownloaded = progress.transferredBytes,
+                        updatedAt = System.currentTimeMillis(),
+                        destinationPath = destination.absolutePath
+                    )
+                    lastPersisted = progress.transferredBytes
+                }
+            }
+            if (!attachment.checksum_sha256.isNullOrBlank()) {
+                val actual = processing.sha256(partial.absolutePath)
+                check(actual.equals(attachment.checksum_sha256, ignoreCase = true)) {
+                    "Downloaded media failed checksum verification."
+                }
+            }
+            destination.delete()
+            check(partial.renameTo(destination)) { "Unable to finalize downloaded media file." }
+            transfers.updateDownload(
+                attachmentId = attachmentId,
+                status = MediaTransferState.AVAILABLE.name,
+                bytesDownloaded = attachment.size_bytes,
+                updatedAt = System.currentTimeMillis(),
+                destinationPath = destination.absolutePath
+            )
+            mediaRepository.markAttachmentAvailable(attachmentId, destination.absolutePath)
+            cacheManager.evictIfNeeded(attachmentId)
+        } catch (cancelled: CancellationException) {
+            partial.delete()
+            throw cancelled
+        } catch (error: Throwable) {
+            partial.delete()
+            transfers.updateDownload(
+                attachmentId = attachmentId,
+                status = MediaTransferState.FAILED.name,
+                bytesDownloaded = 0L,
+                updatedAt = System.currentTimeMillis(),
+                error = error.message?.take(300),
+                destinationPath = destination.absolutePath
+            )
+            throw error
+        }
+    }
+
+    suspend fun markFailed(attachmentId: UUID, reason: String) {
+        val row = transfers.getDownload(attachmentId) ?: return
+        transfers.updateDownload(
+            attachmentId,
+            MediaTransferState.FAILED.name,
+            row.bytes_downloaded,
+            System.currentTimeMillis(),
+            reason.take(300),
+            row.destination_path
+        )
+    }
+
+    private companion object {
+        const val MAX_MEDIA_BYTES = 50L * 1024L * 1024L
+        const val PROGRESS_PERSIST_INTERVAL_BYTES = 512L * 1024L
+    }
+}
