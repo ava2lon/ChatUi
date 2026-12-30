@@ -122,8 +122,8 @@ class ChatViewModel @Inject constructor(
 
     private val messagesWithReactions = combine(messages, reactions) { items, reactionCounts -> items to reactionCounts }
 
-    private val coreUiState = combine(messagesWithReactions, draft, sending, error, loadingOlder, selectedMedia) {
-            messageData, text, isSending, messageError, isLoadingOlder, media ->
+    private val coreUiState = combine(messagesWithReactions, draft, sending, error, loadingOlder) {
+            messageData, text, isSending, messageError, isLoadingOlder ->
         ChatScreenUiState(
             conversationId = conversationId,
             messages = messageData.first,
@@ -131,12 +131,15 @@ class ChatViewModel @Inject constructor(
             isSending = isSending,
             error = messageError,
             isLoadingOlder = isLoadingOlder,
-            reactions = messageData.second,
-            selectedMedia = media
+            reactions = messageData.second
         )
     }
 
-    private val typingUiState = combine(coreUiState, otherUserTyping) { state, isTyping ->
+    private val mediaUiState = combine(coreUiState, selectedMedia) { state, media ->
+        state.copy(selectedMedia = media)
+    }
+
+    private val typingUiState = combine(mediaUiState, otherUserTyping) { state, isTyping ->
         state.copy(isOtherUserTyping = isTyping)
     }
 
