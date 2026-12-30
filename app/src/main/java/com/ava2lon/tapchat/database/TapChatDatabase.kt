@@ -163,6 +163,7 @@ abstract class TapChatDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("""CREATE TABLE IF NOT EXISTS calls (
                     id TEXT NOT NULL PRIMARY KEY,
+                    account_id TEXT NOT NULL,
                     conversation_id TEXT,
                     call_type TEXT NOT NULL,
                     call_scope TEXT NOT NULL,
@@ -176,6 +177,7 @@ abstract class TapChatDatabase : RoomDatabase() {
                     updated_at INTEGER NOT NULL
                 )""")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_calls_conversation_id_created_at ON calls(conversation_id,created_at)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_calls_account_id_created_at ON calls(account_id,created_at)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_calls_initiated_by_created_at ON calls(initiated_by,created_at)")
                 db.execSQL("""CREATE TABLE IF NOT EXISTS call_participants (
                     id TEXT NOT NULL PRIMARY KEY,
