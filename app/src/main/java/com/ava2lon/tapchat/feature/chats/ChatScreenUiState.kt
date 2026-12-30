@@ -1,0 +1,18 @@
+package com.ava2lon.tapchat.feature.chats
+
+import com.ava2lon.tapchat.domain.model.MessageModel
+import com.ava2lon.tapchat.domain.model.MessageReactionSummary
+import java.util.UUID
+
+data class ChatScreenUiState(
+    val conversationId: String = "",
+    val messages: List<MessageModel> = emptyList(),
+    val draft: String = "",
+    val isSending: Boolean = false,
+    val error: String? = null,
+    val isLoadingOlder: Boolean = false,
+    val isOtherUserTyping: Boolean = false,
+    val isOtherUserOnline: Boolean = false,
+    val isGroup: Boolean = false,
+    val reactions: Map<UUID, MessageReactionSummary> = emptyMap()
+)
