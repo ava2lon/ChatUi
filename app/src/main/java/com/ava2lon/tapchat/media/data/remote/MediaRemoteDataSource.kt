@@ -33,8 +33,7 @@ interface MediaRemoteDataSource {
     fun upload(
         attachmentId: UUID,
         storagePath: String,
-        file: File,
-        mimeType: String
+        file: File
     ): Flow<MediaTransferProgress>
     suspend fun finalizeMessage(request: MediaMessageFinalization)
     suspend fun cancelUpload(operationId: UUID, storagePath: String?)
