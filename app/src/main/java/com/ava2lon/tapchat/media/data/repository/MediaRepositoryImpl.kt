@@ -65,7 +65,7 @@ class MediaRepositoryImpl @Inject constructor(
                     file_name = item.originalFilename,
                     mime_type = item.mimeType,
                     size_bytes = item.fileSizeBytes,
-                    local_path = existing?.local_path,
+                    local_path = existing?.local_path?.takeIf { isLocalPathVisibleToCurrentAccount(it, item.uploaderId) },
                     created_at = item.createdAtEpochMs,
                     conversation_id = item.conversationId,
                     uploader_id = item.uploaderId,
@@ -75,7 +75,7 @@ class MediaRepositoryImpl @Inject constructor(
                     height = item.height,
                     duration_ms = item.durationMs,
                     thumbnail_storage_path = item.thumbnailStoragePath,
-                    thumbnail_local_path = existing?.thumbnail_local_path,
+                    thumbnail_local_path = existing?.thumbnail_local_path?.takeIf { isLocalPathVisibleToCurrentAccount(it, item.uploaderId) },
                     checksum_sha256 = item.checksumSha256,
                     waveform_json = item.waveform.joinToString(prefix = "[", postfix = "]"),
                     transfer_state = existing?.transfer_state ?: MediaTransferState.SENT.name
@@ -242,13 +242,28 @@ class MediaRepositoryImpl @Inject constructor(
         height = height,
         durationMs = duration_ms,
         thumbnailStoragePath = thumbnail_storage_path,
-        thumbnailLocalPath = thumbnail_local_path,
+        thumbnailLocalPath = thumbnail_local_path?.takeIf { isLocalPathVisibleToCurrentAccount(it, uploader_id) },
         checksumSha256 = checksum_sha256,
         waveform = waveform_json.removePrefix("[").removeSuffix("]").split(",").mapNotNull { it.trim().toFloatOrNull() }.filter { it in 0f..1f }.take(80),
-        localPath = local_path,
+        localPath = local_path?.takeIf { isLocalPathVisibleToCurrentAccount(it, uploader_id) },
         transferState = runCatching { MediaTransferState.valueOf(transfer_state) }.getOrDefault(MediaTransferState.FAILED),
         createdAtEpochMs = created_at
     )
+
+ 
+    private fun isLocalPathVisibleToCurrentAccount(rawPath: String, uploaderId: UUID): Boolean {
+        val file = runCatching { File(rawPath).canonicalFile }.getOrNull() ?: return false
+        val stagingRoot = runCatching { File(context.filesDir, "media/staging").canonicalFile }.getOrNull()
+        val cacheRoot = runCatching { File(File(context.filesDir, "media/cache"), uploaderId.toString()).canonicalFile }.getOrNull()
+        fun isInside(root: File?): Boolean = root != null &&
+            file.canonicalPath.startsWith(root.canonicalPath + File.separator)
+        // Staged outgoing files are visible only to their uploader. Downloaded files
+        // are visible only from that uploader's account-specific cache partition.
+        return file.isFile && (isInside(stagingRoot) && uploaderId == currentAccountId() || isInside(cacheRoot))
+    }
+
+    private fun currentAccountId(): UUID? = clientProvider.client?.auth?.currentSessionOrNull()
+        ?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
 
     private companion object { const val MAX_THUMBNAIL_BYTES = 2L * 1024L * 1024L }
 
