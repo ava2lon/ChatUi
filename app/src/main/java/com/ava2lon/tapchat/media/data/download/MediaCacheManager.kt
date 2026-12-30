@@ -77,6 +77,30 @@ class MediaCacheManager @Inject constructor(
             }
         }
 
+    /** Purges one account's private cache on logout or account replacement. */
+    suspend fun clearAccountCache(accountId: UUID) = withContext(Dispatchers.IO) {
+        val entries = transfers.getCacheEntries(accountId)
+        entries.forEach { entry ->
+            attachments.clearDownloadedFile(entry.attachment_id)
+            transfers.deleteDownload(entry.attachment_id)
+        }
+        val root = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
+        val files = root.listFiles().orEmpty().filter { it.isFile }
+        files.forEach { file ->
+            val attachmentId = runCatching {
+                UUID.fromString(file.name.substringBefore('.'))
+            }.getOrNull()
+            synchronized(lock) {
+                if (attachmentId != null && leaseCounts.containsKey(attachmentId)) {
+                    pendingDeletes[attachmentId] = (pendingDeletes[attachmentId].orEmpty() + file).distinct()
+                } else {
+                    file.delete()
+                }
+            }
+        }
+        root.delete()
+    }
+
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
         val accountId = remote.currentUserId() ?: return@withContext
         val cacheRoot = File(File(context.filesDir, "media/cache"), accountId.toString()).canonicalFile
