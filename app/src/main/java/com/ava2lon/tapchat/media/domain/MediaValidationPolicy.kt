@@ -53,7 +53,7 @@ object MediaValidationPolicy {
         if (selection.displayName.isBlank() || selection.displayName.length > 255) {
             return rejected("Invalid filename.")
         }
-        if (selection.displayName.any { it == '/' || it == '\\\\' || it.code < 0x20 }) {
+        if (selection.displayName.any { it == '/' || it == '\\' || it.code < 0x20 }) {
             return rejected("Filename contains unsupported characters.")
         }
         return MediaValidationResult(accepted = true, normalizedMimeType = mime, attachmentType = type)
