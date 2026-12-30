@@ -18,14 +18,17 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_uploads WHERE attachment_id = :attachmentId LIMIT 1")
     suspend fun getUploadForAttachment(attachmentId: UUID): MediaUploadEntity?
 
+    @Query("SELECT * FROM media_uploads WHERE attachment_id = :attachmentId LIMIT 1")
+    fun observeUploadForAttachment(attachmentId: UUID): Flow<MediaUploadEntity?>
+
     @Query("SELECT * FROM media_uploads WHERE message_id = :messageId ORDER BY created_at LIMIT 10")
     suspend fun getUploadsForMessage(messageId: UUID): List<MediaUploadEntity>
 
     @Query("SELECT * FROM media_uploads WHERE status IN ('QUEUED','UPLOADING','FAILED') ORDER BY created_at LIMIT 100")
     suspend fun getRecoverableUploads(): List<MediaUploadEntity>
 
-    @Query("UPDATE media_uploads SET status = :status, bytes_uploaded = :bytesUploaded, updated_at = :updatedAt, last_error = :error WHERE operation_id = :operationId")
-    suspend fun updateUpload(operationId: UUID, status: String, bytesUploaded: Long, updatedAt: Long, error: String? = null)
+    @Query("UPDATE media_uploads SET storage_path = :storagePath, status = :status, bytes_uploaded = :bytesUploaded, updated_at = :updatedAt, last_error = :error WHERE operation_id = :operationId")
+    suspend fun updateUpload(operationId: UUID, status: String, bytesUploaded: Long, updatedAt: Long, error: String? = null, storagePath: String? = null)
 
     @Query("DELETE FROM media_uploads WHERE operation_id = :operationId")
     suspend fun deleteUpload(operationId: UUID)
