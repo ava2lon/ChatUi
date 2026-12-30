@@ -5,10 +5,12 @@ import com.ava2lon.tapchat.calling.media.AndroidCallMediaRepository
 import com.ava2lon.tapchat.calling.notifications.AndroidCallNotificationRepository
 import com.ava2lon.tapchat.calling.telecom.AndroidCallTelecomRepository
 import com.ava2lon.tapchat.calling.data.local.CallHistoryRepositoryImpl
+import com.ava2lon.tapchat.calling.data.remote.SupabaseCallIceServerRepository
 import com.ava2lon.tapchat.calling.data.remote.SupabaseCallRepository
 import com.ava2lon.tapchat.calling.data.remote.SupabaseCallSignalingRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallAudioRouteRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallHistoryRepository
+import com.ava2lon.tapchat.calling.domain.repository.CallIceServerRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallMediaRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
@@ -25,6 +27,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class CallingBindingsModule {
+    @Binds
+    @Singleton
+    abstract fun bindCallIceServerRepository(implementation: SupabaseCallIceServerRepository): CallIceServerRepository
+
     @Binds
     @Singleton
     abstract fun bindCallRepository(implementation: SupabaseCallRepository): CallRepository
