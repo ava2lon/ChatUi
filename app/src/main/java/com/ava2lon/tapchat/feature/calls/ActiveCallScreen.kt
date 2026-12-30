@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ava2lon.tapchat.calling.domain.model.CallState
@@ -52,6 +54,7 @@ import com.ava2lon.tapchat.calling.domain.model.CallType
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import livekit.org.webrtc.SurfaceViewRenderer
 
 @Composable
 fun ActiveCallScreen(
@@ -119,12 +122,29 @@ fun ActiveCallScreen(
             }
 
             if (isVideo) {
+                val remoteRenderer = remember(context, id) { SurfaceViewRenderer(context) }
+                val localRenderer = remember(context, id) { SurfaceViewRenderer(context) }
+                DisposableEffect(id, remoteRenderer, localRenderer) {
+                    viewModel.attachRemoteVideoRenderer(remoteRenderer)
+                    viewModel.attachLocalVideoRenderer(localRenderer)
+                    onDispose {
+                        viewModel.detachVideoRenderer(remoteRenderer)
+                        viewModel.detachVideoRenderer(localRenderer)
+                    }
+                }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Waiting for remote video stream", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AndroidView(
+                        factory = { remoteRenderer },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    AndroidView(
+                        factory = { localRenderer },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(112.dp, 160.dp)
+                    )
                 }
             } else {
                 Spacer(Modifier.weight(1f))
