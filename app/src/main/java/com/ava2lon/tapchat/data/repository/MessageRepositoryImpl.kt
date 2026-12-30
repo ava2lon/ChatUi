@@ -33,7 +33,7 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)
    ?:return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
   val rows=remote.fetchOlderMessages(conversation,cursorAt,cursorId,limit)
-  local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt)})
+  local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt,message_type=m.messageType)})
   local.deleteByIds(remote.fetchMyDeletedMessageIds(conversation))
   return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
  }
