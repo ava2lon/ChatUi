@@ -18,7 +18,6 @@ class PushTokenRegistrationCoordinator @Inject constructor(
     fun refresh() {
         if (!BuildConfig.FIREBASE_CONFIGURED) return
         val client = provider.client ?: return
-        if (client.auth.currentSessionOrNull() == null) return
         com.google.firebase.messaging.FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
                 register(token)
