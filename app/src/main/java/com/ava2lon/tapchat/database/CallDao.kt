@@ -21,7 +21,7 @@ interface CallDao {
     fun observeById(callId: UUID): Flow<CallEntity?>
 
     @Query("SELECT * FROM calls ORDER BY created_at DESC LIMIT :limit")
-    fun observeHistory(limit: Int): Flow<List<CallEntity>>
+    fun observeHistory(limit: Int = 100): Flow<List<CallEntity>>
 
     @Query("DELETE FROM calls WHERE id = :callId")
     suspend fun deleteById(callId: UUID)
