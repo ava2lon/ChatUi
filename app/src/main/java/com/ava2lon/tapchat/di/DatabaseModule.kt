@@ -21,4 +21,6 @@ object DatabaseModule {
     @Provides @Singleton fun provideAttachmentMetadataDao(db: TapChatDatabase): AttachmentMetadataDao = db.attachmentMetadataDao()
     @Provides @Singleton fun provideMessageReceiptDao(db: TapChatDatabase): MessageReceiptDao = db.messageReceiptDao()
     @Provides @Singleton fun provideMessageReactionDao(db: TapChatDatabase): MessageReactionDao = db.messageReactionDao()
+    @Provides @Singleton fun provideMediaAttachmentDao(db: TapChatDatabase): MediaAttachmentDao = db.mediaAttachmentDao()
+    @Provides @Singleton fun provideMediaTransferDao(db: TapChatDatabase): MediaTransferDao = db.mediaTransferDao()
 }
