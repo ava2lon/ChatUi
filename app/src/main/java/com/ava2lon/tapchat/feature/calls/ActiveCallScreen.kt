@@ -66,7 +66,7 @@ fun ActiveCallScreen(
 
     LaunchedEffect(id) { viewModel.bind(id) }
     LaunchedEffect(state.call?.state) {
-        if (state.call?.state in setOf(CallState.ENDED, CallState.REJECTED, CallState.MISSED, CallState.FAILED, CallState.CANCELLED)) {
+        if (state.call?.state?.let { it in setOf(CallState.ENDED, CallState.REJECTED, CallState.MISSED, CallState.FAILED, CallState.CANCELLED) } == true) {
             onDismiss()
         }
     }
