@@ -1,5 +1,5 @@
 begin;
-select plan(28);
+select plan(29);
 select has_table('public','message_receipts','message receipts table exists');
 select has_table('public','message_reactions','message reactions table exists');
 select has_table('public','conversation_settings','participant settings table exists');
@@ -24,6 +24,7 @@ select ok(position('kind=''group''' in pg_get_functiondef('public.transfer_group
 select ok(position('kind=''group''' in pg_get_functiondef('public.set_group_member_admin(uuid,uuid,boolean)'::regprocedure))>0,'set_group_member_admin rejects direct conversations');
 select has_function('public','update_group_metadata',array['uuid','text','text','text'],'group metadata RPC exists');
 select has_function('public','remove_message_reaction',array['uuid','text'],'reaction removal RPC exists');
+select ok(position('message_user_deletions' in pg_get_functiondef('public.list_messages(uuid,timestamp with time zone,uuid,integer)'::regprocedure))>0,'message history excludes per-user deleted messages');
 select ok((select qual like '%is_active_conversation_member%' from pg_policies where schemaname='public' and tablename='messages' and policyname='Active members can read messages'),'message reads require active membership');
 select ok(not has_table_privilege('authenticated','public.message_reactions','INSERT'),'clients cannot forge reactions');
 select ok(not has_table_privilege('authenticated','public.conversation_settings','UPDATE'),'clients cannot directly alter settings');
