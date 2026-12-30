@@ -230,6 +230,11 @@ begin
                 update public.calls
                    set status = 'rejected', ended_at = v_now, ended_reason = 'declined', updated_at = v_now
                  where id = p_call_id;
+                update public.call_participants
+                   set participant_status = 'left', left_at = v_now, connection_state = 'closed'
+                 where call_id = p_call_id
+                   and user_id = v_call.initiated_by
+                   and participant_status in ('accepted', 'joined');
             end if;
 
         when 'cancel' then
@@ -268,6 +273,10 @@ begin
                      and cp.id <> v_participant.id
                      and cp.participant_status in ('accepted', 'joined')
                ) then
+                update public.call_participants
+                   set participant_status = 'cancelled', left_at = v_now, connection_state = 'closed'
+                 where call_id = p_call_id
+                   and participant_status in ('invited', 'ringing');
                 update public.call_participants
                    set participant_status = 'left',
                        left_at = coalesce(left_at, v_now),
@@ -421,7 +430,13 @@ begin
          where id = p_call_id;
     elsif p_connection_state = 'disconnected' and v_call_status = 'connected' then
         update public.calls set status = 'reconnecting', updated_at = v_now where id = p_call_id;
-    elsif p_connection_state = 'failed' and v_active_count = 0 then
+    elsif p_connection_state = 'failed'
+       and v_active_count = 0
+       and not exists (
+           select 1 from public.call_participants cp
+           where cp.call_id = p_call_id
+             and cp.participant_status in ('invited', 'ringing')
+       ) then
         update public.calls
            set status = 'failed', ended_at = v_now, ended_reason = 'network', updated_at = v_now
          where id = p_call_id;
@@ -479,6 +494,45 @@ begin
              and cp.user_id <> c.initiated_by
              and cp.participant_status in ('accepted', 'joined')
        );
+
+    update public.call_participants cp
+       set participant_status = 'left',
+           left_at = coalesce(cp.left_at, v_now),
+           connection_state = 'closed'
+      from public.calls c
+     where cp.call_id = c.id
+       and c.status = 'missed'
+       and cp.user_id = c.initiated_by
+       and cp.participant_status in ('accepted', 'joined');
+
+    update public.calls c
+       set status = 'failed',
+           ended_at = v_now,
+           ended_reason = 'network',
+           updated_at = v_now
+     where c.status = 'connecting'
+       and c.answered_at <= v_now - interval '60 seconds'
+       and not exists (
+           select 1 from public.call_participants cp
+           where cp.call_id = c.id
+             and cp.connection_state = 'connected'
+       );
+
+    update public.call_participants cp
+       set participant_status = 'failed',
+           left_at = coalesce(cp.left_at, v_now),
+           connection_state = 'closed'
+      from public.calls c
+     where cp.call_id = c.id
+       and c.status = 'failed'
+       and cp.participant_status in ('accepted', 'joined');
+
+    insert into public.call_events (call_id, actor_id, event_type, event_key, metadata, created_at)
+    select c.id, null, 'call_failed', gen_random_uuid(),
+           jsonb_build_object('reason', 'network_timeout'), v_now
+      from public.calls c
+     where c.status = 'failed'
+       and c.ended_at = v_now;
 
     return v_count;
 end;
