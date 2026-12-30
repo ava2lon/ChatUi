@@ -27,3 +27,6 @@ Presence uses a private `conversation:<uuid>:presence` channel and is tracked on
 ## Operational constraints
 
 Keep subscriptions scoped to visible/active chat screens. Avoid one channel per message. PostgreSQL remains the source of truth after reconnects, duplicate events, out-of-order events, and process restoration.
+
+
+Per-user message deletion is synchronized across the account's devices with a content-free `message_visibility_changed` Realtime invalidation. Each client fetches only its own tombstone IDs and removes matching Room rows during latest and older-history reconciliation; the broadcast never includes the tombstone row or deleting user's identity.
