@@ -77,6 +77,17 @@ class MediaCacheManager @Inject constructor(
             }
         }
 
+    /** Removes files from the pre-account-scoped shared cache root on app startup. */
+    suspend fun clearLegacySharedCache() = withContext(Dispatchers.IO) {
+        val root = File(context.filesDir, "media/cache").canonicalFile
+        root.listFiles().orEmpty().filter { it.isFile }.forEach { file ->
+            val canonical = runCatching { file.canonicalFile }.getOrNull() ?: return@forEach
+            if (canonical.canonicalPath.startsWith(root.canonicalPath + File.separator)) {
+                canonical.delete()
+            }
+        }
+    }
+
     /** Purges one account's private cache on logout or account replacement. */
     suspend fun clearAccountCache(accountId: UUID) = withContext(Dispatchers.IO) {
         val entries = transfers.getCacheEntries(accountId)
