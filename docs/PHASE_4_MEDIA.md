@@ -154,3 +154,5 @@ Reservation expiry is serialized against finalization by row locks. Finalized re
 
 
 Room recovery and stale-operation queries now join attachment metadata and filter by the persisted uploader ID in SQL before applying their 100-row limit. This prevents another account's queued rows from filling the result window and starving the currently signed-in owner's recovery work.
+
+The upload worker also rechecks attachment ownership before classifying an in-flight request error as permanent, so a 401/403 caused by a session change cannot mark the previous account's local upload as failed.
