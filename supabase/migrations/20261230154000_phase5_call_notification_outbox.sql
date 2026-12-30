@@ -1,5 +1,7 @@
 begin;
 
+create extension if not exists pg_net;
+
 create table public.call_notification_outbox (
     id uuid primary key default gen_random_uuid(),
     call_id uuid not null references public.calls(id) on delete cascade,
@@ -34,7 +36,7 @@ as $function$
 declare
     v_count integer := 0;
 begin
-    if p_notification_type not in ('incoming_call', 'missed_call') then
+    if p_notification_type is null or p_notification_type not in ('incoming_call', 'missed_call') then
         raise exception 'Unsupported call notification type' using errcode = '22023';
     end if;
 
