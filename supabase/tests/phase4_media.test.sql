@@ -24,7 +24,8 @@ select ok(position('message_attachments' in pg_get_functiondef('private.can_read
 select has_function('private','can_delete_chat_attachment_path',array['text'],'abandoned object deletion helper exists');
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat media reservation uploads' and cmd='INSERT'),'Storage upload policy is reservation-scoped');
 select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat registered media reads' and cmd='SELECT'),'Storage download policy is registration-scoped');
-select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat owners delete cancelled uploads' and cmd='DELETE'),'pending object deletion is uploader-scoped');
+select has_function('private','can_delete_queued_chat_attachment_path',array['text'],'queued object deletion helper exists');
+select ok(exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='TapChat owners delete cancelled or queued media' and cmd='DELETE' and qual like '%can_delete_chat_attachment_path%' and qual like '%can_delete_queued_chat_attachment_path%'),'pending object deletion is uploader-scoped');
 select is((select public from storage.buckets where id='chat-attachments'),false,'chat attachment bucket remains private');
 select is((select file_size_limit from storage.buckets where id='chat-attachments'),52428800::bigint,'chat attachment bucket retains 50 MiB cap');
 
