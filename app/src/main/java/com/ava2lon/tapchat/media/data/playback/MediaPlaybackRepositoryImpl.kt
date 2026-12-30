@@ -48,18 +48,19 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
             true
         )
         setHandleAudioBecomingNoisy(true)
+        val mediaPlayer = this
         addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                mutableState.update { it.copy(isPlaying = isPlaying, positionMs = currentPosition.coerceAtLeast(0L), durationMs = duration.coerceAtLeast(0L)) }
+                mutableState.update { it.copy(isPlaying = isPlaying, positionMs = mediaPlayer.currentPosition.coerceAtLeast(0L), durationMs = mediaPlayer.duration.coerceAtLeast(0L)) }
                 if (isPlaying) startProgressUpdates() else progressJob?.cancel()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 mutableState.update {
                     it.copy(
-                        positionMs = currentPosition.coerceAtLeast(0L),
-                        durationMs = duration.coerceAtLeast(0L),
-                        isPlaying = isPlaying
+                        positionMs = mediaPlayer.currentPosition.coerceAtLeast(0L),
+                        durationMs = mediaPlayer.duration.coerceAtLeast(0L),
+                        isPlaying = mediaPlayer.isPlaying
                     )
                 }
                 if (playbackState == Player.STATE_ENDED) {
