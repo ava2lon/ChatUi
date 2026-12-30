@@ -21,7 +21,7 @@ interface MediaRepository {
         selection: MediaSelection
     ): MediaAttachment
     suspend fun markAttachmentSent(attachmentId: UUID, storagePath: String)
-    suspend fun markAttachmentAvailable(attachmentId: UUID, localPath: String, thumbnailLocalPath: String? = null)
+    suspend fun markAttachmentAvailable(attachmentId: UUID, accountId: UUID, localPath: String, thumbnailLocalPath: String? = null)
     suspend fun markAttachmentFailed(attachmentId: UUID, reason: String?)
     suspend fun removeUnsentAttachment(attachmentId: UUID)
 }
