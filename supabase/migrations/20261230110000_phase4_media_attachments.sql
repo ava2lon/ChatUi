@@ -77,7 +77,7 @@ create table if not exists public.media_uploads (
     width integer check (width is null or width between 1 and 50000),
     height integer check (height is null or height between 1 and 50000),
     duration_ms bigint check (duration_ms is null or duration_ms between 0 and 86400000),
-    checksum_sha256 text check (checksum_sha256 is null or checksum_sha256 ~ '^[0-9a-f]{64} not null default 0 check (uploaded_bytes between 0 and file_size_bytes),
+    checksum_sha256 text check (checksum_sha256 is null or checksum_sha256 ~ '^[0-9a-f]{64}$'),
     upload_status text not null default 'reserved' check (upload_status in ('reserved','finalized','cancelled','expired')),
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now(),
@@ -227,7 +227,7 @@ begin
        or (p_width is not null and p_width not between 1 and 50000)
        or (p_height is not null and p_height not between 1 and 50000)
        or (p_duration_ms is not null and p_duration_ms not between 0 and 86400000)
-       or (p_checksum_sha256 is not null and p_checksum_sha256 !~ '^[0-9a-f]{64}
+       or (p_checksum_sha256 is not null and p_checksum_sha256 !~ '^[0-9a-f]{64}$') then
         raise exception 'Invalid attachment metadata' using errcode = '22023';
     end if;
 
