@@ -133,9 +133,11 @@ class MediaUploadProcessor @Inject constructor(
                 attachments.updateTransferState(attachment.id, MediaTransferState.UPLOADED.name, storagePath)
             }
                 val thumbnailStoragePath = reservation.thumbnailStoragePath
-                if (thumbnailStoragePath != null && thumbnailFile?.isFile == true) {
+                if (thumbnailStoragePath != null) {
+                    val file = thumbnailFile
+                        ?: error("Reserved video thumbnail has no staged local file.")
                     try {
-                        remote.uploadThumbnail(thumbnailStoragePath, thumbnailFile)
+                        remote.uploadThumbnail(thumbnailStoragePath, file)
                     } catch (error: Exception) {
                         if (!error.isStorageObjectAlreadyExists()) throw error
                     }
