@@ -11,6 +11,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.ava2lon.tapchat.media.data.download.MediaCacheManager
 import com.ava2lon.tapchat.media.domain.repository.MediaPlaybackRepository
 import com.ava2lon.tapchat.media.domain.repository.PlaybackState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,11 +35,13 @@ import kotlinx.coroutines.withContext
 
 @Singleton
 class MediaPlaybackRepositoryImpl @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext context: Context,
+    private val cacheManager: MediaCacheManager
 ) : MediaPlaybackRepository, DefaultLifecycleObserver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutableState = MutableStateFlow(PlaybackState())
     private var progressJob: Job? = null
+    private var leasedAttachmentId: UUID? = null
     private val exoPlayer = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(
             AudioAttributes.Builder()
@@ -71,6 +74,7 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 mutableState.update { it.copy(isPlaying = false, error = error.message ?: "Media playback failed.") }
+                releaseCurrentLease()
             }
         })
     }
@@ -91,6 +95,9 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
             progressJob?.cancel()
             exoPlayer.stop()
             exoPlayer.clearMediaItems()
+            releaseCurrentLease()
+            cacheManager.acquire(attachmentId)
+            leasedAttachmentId = attachmentId
             mutableState.value = PlaybackState(attachmentId = attachmentId)
             exoPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
             exoPlayer.prepare()
@@ -120,6 +127,7 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
         progressJob?.cancel()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
+        releaseCurrentLease()
         mutableState.value = PlaybackState()
     }
 
@@ -132,7 +140,13 @@ class MediaPlaybackRepositoryImpl @Inject constructor(
     override fun onDestroy(owner: LifecycleOwner) {
         progressJob?.cancel()
         exoPlayer.release()
+        releaseCurrentLease()
         scope.cancel()
+    }
+
+    private fun releaseCurrentLease() {
+        leasedAttachmentId?.let(cacheManager::release)
+        leasedAttachmentId = null
     }
 
     private fun startProgressUpdates() {
