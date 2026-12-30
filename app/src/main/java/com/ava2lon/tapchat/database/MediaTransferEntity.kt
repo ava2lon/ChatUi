@@ -8,7 +8,7 @@ import java.util.UUID
 
 @Entity(
     tableName = "media_uploads",
-    indices = [Index("status"), Index("conversation_id"), Index("updated_at")],
+    indices = [Index("attachment_id"), Index("status"), Index("conversation_id"), Index("updated_at")],
     foreignKeys = [
         ForeignKey(
             entity = AttachmentMetadata::class,
