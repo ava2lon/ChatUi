@@ -11,6 +11,7 @@ import com.ava2lon.tapchat.media.domain.model.AttachmentType
 import com.ava2lon.tapchat.media.domain.model.MediaSelection
 import com.ava2lon.tapchat.media.domain.repository.MediaRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaDownloadRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -32,7 +33,8 @@ class ChatViewModel @Inject constructor(
     private val realtime: SupabaseConversationRealtimeDataSource,
     private val syncScheduler: MessageSyncScheduler,
     private val mediaRepository: MediaRepository,
-    private val mediaUploadRepository: MediaUploadRepository
+    private val mediaUploadRepository: MediaUploadRepository,
+    private val mediaDownloadRepository: MediaDownloadRepository
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
     private val draft = MutableStateFlow("")
@@ -40,6 +42,8 @@ class ChatViewModel @Inject constructor(
     private val loadingOlder = MutableStateFlow(false)
     private val error = MutableStateFlow<String?>(null)
     private val selectedMedia = MutableStateFlow<List<MediaSelection>>(emptyList())
+    private val downloadProgress = MutableStateFlow<Map<UUID, com.ava2lon.tapchat.media.domain.model.MediaTransferProgress>>(emptyMap())
+    private val conversationAttachments = runCatching { mediaRepository.observeConversationAttachments(UUID.fromString(conversationId)) }.getOrElse { kotlinx.coroutines.flow.flowOf(emptyMap()) }
     private val otherUserTyping = MutableStateFlow(false)
     private val otherUserOnline = MutableStateFlow(false)
     private val isGroup = MutableStateFlow(false)
@@ -135,8 +139,8 @@ class ChatViewModel @Inject constructor(
         )
     }
 
-    private val mediaUiState = combine(coreUiState, selectedMedia) { state, media ->
-        state.copy(selectedMedia = media)
+    private val mediaUiState = combine(coreUiState, selectedMedia, conversationAttachments, downloadProgress) { state, media, attachments, progress ->
+        state.copy(selectedMedia = media, attachments = attachments, downloadProgress = progress)
     }
 
     private val typingUiState = combine(mediaUiState, otherUserTyping) { state, isTyping ->
@@ -234,6 +238,14 @@ class ChatViewModel @Inject constructor(
             }.onSuccess {
                 reactions.value = repository.getReactions(uiState.value.messages.map { it.messageId })
             }.onFailure { error.value = it.message ?: "Reaction could not be updated." }
+        }
+    }
+
+    fun downloadAttachment(attachmentId: UUID) {
+        viewModelScope.launch {
+            mediaDownloadRepository.download(attachmentId).collect { progress ->
+                downloadProgress.value = downloadProgress.value + (attachmentId to progress)
+            }
         }
     }
 
