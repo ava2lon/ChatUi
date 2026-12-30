@@ -70,8 +70,16 @@ interface MediaTransferDao {
     @Query("UPDATE media_downloads SET destination_path = COALESCE(:destinationPath, destination_path), status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
     suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null, destinationPath: String? = null)
 
-    @Query("SELECT * FROM media_downloads WHERE status IN ('QUEUED','DOWNLOADING') AND updated_at <= :cutoff ORDER BY updated_at LIMIT 100")
-    suspend fun getRecoverableDownloads(cutoff: Long): List<MediaDownloadEntity>
+    @Query("""
+        SELECT d.* FROM media_downloads d
+        INNER JOIN message_attachments a ON a.id = d.attachment_id
+        WHERE d.status IN ('QUEUED','DOWNLOADING')
+          AND d.updated_at <= :cutoff
+          AND a.uploader_id = :accountId
+        ORDER BY d.updated_at
+        LIMIT 100
+    """)
+    suspend fun getRecoverableDownloads(cutoff: Long, accountId: UUID): List<MediaDownloadEntity>
 
     @Query("DELETE FROM media_downloads WHERE attachment_id = :attachmentId")
     suspend fun deleteDownload(attachmentId: UUID)
