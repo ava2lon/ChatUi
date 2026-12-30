@@ -1,0 +1,188 @@
+package com.ava2lon.tapchat.media.data.repository
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.ava2lon.tapchat.data.remote.BackendUnavailableException
+import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
+import com.ava2lon.tapchat.database.AttachmentMetadata
+import com.ava2lon.tapchat.database.MediaAttachmentDao
+import com.ava2lon.tapchat.database.MediaDownloadEntity
+import com.ava2lon.tapchat.database.MediaTransferDao
+import com.ava2lon.tapchat.database.MediaUploadEntity
+import com.ava2lon.tapchat.database.TapChatDatabase
+import com.ava2lon.tapchat.media.domain.MediaValidationPolicy
+import com.ava2lon.tapchat.media.domain.model.AttachmentType
+import com.ava2lon.tapchat.media.domain.model.MediaAttachment
+import com.ava2lon.tapchat.media.domain.model.MediaDownloadPreferences
+import com.ava2lon.tapchat.media.domain.model.MediaSelection
+import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import com.ava2lon.tapchat.media.domain.repository.MediaRepository
+import com.ava2lon.tapchat.media.domain.repository.MediaProcessingRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.jan.supabase.auth.auth
+import java.io.File
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+@Singleton
+class MediaRepositoryImpl @Inject constructor(
+    private val database: TapChatDatabase,
+    private val attachments: MediaAttachmentDao,
+    private val transfers: MediaTransferDao,
+    private val processing: MediaProcessingRepository,
+    private val clientProvider: SupabaseClientProvider,
+    @ApplicationContext private val context: Context
+) : MediaRepository {
+
+    override fun observeAttachments(messageId: UUID): Flow<List<MediaAttachment>> =
+        attachments.observeForMessage(messageId).map { rows -> rows.map(AttachmentMetadata::toDomain) }
+
+    override suspend fun stageAttachment(
+        conversationId: UUID,
+        messageId: UUID,
+        selection: MediaSelection
+    ): MediaAttachment = withContext(Dispatchers.IO) {
+        val uploaderId = clientProvider.client?.auth?.currentSessionOrNull()?.user?.id?.let(UUID::fromString)
+            ?: throw BackendUnavailableException()
+        val inspected = processing.inspect(selection)
+        var prepared = inspected
+        try {
+            val validation = if (selection.requestedType == AttachmentType.VOICE) {
+                MediaValidationPolicy.validateVoice(selection.copy(sizeBytes = inspected.sizeBytes), inspected.mimeType)
+            } else {
+                MediaValidationPolicy.validate(selection.copy(sizeBytes = inspected.sizeBytes), inspected.mimeType)
+            }
+            require(validation.accepted) { validation.reason ?: "Unsupported media." }
+            if (validation.attachmentType == AttachmentType.IMAGE) {
+                val output = File(context.filesDir, "media/staging/processed-${UUID.randomUUID()}.jpg")
+                prepared = try {
+                    processing.processImage(selection, output.absolutePath, maxDimensionPx = 2560, quality = 88)
+                } catch (firstError: Exception) {
+                    runCatching { output.delete() }
+                    processing.processImage(selection, output.absolutePath, maxDimensionPx = 2048, quality = 76)
+                }
+                require(prepared.sizeBytes <= MediaValidationPolicy.MAX_IMAGE_BYTES) {
+                    "Image could not be compressed below the upload size limit."
+                }
+                File(inspected.localPath).delete()
+            }
+
+            val finalValidation = if (selection.requestedType == AttachmentType.VOICE) {
+                MediaValidationPolicy.validateVoice(selection.copy(sizeBytes = prepared.sizeBytes), prepared.mimeType)
+            } else {
+                MediaValidationPolicy.validate(selection.copy(sizeBytes = prepared.sizeBytes), prepared.mimeType)
+            }
+            require(finalValidation.accepted) { finalValidation.reason ?: "Unsupported media." }
+            val attachmentId = UUID.randomUUID()
+            val operationId = UUID.randomUUID()
+            val now = System.currentTimeMillis()
+            val row = AttachmentMetadata(
+                id = attachmentId,
+                message_id = messageId,
+                file_name = safeFilename(selection.displayName),
+                mime_type = prepared.mimeType,
+                size_bytes = prepared.sizeBytes,
+                local_path = prepared.localPath,
+                created_at = now,
+                conversation_id = conversationId,
+                uploader_id = uploaderId,
+                attachment_type = finalValidation.attachmentType?.name ?: error("Attachment type missing."),
+                checksum_sha256 = prepared.checksumSha256,
+                transfer_state = MediaTransferState.QUEUED.name
+            )
+            val upload = MediaUploadEntity(
+                operation_id = operationId,
+                attachment_id = attachmentId,
+                conversation_id = conversationId,
+                message_id = messageId,
+                source_uri = selection.sourceUri,
+                staged_path = prepared.localPath,
+                storage_path = null,
+                status = MediaTransferState.QUEUED.name,
+                bytes_total = prepared.sizeBytes,
+                created_at = now,
+                updated_at = now
+            )
+            database.withTransaction {
+                attachments.insert(row)
+                transfers.upsertUpload(upload)
+            }
+            row.toDomain()
+        } catch (error: Throwable) {
+            if (prepared.localPath != inspected.localPath) File(prepared.localPath).delete()
+            File(inspected.localPath).delete()
+            throw error
+        }
+    }
+
+    override suspend fun markAttachmentSent(attachmentId: UUID, storagePath: String) {
+        val upload = transfers.getUploadForAttachment(attachmentId)
+        database.withTransaction {
+            attachments.updateTransferState(attachmentId, MediaTransferState.SENT.name, storagePath)
+            if (upload != null) {
+                transfers.updateUpload(
+                    operationId = upload.operation_id,
+                    status = MediaTransferState.SENT.name,
+                    bytesUploaded = upload.bytes_total,
+                    updatedAt = System.currentTimeMillis()
+                )
+            }
+        }
+    }
+
+    override suspend fun markAttachmentFailed(attachmentId: UUID, reason: String?) {
+        val upload = transfers.getUploadForAttachment(attachmentId)
+        database.withTransaction {
+            attachments.updateTransferState(attachmentId, MediaTransferState.FAILED.name, null, reason?.take(300))
+            if (upload != null) {
+                transfers.updateUpload(
+                    operationId = upload.operation_id,
+                    status = MediaTransferState.FAILED.name,
+                    bytesUploaded = upload.bytes_uploaded,
+                    updatedAt = System.currentTimeMillis(),
+                    error = reason?.take(300)
+                )
+            }
+        }
+    }
+
+    override suspend fun removeUnsentAttachment(attachmentId: UUID) {
+        val row = attachments.getById(attachmentId) ?: return
+        check(row.transfer_state != MediaTransferState.SENT.name) {
+            "Sent attachments must be removed through the message deletion policy."
+        }
+        database.withTransaction {
+            transfers.deleteUploadForAttachment(attachmentId)
+            attachments.delete(attachmentId)
+        }
+        row.local_path?.let(::File)?.delete()
+    }
+
+    private fun AttachmentMetadata.toDomain() = MediaAttachment(
+        id = id,
+        messageId = message_id,
+        conversationId = conversation_id,
+        uploaderId = uploader_id,
+        type = AttachmentType.valueOf(attachment_type),
+        storagePath = storage_path,
+        originalFilename = file_name,
+        mimeType = mime_type,
+        fileSizeBytes = size_bytes,
+        width = width,
+        height = height,
+        durationMs = duration_ms,
+        thumbnailStoragePath = thumbnail_storage_path,
+        checksumSha256 = checksum_sha256,
+        localPath = local_path,
+        transferState = runCatching { MediaTransferState.valueOf(transfer_state) }.getOrDefault(MediaTransferState.FAILED),
+        createdAtEpochMs = created_at
+    )
+
+    private fun safeFilename(value: String): String =
+        value.substringAfterLast('/').substringAfterLast('\\').filterNot { it.code < 0x20 }.take(255).ifBlank { "attachment" }
+}
