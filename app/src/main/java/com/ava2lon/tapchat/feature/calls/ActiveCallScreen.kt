@@ -2,6 +2,7 @@ package com.ava2lon.tapchat.feature.calls
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -74,7 +75,10 @@ fun ActiveCallScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        if (result.values.all { it }) viewModel.acceptIncoming()
+        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val hasCamera = state.call?.type != CallType.VIDEO ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (hasMic && hasCamera) viewModel.acceptIncoming()
     }
 
     Surface(
@@ -134,6 +138,7 @@ fun ActiveCallScreen(
                     Button(onClick = {
                         val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
                         if (isVideo) permissions += Manifest.permission.CAMERA
+                        if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
                         val missing = permissions.filter {
                             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
                         }
