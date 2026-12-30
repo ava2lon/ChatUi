@@ -44,6 +44,7 @@
 - [x] Implement Compose picker actions, attachment previews, image viewer, document opening, video playback and voice recorder/player.
 - [ ] Run disposable Supabase migration/pgTAP validation and Android CI after the implementation sequence is complete, per user direction.
 - [ ] Complete repository-level edge-case review, remaining tests, and Phase 4 documentation.
+- [x] Add bounded download-cache eviction with app-private path validation and active playback leases; continue auditing transient viewer consumers.
 - [x] Open draft PR #13 targeting `main`; keep it unmerged pending final verification and explicit approval.
 
 ## Current implementation checkpoint
@@ -55,6 +56,8 @@ A follow-up hardening change makes media finalization compare the complete attac
 Permanent upload failures now also attempt to cancel each outstanding server reservation and delete its partial Storage object before the local attachment is marked failed. Cleanup is deliberately best-effort so a cleanup outage does not hide the original upload failure; the reservation remains constrained by the authenticated cancellation and Storage delete policies.
 
 A separate six-hour download recovery task also resumes stale queued/downloading records. Recovery only selects rows inactive for at least one hour, so a currently progressing transfer is not started a second time. Upload recovery only resumes messages whose attachment operations are all in resumable states; failed and cancelled operations are excluded.
+
+The local download cache is capped at 500 MiB and evicts least-recently-updated available entries first. Eviction only deletes canonical files under the app-private `filesDir/media/cache` directory, then clears the corresponding Room download/local-path metadata. The currently downloaded item is excluded, and the shared playback repository holds an in-memory cache lease for the loaded audio item; lease acquisition is performed before validating/handing the file to Media3, and the lease is released on replacement, stop, player error or process lifecycle destruction. This protects active voice/audio playback from cache eviction. Cache leases are process-local and are not a cross-process file-lock mechanism; transient image/video/document viewers are not yet registered as leases and remain part of the final media-consumer audit.
 
 A unique six-hour WorkManager task now revisits local upload operations that have had no persisted activity for at least 24 hours. The cancellation RPC returns the storage path only for the authenticated uploader's reserved/cancelled operation. That makes object deletion retryable even if the app died after creating the reservation but before persisting its path locally. Finalization locks the matching reservation rows before validation, so cleanup and finalization cannot race into deleting an object that is being registered as a message attachment. If finalization already succeeded, the RPC does not return a path and Storage RLS continues to protect the registered attachment. The cleanup worker does not alter message or attachment delivery state.
 
