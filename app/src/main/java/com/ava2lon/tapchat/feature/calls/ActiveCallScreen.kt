@@ -121,7 +121,7 @@ fun ActiveCallScreen(
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
 
-            if (isVideo) {
+            if (isVideo && !isIncoming) {
                 val remoteRenderer = remember(context, id) { SurfaceViewRenderer(context) }
                 val localRenderer = remember(context, id) { SurfaceViewRenderer(context) }
                 DisposableEffect(id, remoteRenderer, localRenderer) {
