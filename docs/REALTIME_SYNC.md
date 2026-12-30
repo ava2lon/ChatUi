@@ -2,7 +2,7 @@
 
 ## Channel authorization
 
-Each chat observes the private `conversation:<uuid>` topic. Realtime RLS authorizes both subscription and broadcast publication through `private.is_active_conversation_member`. Removed members therefore cannot subscribe or publish to the conversation topic.
+Each chat observes the private `conversation:<uuid>` topic. Realtime RLS authorizes subscription through `private.is_active_conversation_member`. Client publication is restricted to Presence events; clients cannot directly publish Broadcast events. Durable message changes are broadcast by database triggers, and typing is broadcast through the server-attributed `broadcast_typing_status` RPC. Removed members cannot subscribe to or publish Presence on the conversation topic.
 
 ## Event handling
 
