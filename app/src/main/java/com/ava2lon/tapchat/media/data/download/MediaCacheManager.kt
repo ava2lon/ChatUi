@@ -92,8 +92,8 @@ class MediaCacheManager @Inject constructor(
     suspend fun clearAccountCache(accountId: UUID) = withContext(Dispatchers.IO) {
         val entries = transfers.getCacheEntries(accountId)
         entries.forEach { entry ->
-            attachments.clearDownloadedFile(entry.attachment_id)
-            transfers.deleteDownload(entry.attachment_id)
+            attachments.clearDownloadedFile(entry.attachment_id, accountId)
+            transfers.deleteDownload(entry.attachment_id, accountId)
         }
         val cacheBase = File(context.filesDir, "media/cache").canonicalFile
         val root = File(cacheBase, accountId.toString()).canonicalFile
@@ -154,8 +154,8 @@ class MediaCacheManager @Inject constructor(
                         }
                     }
                 }
-                transfers.deleteDownload(entry.attachment_id)
-                attachments.clearDownloadedFile(entry.attachment_id)
+                transfers.deleteDownload(entry.attachment_id, accountId)
+                attachments.clearDownloadedFile(entry.attachment_id, accountId)
                 cachedBytes = (cachedBytes - entry.size_bytes - (thumbnailSizes[entry.attachment_id] ?: 0L)).coerceAtLeast(0L)
             }
         }
