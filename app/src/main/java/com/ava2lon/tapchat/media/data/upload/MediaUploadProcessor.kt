@@ -26,7 +26,8 @@ class MediaUploadProcessor @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val messageRepository: MessageRepository
 ) {
-    suspend fun processMessage(messageId: UUID) {
+    suspend fun processMessage(messageId: UUID, expectedAccountId: UUID) {
+        if (remote.currentUserId() != expectedAccountId) throw CancellationException("Upload belongs to a different signed-in account.")
         val message = messages.getById(messageId)
         if (message == null) {
             transfers.getUploadsForMessage(messageId).forEach { remote.cancelUpload(it.operation_id, it.storage_path) }
@@ -39,12 +40,12 @@ class MediaUploadProcessor @Inject constructor(
         require(operations.isNotEmpty()) { "Media message has no staged attachments." }
         // Room is shared across sessions. Never let a WorkManager job created by
         // account A reserve/upload/finalize while account B is currently signed in.
-        requireCurrentAccountOwns(operations.map { it.attachment_id })
+        requireCurrentAccountOwns(operations.map { it.attachment_id }, expectedAccountId)
         messageRepository.updateMediaMessageStatus(messageId, "Sending")
 
         val attachmentIds = ArrayList<UUID>(operations.size)
         for (operation in operations) {
-            ensureUploadActive(messageId, operation.operation_id)
+            ensureUploadActive(messageId, operation.operation_id, expectedAccountId)
             val attachment = attachments.getById(operation.attachment_id)
                 ?: error("Staged attachment metadata is missing.")
             val thumbnailFile = attachment.thumbnail_local_path?.let(::File)
@@ -193,7 +194,7 @@ class MediaUploadProcessor @Inject constructor(
                 }
                 // Jobs owned by another account remain untouched until that account
                 // signs in; the current account must not mutate their local state.
-                if (resumable) processMessage(messageId)
+                if (resumable) processMessage(messageId, currentUserId)
             }
     }
 
@@ -213,13 +214,18 @@ class MediaUploadProcessor @Inject constructor(
 
     suspend fun isOwnedByCurrentAccount(messageId: UUID): Boolean {
         val currentUserId = remote.currentUserId() ?: return false
+        return isOwnedByAccount(messageId, currentUserId)
+    }
+
+    private suspend fun isOwnedByAccount(messageId: UUID, accountId: UUID): Boolean {
         val operations = transfers.getUploadsForMessage(messageId)
         return operations.isNotEmpty() && operations.all { operation ->
-            attachments.getById(operation.attachment_id)?.uploader_id == currentUserId
+            attachments.getById(operation.attachment_id)?.uploader_id == accountId
         }
     }
 
-    suspend fun markFailed(messageId: UUID, reason: String) {
+    suspend fun markFailed(messageId: UUID, expectedAccountId: UUID, reason: String) {
+        if (remote.currentUserId() != expectedAccountId || !isOwnedByAccount(messageId, expectedAccountId)) return
         // A permanent failure must not leave a live reservation or an orphaned
         // partially uploaded object. Cancellation is idempotent on the server;
         // cleanup is best-effort here so the original failure remains visible.
@@ -239,8 +245,9 @@ class MediaUploadProcessor @Inject constructor(
         messageRepository.updateMediaMessageStatus(messageId, "Failed")
     }
 
-    private suspend fun requireCurrentAccountOwns(attachmentIds: List<UUID>) {
+    private suspend fun requireCurrentAccountOwns(attachmentIds: List<UUID>, expectedAccountId: UUID) {
         val currentUserId = remote.currentUserId() ?: throw MediaUploadSessionUnavailableException()
+        if (currentUserId != expectedAccountId) throw MediaUploadAccountMismatchException()
         for (attachmentId in attachmentIds) {
             val attachment = attachments.getById(attachmentId)
                 ?: throw CancellationException("Media attachment no longer exists.")
@@ -250,14 +257,14 @@ class MediaUploadProcessor @Inject constructor(
         }
     }
 
-    private suspend fun ensureUploadActive(messageId: UUID, operationId: UUID) {
+    private suspend fun ensureUploadActive(messageId: UUID, operationId: UUID, expectedAccountId: UUID) {
         val operation = transfers.getUpload(operationId)
         if (operation == null || operation.status == MediaTransferState.CANCELLED.name ||
             messages.getById(messageId) == null
         ) {
             throw CancellationException("Media upload was cancelled because its message was deleted.")
         }
-        requireCurrentAccountOwns(listOf(operation.attachment_id))
+        requireCurrentAccountOwns(listOf(operation.attachment_id), expectedAccountId)
     }
 
     private fun Exception.isStorageObjectAlreadyExists(): Boolean {
