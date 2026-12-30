@@ -151,3 +151,6 @@ Added `20261230160000_phase4_media_reservation_expiry.sql`:
 - The Edge Function invokes the expiry RPC before claiming object cleanup jobs. Each invocation sweeps at most 100 reservations and claims at most 100 cleanup objects.
 
 Reservation expiry is serialized against finalization by row locks. Finalized reservations are never selected by the expiry sweep. Cancellation gives the client five minutes to perform its best-effort immediate delete before the service sweeper queues the objects. Storage deletion remains restricted to the private bucket and the exact registered path.
+
+
+Room recovery and stale-operation queries now join attachment metadata and filter by the persisted uploader ID in SQL before applying their 100-row limit. This prevents another account's queued rows from filling the result window and starving the currently signed-in owner's recovery work.
