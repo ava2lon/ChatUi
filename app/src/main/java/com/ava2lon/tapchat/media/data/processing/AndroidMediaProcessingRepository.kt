@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
@@ -189,7 +191,7 @@ class AndroidMediaProcessingRepository @Inject constructor(
             count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "WEBP" -> "image/webp"
             count >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" && String(header, 8, 4, Charsets.US_ASCII) in setOf("M4A ", "M4B ", "M4P ") -> "audio/mp4"
             count >= 12 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" && String(header, 8, 4, Charsets.US_ASCII) == "qt  " -> "video/quicktime"
-            count >= 8 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" -> "video/mp4"
+            count >= 8 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp" -> detectMp4Mime(file) ?: "application/octet-stream"
             count >= 4 && starts(0x1a, 0x45, 0xdf, 0xa3) && normalized in setOf("video/webm", "audio/webm") -> normalized!!
             count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "WAVE" -> "audio/wav"
             starts(0x4f, 0x67, 0x67, 0x53) -> "audio/ogg"
@@ -208,8 +210,30 @@ class AndroidMediaProcessingRepository @Inject constructor(
         }
     }
 
+    private fun detectMp4Mime(file: File): String? {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            var hasVideo = false
+            var hasAudio = false
+            for (index in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("video/")) hasVideo = true
+                if (mime.startsWith("audio/")) hasAudio = true
+            }
+            when { hasVideo -> "video/mp4"; hasAudio -> "audio/mp4"; else -> null }
+        } catch (_: Exception) {
+            null
+        } finally {
+            extractor.release()
+        }
+    }
+
     private fun isUtf8Text(file: File): Boolean = runCatching {
-        val sample = file.inputStream().use { it.readNBytes(8192) }
+        val buffer = ByteArray(8192)
+        val count = file.inputStream().use { it.read(buffer) }
+        if (count <= 0) return@runCatching false
+        val sample = buffer.copyOf(count)
         if (sample.any { it == 0.toByte() }) return@runCatching false
         Charsets.UTF_8.newDecoder()
             .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
