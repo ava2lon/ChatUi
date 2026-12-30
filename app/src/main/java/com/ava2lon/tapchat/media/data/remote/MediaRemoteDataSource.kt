@@ -14,7 +14,11 @@ data class MediaUploadReservationRequest(
     val type: AttachmentType,
     val filename: String,
     val mimeType: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val width: Int?,
+    val height: Int?,
+    val durationMs: Long?,
+    val checksumSha256: String?
 )
 
 data class MediaMessageFinalization(
