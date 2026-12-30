@@ -34,11 +34,17 @@ class MediaCacheManager @Inject constructor(
 
     suspend fun evictIfNeeded(protectedAttachmentId: UUID) = withContext(Dispatchers.IO) {
         val entries = transfers.getCacheEntries()
-        var cachedBytes = entries.sumOf { it.size_bytes.coerceAtLeast(0L) }
-        if (cachedBytes <= MAX_CACHE_BYTES) return@withContext
-
         val cacheRoot = File(context.filesDir, "media/cache").canonicalFile
         val cachePrefix = cacheRoot.canonicalPath + File.separator
+        fun thumbnailBytes(attachmentId: UUID): Long {
+            val path = attachments.getById(attachmentId)?.thumbnail_local_path ?: return 0L
+            val thumbnail = runCatching { File(path).canonicalFile }.getOrNull() ?: return 0L
+            return if (thumbnail.canonicalPath.startsWith(cachePrefix) && thumbnail.isFile) thumbnail.length() else 0L
+        }
+        val thumbnailSizes = entries.associate { it.attachment_id to thumbnailBytes(it.attachment_id) }
+        var cachedBytes = entries.sumOf { it.size_bytes.coerceAtLeast(0L) + (thumbnailSizes[it.attachment_id] ?: 0L) }
+        if (cachedBytes <= MAX_CACHE_BYTES) return@withContext
+
         for (entry in entries) {
             if (cachedBytes <= MAX_CACHE_BYTES) break
             if (entry.attachment_id == protectedAttachmentId) continue
@@ -62,7 +68,7 @@ class MediaCacheManager @Inject constructor(
                 }
                 transfers.deleteDownload(entry.attachment_id)
                 attachments.clearDownloadedFile(entry.attachment_id)
-                cachedBytes = (cachedBytes - entry.size_bytes).coerceAtLeast(0L)
+                cachedBytes = (cachedBytes - entry.size_bytes - (thumbnailSizes[entry.attachment_id] ?: 0L)).coerceAtLeast(0L)
             }
         }
     }
