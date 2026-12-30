@@ -59,6 +59,7 @@ class ChatViewModel @Inject constructor(
     private val otherUserOnline = MutableStateFlow(false)
     private val isGroup = MutableStateFlow(false)
     private val reactions = MutableStateFlow<Map<UUID, com.ava2lon.tapchat.domain.model.MessageReactionSummary>>(emptyMap())
+    private var voiceStartJob: Job? = null
     private var typingStopJob: Job? = null
     private var typingExpiryJob: Job? = null
     private var typingActive = false
@@ -258,7 +259,10 @@ class ChatViewModel @Inject constructor(
 
     fun startVoiceRecording() {
         val path = File(appContext.filesDir, "media/staging/voice-" + UUID.randomUUID() + ".m4a").absolutePath
-        viewModelScope.launch { runCatching { voiceRecordingRepository.start(path) }.onFailure { error.value = it.message ?: "Microphone recording could not start." } }
+        voiceStartJob = viewModelScope.launch {
+            runCatching { voiceRecordingRepository.start(path) }
+                .onFailure { error.value = it.message ?: "Microphone recording could not start." }
+        }
     }
 
     fun finishVoiceRecording() {
@@ -266,6 +270,7 @@ class ChatViewModel @Inject constructor(
             var path: String? = null
             val messageId = UUID.randomUUID()
             try {
+                voiceStartJob?.join()
                 val completedPath = voiceRecordingRepository.finish()
                 path = completedPath
                 val file = File(completedPath)
@@ -291,7 +296,11 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    fun cancelVoiceRecording() { viewModelScope.launch { voiceRecordingRepository.cancel() } }
+    fun cancelVoiceRecording() {
+        voiceStartJob?.cancel()
+        voiceStartJob = null
+        viewModelScope.launch { voiceRecordingRepository.cancel() }
+    }
     fun playAttachment(attachment: MediaAttachment) {
         val path = attachment.localPath ?: return
         viewModelScope.launch { runCatching { mediaPlaybackRepository.play(attachment.id, path) }.onFailure { error.value = it.message } }
