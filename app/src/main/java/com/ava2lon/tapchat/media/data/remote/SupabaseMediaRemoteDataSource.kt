@@ -144,12 +144,13 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
 
     override suspend fun cancelUpload(operationId: UUID, storagePath: String?) {
         val client = client()
-        client.postgrest.rpc(
+        val cancelled = client.postgrest.rpc(
             "cancel_media_upload",
             buildJsonObject { put("p_operation_id", operationId.toString()) }
-        )
-        if (!storagePath.isNullOrBlank()) {
-            runCatching { client.storage.from(CHAT_ATTACHMENTS_BUCKET).delete(storagePath) }
+        ).decodeList<MediaUploadCancellationDto>()
+        val resolvedPath = cancelled.singleOrNull()?.storagePath ?: storagePath
+        if (!resolvedPath.isNullOrBlank()) {
+            runCatching { client.storage.from(CHAT_ATTACHMENTS_BUCKET).delete(resolvedPath) }
         }
     }
 
@@ -216,6 +217,11 @@ class SupabaseMediaRemoteDataSource @Inject constructor(
         @SerialName("attachment_id") val attachmentId: String,
         @SerialName("storage_path") val storagePath: String,
         @SerialName("expires_at") val expiresAt: String
+    )
+
+    @Serializable
+    private data class MediaUploadCancellationDto(
+        @SerialName("storage_path") val storagePath: String
     )
 
     @Serializable
