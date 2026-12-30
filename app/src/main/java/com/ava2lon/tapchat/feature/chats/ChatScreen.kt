@@ -2,6 +2,7 @@ package com.ava2lon.tapchat.feature.chats
 import androidx.compose.foundation.layout.Arrangement
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
@@ -202,6 +203,27 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
    }){Text("Delete")}},
    dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}}
   )
+ }
+
+ viewingImage?.let { attachment ->
+  val path = attachment.localPath
+  if (path != null) Dialog(onDismissRequest={viewingImage=null}) {
+   Box(Modifier.fillMaxSize().background(Color.Black)) {
+    AsyncImage(model=File(path),contentDescription=attachment.originalFilename,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+   }
+  }
+ }
+ viewingVideo?.let { attachment ->
+  Dialog(onDismissRequest={viewModel.pausePlayback();viewingVideo=null}) {
+   Column(Modifier.fillMaxWidth().background(Color.Black).padding(8.dp)) {
+    AndroidView(
+     factory={PlayerView(it).apply { player=viewModel.mediaPlayer; useController=true }},
+     update={it.player=viewModel.mediaPlayer},
+     modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f)
+    )
+    TextButton(onClick={viewModel.pausePlayback();viewingVideo=null},modifier=Modifier.align(Alignment.End)){Text("Close")}
+   }
+  }
  }
 
 }
