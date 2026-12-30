@@ -96,7 +96,7 @@ class ActiveCallViewModel @Inject constructor(
         coordinator.selectAudioRoute(routeId)
     }
 
-    private fun currentUserId() = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
+    private suspend fun currentUserId() = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
 
     private fun launchAction(block: suspend () -> Unit) {
         viewModelScope.launch {
