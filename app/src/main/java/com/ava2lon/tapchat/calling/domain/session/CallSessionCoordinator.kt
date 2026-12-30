@@ -55,6 +55,7 @@ class CallSessionCoordinator @Inject constructor(
     private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private var lastAvailableNetwork: Network? = null
     private val restartJobs = mutableMapOf<UUID, kotlinx.coroutines.Job>()
+    private val preferredMicrophoneState = mutableMapOf<UUID, Boolean>()
 
     fun observeCall(callId: UUID): Flow<Call?> = calls.observeCall(callId)
     fun observeWebRtcEvents(callId: UUID): Flow<WebRtcEvent> = webRtc.observeEvents(callId)
@@ -129,6 +130,7 @@ class CallSessionCoordinator @Inject constructor(
 
     suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) {
         media.setMicrophoneEnabled(callId, enabled)
+        preferredMicrophoneState[callId] = enabled
         val local = localParticipant(callId)
         calls.updateLocalMediaState(callId, audioEnabled = enabled, videoEnabled = local.videoEnabled)
     }
@@ -184,7 +186,10 @@ class CallSessionCoordinator @Inject constructor(
                             runCatching { calls.endCall(call.id, CallEndReason.NETWORK) }
                             releaseLocalResources(call.id)
                         }
-                        WebRtcEvent.VideoUnavailable -> calls.updateLocalMediaState(call.id, true, false)
+                        WebRtcEvent.VideoUnavailable -> {
+                            val local = runCatching { localParticipant(call.id) }.getOrNull()
+                            if (local != null) calls.updateLocalMediaState(call.id, local.audioEnabled, false)
+                        }
                         else -> Unit
                     }
                 }
@@ -199,7 +204,7 @@ class CallSessionCoordinator @Inject constructor(
                     incoming = incoming,
                     onAnswer = { /* The in-app call action owns acceptance and permission checks. */ },
                     onDisconnect = { runCatching { endCall(call.id) } },
-                    onSetActive = { /* Media is enabled only after the backend and WebRTC report connected. */ },
+                    onSetActive = { runCatching { media.setMicrophoneEnabled(call.id, preferredMicrophoneState[call.id] ?: true) } },
                     onSetInactive = { runCatching { media.setMicrophoneEnabled(call.id, false) } }
                 )
             }
@@ -252,6 +257,7 @@ class CallSessionCoordinator @Inject constructor(
     private suspend fun releaseLocalResources(callId: UUID) {
         setupMutex.withLock { activeCallIds.remove(callId) }
         restartJobs.remove(callId)?.cancel()
+        preferredMicrophoneState.remove(callId)
         observerJobs.remove(callId)?.forEach { it.cancel() }
         runCatching { webRtc.closeSession(callId) }
         runCatching { audioRoutes.stopCallAudio() }
