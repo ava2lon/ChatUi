@@ -87,7 +87,7 @@ alter table public.calls enable row level security;
 alter table public.call_participants enable row level security;
 alter table public.call_events enable row level security;
 
-create or replace function private.is_active_call_participant(p_call_id uuid)
+create or replace function private.is_call_participant(p_call_id uuid)
 returns boolean
 language sql
 stable
@@ -99,21 +99,40 @@ as $function$
         from public.call_participants cp
         where cp.call_id = p_call_id
           and cp.user_id = (select auth.uid())
-          and cp.participant_status in ('invited', 'ringing', 'accepted', 'joined')
     );
 $function$;
 
+create or replace function private.is_active_call_participant(p_call_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+    select exists (
+        select 1
+        from public.call_participants cp
+        join public.calls c on c.id = cp.call_id
+        where cp.call_id = p_call_id
+          and cp.user_id = (select auth.uid())
+          and cp.participant_status in ('invited', 'ringing', 'accepted', 'joined')
+          and c.status in ('initiating', 'ringing', 'connecting', 'connected', 'reconnecting')
+    );
+$function$;
+
+revoke all on function private.is_call_participant(uuid) from public, anon;
 revoke all on function private.is_active_call_participant(uuid) from public, anon;
 grant usage on schema private to authenticated;
+grant execute on function private.is_call_participant(uuid) to authenticated;
 grant execute on function private.is_active_call_participant(uuid) to authenticated;
 
 create policy "Call participants can read their calls"
     on public.calls for select to authenticated
-    using (private.is_active_call_participant(id));
+    using (private.is_call_participant(id));
 
 create policy "Call participants can read participant states"
     on public.call_participants for select to authenticated
-    using (private.is_active_call_participant(call_id));
+    using (private.is_call_participant(call_id));
 
 create policy "Call participants can read lifecycle events"
     on public.call_events for select to authenticated
@@ -129,9 +148,24 @@ create policy "TapChat participants receive private call signals"
     using (
         extension = 'broadcast'
         and split_part(realtime.topic(), ':', 1) = 'call'
-        and private.is_active_call_participant(
-            nullif(split_part(realtime.topic(), ':', 2), '')::uuid
-        )
+        and array_length(string_to_array(realtime.topic(), ':'), 1) = 2
+        and case
+            when split_part(realtime.topic(), ':', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+
+create policy "TapChat users receive their private call invitations"
+    on realtime.messages for select to authenticated
+    using (
+        extension = 'broadcast'
+        and split_part(realtime.topic(), ':', 1) = 'user'
+        and split_part(realtime.topic(), ':', 2) = (select auth.uid())::text
+        and split_part(realtime.topic(), ':', 3) = 'calls'
+    );
+
+commit;
+
+            then private.is_active_call_participant(split_part(realtime.topic(), ':', 2)::uuid)
+            else false
+        end
     );
 
 create policy "TapChat users receive their private call invitations"
