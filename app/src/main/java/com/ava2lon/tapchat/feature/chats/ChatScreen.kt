@@ -400,6 +400,9 @@ private fun MediaAttachmentCard(
                         }) { Text(if (current) playback.speed.toString() + "x" else "1x") }
                     }
                 }
+                if (attachment.type == AttachmentType.VOICE && attachment.waveform.isNotEmpty()) {
+                    VoiceWaveform(attachment.waveform)
+                }
                 if (localPath != null && playback.attachmentId == attachment.id && playback.durationMs > 0L) {
                     Slider(
                         value = (playback.positionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f),
