@@ -77,7 +77,7 @@ class MediaObjectCleanupWorker(
         val processor = EntryPointAccessors.fromApplication(
             applicationContext,
             MediaObjectCleanupWorkerEntryPoint::class.java
-        ).processor()
+        ).cleanupProcessor()
         return try {
             if (processor.processBatch()) Result.retry() else Result.success()
         } catch (cancelled: CancellationException) {
