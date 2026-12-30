@@ -47,6 +47,7 @@ class AndroidCallTelecomRepository @Inject constructor(
         onSetActive: suspend () -> Unit,
         onSetInactive: suspend () -> Unit
     ) {
+        val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
         mutex.withLock {
             check(callId !in jobs) { "Call is already registered with Android Telecom." }
             val job = scope.launch {
@@ -73,17 +74,20 @@ class AndroidCallTelecomRepository @Inject constructor(
                         onSetInactive = { onSetInactive() }
                     ) {
                         mutex.withLock { controls[callId] = this }
+                        ready.complete(Unit)
                         awaitCancellation()
                     }
                 } catch (cancelled: CancellationException) {
+                    ready.cancel(cancelled)
                     throw cancelled
                 } catch (error: Exception) {
+                    ready.completeExceptionally(error)
                     mutex.withLock { controls.remove(callId); jobs.remove(callId) }
-                    throw error
                 }
             }
             jobs[callId] = job
         }
+        ready.await()
     }
 
     override suspend fun setActive(callId: UUID) {
