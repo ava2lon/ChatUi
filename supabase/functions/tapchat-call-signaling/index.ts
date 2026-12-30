@@ -107,6 +107,7 @@ Deno.serve(async (request) => {
     call_id: callId,
     event_id: eventId,
     actor_id: userData.user.id,
+    device_id: deviceId,
     sequence,
     protocol_version: 1,
     type,
