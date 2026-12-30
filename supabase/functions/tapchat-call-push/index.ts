@@ -82,14 +82,16 @@ Deno.serve(async (request) => {
   const callId = body.call_id;
   const callerId = body.caller_id;
   const callType = body.call_type;
+  const notificationType = body.notification_type ?? "incoming_call";
   const expiresAt = body.expires_at;
   const recipientIds = body.recipient_user_ids;
   if (typeof callId !== "string" || typeof callerId !== "string" ||
       !["voice", "video"].includes(String(callType)) ||
+      !["incoming_call", "missed_call"].includes(String(notificationType)) ||
       typeof expiresAt !== "string" || !Array.isArray(recipientIds) ||
       recipientIds.length < 1 || recipientIds.length > 15 ||
       recipientIds.some((id) => typeof id !== "string")) {
-    return respond(400, { error: "invalid_call_invitation" });
+    return respond(400, { error: "invalid_call_notification" });
   }
 
   const admin = createClient(url, serviceRoleKey, {
@@ -100,16 +102,16 @@ Deno.serve(async (request) => {
     .eq("id", callId)
     .eq("initiated_by", callerId)
     .eq("call_type", callType)
-    .eq("status", "ringing")
+    .eq("status", notificationType === "missed_call" ? "missed" : "ringing")
     .maybeSingle();
-  if (!call || Date.parse(call.invitation_expires_at) <= Date.now()) {
-    return respond(409, { error: "call_invitation_expired" });
+  if (!call || (notificationType === "incoming_call" && Date.parse(call.invitation_expires_at) <= Date.now())) {
+    return respond(409, { error: "call_notification_expired" });
   }
 
   const { data: participants, error: participantError } = await admin.from("call_participants")
     .select("user_id")
     .eq("call_id", callId)
-    .eq("participant_status", "ringing")
+    .eq("participant_status", notificationType === "missed_call" ? "missed" : "ringing")
     .in("user_id", recipientIds);
   if (participantError || !participants?.length) return respond(403, { error: "no_active_invitees" });
 
@@ -134,7 +136,13 @@ Deno.serve(async (request) => {
           body: JSON.stringify({
             message: {
               token: device.fcm_token,
-              data: {
+              data: notificationType === "missed_call" ? {
+                type: "tapchat_missed_call",
+                call_id: callId,
+                caller_id: callerId,
+                conversation_id: call.conversation_id,
+                call_type: callType,
+              } : {
                 type: "tapchat_call_invite",
                 call_id: callId,
                 caller_id: callerId,
@@ -143,7 +151,7 @@ Deno.serve(async (request) => {
                 expires_at: expiresAt,
               },
               android: {
-                priority: "high",
+                priority: notificationType === "missed_call" ? "normal" : "high",
                 ttl: `${Math.max(1, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000))}s`,
                 collapse_key: `tapchat-call-${callId}`,
               },
