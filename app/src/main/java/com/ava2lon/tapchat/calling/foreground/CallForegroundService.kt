@@ -14,7 +14,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.ServiceCompat
 import com.ava2lon.tapchat.MainActivity
-import com.ava2lon.tapchat.R
 import java.util.UUID
 
 /**
@@ -75,7 +74,7 @@ class CallForegroundService : Service() {
         val style = NotificationCompat.CallStyle.forOngoingCall(person, stopPendingIntent)
             .setIsVideo(isVideo)
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(android.R.drawable.sym_call_incoming)
             .setContentTitle(if (isVideo) "Video call in progress" else "Voice call in progress")
             .setContentText("Tap to return to your call")
             .setContentIntent(contentIntent)
