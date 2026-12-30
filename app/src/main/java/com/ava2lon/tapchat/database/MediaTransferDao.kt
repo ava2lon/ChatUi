@@ -42,6 +42,12 @@ interface MediaTransferDao {
     @Query("SELECT * FROM media_downloads WHERE attachment_id = :attachmentId LIMIT 1")
     suspend fun getDownload(attachmentId: UUID): MediaDownloadEntity?
 
+    @Query("SELECT * FROM media_downloads WHERE attachment_id = :attachmentId LIMIT 1")
+    fun observeDownload(attachmentId: UUID): Flow<MediaDownloadEntity?>
+
+    @Query("SELECT d.attachment_id, d.destination_path, a.size_bytes, d.updated_at FROM media_downloads d JOIN message_attachments a ON a.id=d.attachment_id WHERE d.status='AVAILABLE' ORDER BY d.updated_at ASC")
+    suspend fun getCacheEntries(): List<MediaCacheEntry>
+
     @Query("UPDATE media_downloads SET status = :status, bytes_downloaded = :bytesDownloaded, updated_at = :updatedAt, last_error = :error WHERE attachment_id = :attachmentId")
     suspend fun updateDownload(attachmentId: UUID, status: String, bytesDownloaded: Long, updatedAt: Long, error: String? = null)
 
@@ -51,6 +57,13 @@ interface MediaTransferDao {
     @Query("DELETE FROM media_downloads WHERE attachment_id = :attachmentId")
     suspend fun deleteDownload(attachmentId: UUID)
 }
+
+data class MediaCacheEntry(
+    val attachment_id: UUID,
+    val destination_path: String?,
+    val size_bytes: Long,
+    val updated_at: Long
+)
 
 @Dao
 interface MediaAttachmentDao {
@@ -65,6 +78,12 @@ interface MediaAttachmentDao {
 
     @Query("UPDATE message_attachments SET transfer_state = :state, storage_path = :storagePath, error_message = :error WHERE id = :attachmentId")
     suspend fun updateTransferState(attachmentId: UUID, state: String, storagePath: String?, error: String? = null)
+
+    @Query("UPDATE message_attachments SET local_path = :localPath, transfer_state = 'AVAILABLE', error_message = NULL WHERE id = :attachmentId")
+    suspend fun updateDownloadedFile(attachmentId: UUID, localPath: String)
+
+    @Query("UPDATE message_attachments SET local_path = NULL, transfer_state = 'SENT' WHERE id = :attachmentId")
+    suspend fun clearDownloadedFile(attachmentId: UUID)
 
     @Query("DELETE FROM message_attachments WHERE id = :attachmentId")
     suspend fun delete(attachmentId: UUID)
