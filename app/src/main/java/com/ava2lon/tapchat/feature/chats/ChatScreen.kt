@@ -23,11 +23,14 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Dialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -452,4 +455,63 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
     bytes >= 1024L -> "%.0f KB".format(bytes / 1024.0)
     else -> bytes.toString() + " B"
+}
+
+
+@Composable
+private fun VoiceRecordButton(
+    recording: Boolean,
+    onStart: () -> Unit,
+    onFinish: () -> Unit,
+    onCancel: () -> Unit,
+    onPermissionDenied: () -> Unit
+) {
+    val context = LocalContext.current
+    var hasPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasPermission = granted
+        if (!granted) onPermissionDenied()
+    }
+    Box(
+        Modifier.size(48.dp).pointerInput(hasPermission) {
+            detectTapGestures(onPress = {
+                if (!hasPermission) {
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    return@detectTapGestures
+                }
+                onStart()
+                if (tryAwaitRelease()) onFinish() else onCancel()
+            })
+        }
+    ) {
+        Icon(
+            if (recording) Icons.Default.Stop else Icons.Default.Mic,
+            contentDescription = if (recording) "Recording voice message" else "Press and hold to record voice message",
+            tint = if (recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.Center)
+        )
+    }
+}
+
+@Composable
+private fun VoiceWaveform(samples: List<Float>) {
+    val waveformColor = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.fillMaxWidth().height(32.dp)) {
+        if (samples.isEmpty()) return@Canvas
+        val center = size.height / 2f
+        val step = size.width / samples.size
+        samples.forEachIndexed { index, sample ->
+            val x = step * index + step / 2f
+            val halfHeight = (sample.coerceIn(0.04f, 1f) * center * 0.9f).coerceAtLeast(2f)
+            drawLine(
+                color = waveformColor,
+                start = Offset(x, center - halfHeight),
+                end = Offset(x, center + halfHeight),
+                strokeWidth = 3f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
 }
