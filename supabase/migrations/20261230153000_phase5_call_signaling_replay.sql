@@ -64,7 +64,7 @@ begin
         from public.calls c
         join public.call_participants cp on cp.call_id = c.id
         where c.id = p_call_id
-          and c.status in ('connecting', 'connected', 'reconnecting')
+          and c.status in ('ringing', 'connecting', 'connected', 'reconnecting')
           and cp.user_id = p_user_id
           and cp.participant_status in ('accepted', 'joined')
     ) then
