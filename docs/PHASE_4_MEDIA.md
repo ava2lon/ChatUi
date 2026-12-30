@@ -38,6 +38,7 @@
 - [x] Implement URI inspection, allowlist/size validation, private staging, safe filenames, image processing and video thumbnails.
 - [x] Implement private Storage upload/download, checksum and exact-size verification, and transfer progress.
 - [x] Implement unique WorkManager upload/download work, retry/backoff, cancellation and durable Room transfer state.
+- [x] Schedule periodic cleanup of uploads inactive for 24 hours; cancellation returns the uploader-owned cancelled path so Storage deletion can be retried after process death.
 - [x] Integrate typed media messages with the existing message row, receipt and Realtime lifecycle.
 - [x] Implement Compose picker actions, attachment previews, image viewer, document opening, video playback and voice recorder/player.
 - [ ] Run disposable Supabase migration/pgTAP validation and Android CI after the implementation sequence is complete, per user direction.
@@ -51,6 +52,8 @@ The implementation now covers the primary media path end-to-end in source: conte
 A follow-up hardening change makes media finalization compare the complete attachment-ID list on message retries and reject an attachment ID that already refers to different metadata. This prevents idempotency-key reuse from silently accepting a different attachment payload.
 
 Permanent upload failures now also attempt to cancel each outstanding server reservation and delete its partial Storage object before the local attachment is marked failed. Cleanup is deliberately best-effort so a cleanup outage does not hide the original upload failure; the reservation remains constrained by the authenticated cancellation and Storage delete policies.
+
+A unique six-hour WorkManager task now revisits local upload operations that have had no persisted activity for at least 24 hours. The cancellation RPC returns the storage path only for the authenticated uploader's reserved/cancelled operation. That makes object deletion retryable even if the app died after creating the reservation but before persisting its path locally. If finalization already succeeded, the RPC does not return a path and Storage RLS continues to protect the registered attachment. The cleanup worker does not alter message or attachment delivery state.
 
 Full Android/Supabase test execution and cross-account/device/microphone acceptance testing remain deferred until all phases are complete, as instructed. No test result is claimed here.
 
