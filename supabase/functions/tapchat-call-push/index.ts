@@ -170,6 +170,7 @@ Deno.serve(async (request) => {
         if (!deletion.error) removed++;
       }
     }
+    if (failed > 0) return respond(503, { sent, failed, removed_invalid_tokens: removed, error: "partial_push_delivery" });
     return respond(200, { sent, failed, removed_invalid_tokens: removed });
   } catch {
     console.error("tapchat-call-push delivery failed", { call_id: callId });
