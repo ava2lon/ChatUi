@@ -34,6 +34,7 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
    ?:return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
   val rows=remote.fetchOlderMessages(conversation,cursorAt,cursorId,limit)
   local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt)})
+  local.deleteByIds(remote.fetchMyDeletedMessageIds(conversation))
   return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
  }
  override suspend fun syncLatestMessages(conversationId:String){
@@ -42,6 +43,7 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:return
   val rows=remote.fetchLatestMessages(id,50)
   local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt)})
+  local.deleteByIds(remote.fetchMyDeletedMessageIds(id))
   remote.acknowledgeDelivered(rows.filter{it.senderId!=sender}.map{it.id})
   remote.fetchReceiptStatuses(rows.filter{it.senderId==sender}.map{it.id}).forEach{status->
    val value=when{
