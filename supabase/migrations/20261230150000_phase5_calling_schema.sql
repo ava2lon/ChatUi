@@ -147,7 +147,7 @@ grant all on public.calls, public.call_participants, public.call_events to servi
 create policy "TapChat participants receive private call signals"
     on realtime.messages for select to authenticated
     using (
-        extension = 'broadcast'
+        realtime.messages."extension" = 'broadcast'
         and split_part(realtime.topic(), ':', 1) = 'call'
         and array_length(string_to_array(realtime.topic(), ':'), 1) = 2
         and case
@@ -156,7 +156,7 @@ create policy "TapChat participants receive private call signals"
 create policy "TapChat users receive their private call invitations"
     on realtime.messages for select to authenticated
     using (
-        extension = 'broadcast'
+        realtime.messages."extension" = 'broadcast'
         and split_part(realtime.topic(), ':', 1) = 'user'
         and split_part(realtime.topic(), ':', 2) = (select auth.uid())::text
         and split_part(realtime.topic(), ':', 3) = 'calls'
@@ -172,7 +172,7 @@ commit;
 create policy "TapChat users receive their private call invitations"
     on realtime.messages for select to authenticated
     using (
-        extension = 'broadcast'
+        realtime.messages."extension" = 'broadcast'
         and split_part(realtime.topic(), ':', 1) = 'user'
         and split_part(realtime.topic(), ':', 2) = (select auth.uid())::text
         and split_part(realtime.topic(), ':', 3) = 'calls'
