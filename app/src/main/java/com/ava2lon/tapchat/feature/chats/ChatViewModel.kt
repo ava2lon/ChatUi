@@ -2,6 +2,9 @@ package com.ava2lon.tapchat.feature.chats
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import android.content.Context
+import android.net.Uri
+import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.media3.common.Player
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
@@ -14,8 +17,10 @@ import com.ava2lon.tapchat.media.domain.repository.MediaRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaDownloadRepository
 import com.ava2lon.tapchat.media.domain.repository.MediaPlaybackRepository
+import com.ava2lon.tapchat.media.domain.repository.VoiceRecordingRepository
 import com.ava2lon.tapchat.media.domain.model.MediaAttachment
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -38,7 +43,9 @@ class ChatViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val mediaUploadRepository: MediaUploadRepository,
     private val mediaDownloadRepository: MediaDownloadRepository,
-    private val mediaPlaybackRepository: MediaPlaybackRepository
+    private val mediaPlaybackRepository: MediaPlaybackRepository,
+    private val voiceRecordingRepository: VoiceRecordingRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val conversationId = savedStateHandle.get<String>("conversationId").orEmpty()
     private val draft = MutableStateFlow("")
@@ -147,7 +154,11 @@ class ChatViewModel @Inject constructor(
         state.copy(selectedMedia = media, attachments = attachments, downloadProgress = progress, playback = playback)
     }
 
-    private val typingUiState = combine(mediaUiState, otherUserTyping) { state, isTyping ->
+    private val recordingUiState = combine(mediaUiState, voiceRecordingRepository.state) { state, recording ->
+        state.copy(voiceRecording = recording)
+    }
+
+    private val typingUiState = combine(recordingUiState, otherUserTyping) { state, isTyping ->
         state.copy(isOtherUserTyping = isTyping)
     }
 
