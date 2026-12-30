@@ -140,13 +140,17 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
        onAcquireMediaLease = viewModel::acquireMediaLease,
        onReleaseMediaLease = viewModel::releaseMediaLease,
        onOpen = { attachment ->
-        runCatching {
-         val file = File(attachment.localPath ?: error("File is not downloaded."))
-         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.mimeType)
-          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-         context.startActivity(Intent.createChooser(intent, "Open attachment"))
-        }.onFailure { viewModel.onMediaPickerError(it.message ?: "No compatible app can open this file.") }
+        viewModel.createAttachmentShareCopy(attachment) { shareFile ->
+         runCatching {
+          val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shareFile)
+          val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.mimeType)
+           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+          context.startActivity(Intent.createChooser(intent, "Open attachment"))
+         }.onFailure {
+          shareFile.delete()
+          viewModel.onMediaPickerError(it.message ?: "No compatible app can open this file.")
+         }
+        }
        }
       )
       state.reactions[message.messageId]?.counts?.takeIf { it.isNotEmpty() }?.let { counts ->
