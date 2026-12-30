@@ -107,7 +107,7 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
   val requested = requestedCallType
   if (requested != null &&
       ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-      (requested == CallType.VOICE || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)) {
+      true) {
    viewModel.startCall(requested)
   }
   requestedCallType = null
