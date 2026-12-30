@@ -1,0 +1,47 @@
+package com.ava2lon.tapchat.media.data.remote
+
+import com.ava2lon.tapchat.media.domain.model.AttachmentType
+import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+
+data class MediaUploadReservationRequest(
+    val operationId: UUID,
+    val conversationId: UUID,
+    val messageId: UUID,
+    val attachmentId: UUID,
+    val type: AttachmentType,
+    val filename: String,
+    val mimeType: String,
+    val sizeBytes: Long
+)
+
+data class MediaMessageFinalization(
+    val conversationId: UUID,
+    val messageId: UUID,
+    val clientMessageId: UUID,
+    val caption: String,
+    val messageType: String,
+    val replyToMessageId: UUID? = null,
+    val forwardedFromMessageId: UUID? = null,
+    val attachmentIds: List<UUID>
+)
+
+interface MediaRemoteDataSource {
+    suspend fun reserveUpload(request: MediaUploadReservationRequest): String
+    fun upload(
+        attachmentId: UUID,
+        storagePath: String,
+        file: File,
+        mimeType: String
+    ): Flow<MediaTransferProgress>
+    suspend fun finalizeMessage(request: MediaMessageFinalization)
+    suspend fun cancelUpload(operationId: UUID)
+    fun download(
+        attachmentId: UUID,
+        storagePath: String,
+        destination: File,
+        expectedBytes: Long
+    ): Flow<MediaTransferProgress>
+}
