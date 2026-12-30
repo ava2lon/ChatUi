@@ -468,20 +468,38 @@ end;
 $function$;
 
 create or replace function public.cancel_media_upload(p_operation_id uuid)
-returns void
+returns table(storage_path text)
 language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+    v_storage_path text;
 begin
     if auth.uid() is null then
         raise exception 'Authentication required' using errcode = '28000';
     end if;
+
     update public.media_uploads
     set upload_status='cancelled', updated_at=now(), expires_at=now()
     where id=p_operation_id
       and uploader_id=auth.uid()
-      and upload_status='reserved';
+      and upload_status='reserved'
+    returning public.media_uploads.storage_path into v_storage_path;
+
+    -- Return an already-cancelled reservation path as well, making Storage
+    -- cleanup safely retryable after process death or a transient delete error.
+    if v_storage_path is null then
+        select u.storage_path into v_storage_path
+        from public.media_uploads u
+        where u.id=p_operation_id
+          and u.uploader_id=auth.uid()
+          and u.upload_status='cancelled';
+    end if;
+
+    if v_storage_path is not null then
+        return query select v_storage_path;
+    end if;
 end;
 $function$;
 
