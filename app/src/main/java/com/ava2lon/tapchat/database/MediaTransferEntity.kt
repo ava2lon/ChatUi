@@ -50,6 +50,7 @@ data class MediaUploadEntity(
 )
 data class MediaDownloadEntity(
     @PrimaryKey val attachment_id: UUID,
+    val account_id: UUID,
     val destination_path: String?,
     val status: String,
     val bytes_total: Long,
