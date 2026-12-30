@@ -4,7 +4,8 @@ data class MediaSelection(
     val sourceUri: String,
     val displayName: String,
     val declaredMimeType: String?,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val requestedType: AttachmentType? = null
 )
 
 data class ProcessedMedia(
