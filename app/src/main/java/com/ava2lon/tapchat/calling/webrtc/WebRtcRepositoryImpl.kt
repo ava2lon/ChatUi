@@ -175,7 +175,9 @@ class WebRtcRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
-        requireSession(callId).videoTrack?.setEnabled(enabled)
+        val track = requireSession(callId).videoTrack
+            ?: throw IllegalStateException("Video capture is unavailable; continue as an audio-only call.")
+        track.setEnabled(enabled)
     }
 
     override suspend fun switchCamera(callId: UUID) {
