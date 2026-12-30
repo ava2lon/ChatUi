@@ -254,6 +254,21 @@ begin
 end;
 $function$;
 
+do $schedule$
+begin
+    if not exists (
+        select 1 from cron.job
+        where jobname = 'tapchat-call-maintenance-every-minute'
+    ) then
+        perform cron.schedule(
+            'tapchat-call-maintenance-every-minute',
+            '* * * * *',
+            'select public.invoke_call_maintenance_cron();'
+        );
+    end if;
+end;
+$schedule$;
+
 revoke all on function public.enqueue_call_notifications_service(uuid, text) from public, anon, authenticated;
 revoke all on function public.claim_call_notifications_service(integer) from public, anon, authenticated;
 revoke all on function public.complete_call_notification_service(uuid) from public, anon, authenticated;
