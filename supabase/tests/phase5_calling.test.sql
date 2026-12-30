@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 begin;
-select plan(46);
+select plan(47);
 
 select has_table('public', 'calls', 'calls table exists');
 select has_table('public', 'call_participants', 'call participants table exists');
@@ -24,6 +24,7 @@ select ok(has_function_privilege('service_role', 'public.expire_stale_calls_serv
 select ok(exists(select 1 from pg_policies where schemaname='realtime' and tablename='messages' and policyname='TapChat participants receive private call signals' and cmd='SELECT'), 'private call topic receive policy exists');
 select ok(exists(select 1 from pg_policies where schemaname='realtime' and tablename='messages' and policyname='TapChat users receive their private call invitations' and cmd='SELECT'), 'private user invitation receive policy exists');
 select ok(not exists(select 1 from pg_policies where schemaname='realtime' and tablename='messages' and cmd='INSERT' and policyname ilike '%call%'), 'clients cannot publish directly to call topics');
+select ok(exists(select 1 from cron.job where jobname='tapchat-call-expiry-every-minute' and schedule='* * * * *' and active), 'stale call expiry is scheduled every minute');
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
 values
