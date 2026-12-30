@@ -22,6 +22,7 @@ data class MediaAttachment(
     val height: Int? = null,
     val durationMs: Long? = null,
     val thumbnailStoragePath: String? = null,
+    val thumbnailLocalPath: String? = null,
     val checksumSha256: String? = null,
     val waveform: List<Float> = emptyList(),
     val localPath: String? = null,
