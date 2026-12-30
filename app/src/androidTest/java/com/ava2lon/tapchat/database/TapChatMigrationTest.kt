@@ -174,6 +174,11 @@ class TapChatMigrationTest {
                     assertTrue("Missing $table", it.moveToFirst())
                 }
             }
+            listOf("calls", "call_participants", "call_events").forEach { table ->
+                db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
+                    assertTrue("Missing $table after Room 6→7 migration", it.moveToFirst())
+                }
+            }
             db.query("SELECT COUNT(*) FROM messages").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(1, it.getInt(0))
