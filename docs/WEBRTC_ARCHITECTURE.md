@@ -17,3 +17,7 @@ Group calls use LiveKit SFU. `tapchat-group-call-token` checks the authenticated
 - No SDP/ICE persistence or payload logging.
 - ICE relay and SFU traffic costs are usage-based.
 - DTLS-SRTP protects WebRTC transport; this is not a verified end-to-end encryption design.
+
+
+## Android video rendering lifecycle
+The direct-call WebRTC owner exposes a renderer boundary for local and remote video. The active-call Compose screen creates SurfaceViewRenderer instances only while a video call screen is visible, attaches each renderer to the corresponding WebRTC track, and detaches/releases it from DisposableEffect when the screen leaves composition. A renderer is not evidence of a connected call; UI state continues to come from server-authoritative call state and WebRTC connection events.
