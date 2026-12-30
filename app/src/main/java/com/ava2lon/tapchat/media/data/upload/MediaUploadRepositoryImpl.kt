@@ -1,0 +1,142 @@
+package com.ava2lon.tapchat.media.data.upload
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.ava2lon.tapchat.database.MediaAttachmentDao
+import com.ava2lon.tapchat.database.MediaTransferDao
+import com.ava2lon.tapchat.media.data.remote.MediaRemoteDataSource
+import com.ava2lon.tapchat.media.domain.model.MediaTransferProgress
+import com.ava2lon.tapchat.media.domain.model.MediaTransferState
+import com.ava2lon.tapchat.media.domain.repository.MediaUploadRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+@Singleton
+class MediaUploadRepositoryImpl @Inject constructor(
+    @ApplicationContext context: Context,
+    private val transfers: MediaTransferDao,
+    private val attachments: MediaAttachmentDao,
+    private val remote: MediaRemoteDataSource
+) : MediaUploadRepository {
+    private val workManager = WorkManager.getInstance(context)
+
+    override fun observeProgress(attachmentId: UUID): Flow<MediaTransferProgress> =
+        transfers.observeUploadForAttachment(attachmentId).map { row ->
+            if (row == null) {
+                MediaTransferProgress(attachmentId, 0L, 0L, MediaTransferState.FAILED)
+            } else {
+                MediaTransferProgress(
+                    attachmentId = attachmentId,
+                    transferredBytes = row.bytes_uploaded,
+                    totalBytes = row.bytes_total,
+                    state = runCatching { MediaTransferState.valueOf(row.status) }
+                        .getOrDefault(MediaTransferState.FAILED)
+                )
+            }
+        }
+
+    override suspend fun enqueue(attachmentId: UUID) {
+        val operation = transfers.getUploadForAttachment(attachmentId) ?: return
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<MediaUploadWorker>()
+            .setInputData(Data.Builder().putString(KEY_MESSAGE_ID, operation.message_id.toString()).build())
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        workManager.enqueueUniqueWork(workName(operation.message_id), ExistingWorkPolicy.KEEP, request)
+    }
+
+    override suspend fun cancel(attachmentId: UUID) {
+        val selected = transfers.getUploadForAttachment(attachmentId) ?: return
+        workManager.cancelUniqueWork(workName(selected.message_id))
+        transfers.getUploadsForMessage(selected.message_id).forEach { operation ->
+            runCatching { remote.cancelUpload(operation.operation_id) }
+            transfers.updateUpload(
+                operation.operation_id,
+                MediaTransferState.CANCELLED.name,
+                operation.bytes_uploaded,
+                System.currentTimeMillis(),
+                error = "Cancelled by user."
+            )
+            attachments.updateTransferState(
+                operation.attachment_id,
+                MediaTransferState.CANCELLED.name,
+                operation.storage_path,
+                "Cancelled by user."
+            )
+        }
+    }
+
+    private fun workName(messageId: UUID) = "$UNIQUE_WORK_PREFIX$messageId"
+
+    companion object {
+        const val KEY_MESSAGE_ID = "message_id"
+        private const val UNIQUE_WORK_PREFIX = "tapchat-media-upload-"
+    }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface MediaUploadWorkerEntryPoint {
+    fun processor(): MediaUploadProcessor
+}
+
+class MediaUploadWorker(
+    context: Context,
+    parameters: WorkerParameters
+) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        val messageId = inputData.getString(MediaUploadRepositoryImpl.KEY_MESSAGE_ID)
+            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?: return Result.failure()
+        val processor = EntryPointAccessors.fromApplication(
+            applicationContext,
+            MediaUploadWorkerEntryPoint::class.java
+        ).processor()
+        return try {
+            processor.processMessage(messageId)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val permanent = error.isPermanentMediaFailure()
+            if (permanent || runAttemptCount >= MAX_ATTEMPTS - 1) {
+                processor.markFailed(messageId, error.message ?: "Media upload failed.")
+                Result.failure()
+            } else {
+                Result.retry()
+            }
+        }
+    }
+
+    private fun Exception.isPermanentMediaFailure(): Boolean {
+        val message = (message ?: "").lowercase()
+        return listOf("401", "403", "42501", "22023", "p0001", "authentication required",
+            "unsupported attachment", "invalid attachment", "staged media file is missing")
+            .any(message::contains)
+    }
+
+    private companion object {
+        const val MAX_ATTEMPTS = 12
+    }
+}
