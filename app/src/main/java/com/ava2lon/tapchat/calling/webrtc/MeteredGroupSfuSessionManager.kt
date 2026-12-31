@@ -121,6 +121,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             publishLocalTracks(session)
         } catch (failure: Throwable) {
             sessions.remove(callId, session)
+            remoteTrackStreams.remove(callId)
             dispose(session)
             throw failure
         }
@@ -261,6 +262,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     suspend fun close(callId: UUID) {
         val session = sessions.remove(callId) ?: return
         session.negotiationMutex.withLock { dispose(session) }
+        remoteTrackStreams.remove(callId)
     }
 
     private suspend fun publishLocalTracks(session: Session) {
