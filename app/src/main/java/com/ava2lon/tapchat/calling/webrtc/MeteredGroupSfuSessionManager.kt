@@ -15,7 +15,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -125,7 +127,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     fun hasSession(callId: UUID): Boolean = sessions.containsKey(callId)
 
     fun observeConnectionStates(callId: UUID): Flow<CallConnectionState> =
-        requireSession(callId).connectionStates.asSharedFlow()
+        requireSession(callId).connectionStates.asStateFlow()
 
     fun observeRemoteTracks(callId: UUID): Flow<MediaStreamTrack> =
         requireNotNull(sessions[callId]) { "No group SFU session for this call." }
@@ -276,7 +278,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 PeerConnection.IceConnectionState.CLOSED -> CallConnectionState.CLOSED
                 else -> CallConnectionState.CONNECTING
             }
-            session.connectionStates.tryEmit(mapped)
+            session.connectionStates.value = mapped
         }
         override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
         override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
@@ -366,7 +368,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     private class Session(val callId: UUID) {
         val negotiationMutex = Mutex()
         val remoteTracks = MutableSharedFlow<MediaStreamTrack>(extraBufferCapacity = 32)
-        val connectionStates = MutableSharedFlow<CallConnectionState>(extraBufferCapacity = 16)
+        val connectionStates = MutableStateFlow(CallConnectionState.NEW)
         val subscribedTrackKeys = mutableSetOf<String>()
         var peer: PeerConnection? = null
         var providerSessionId: String? = null
