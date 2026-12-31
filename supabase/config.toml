@@ -43,3 +43,7 @@ verify_jwt = true
 
 [functions.tapchat-call-maintenance]
 verify_jwt = false
+
+[local_smtp]
+# Database/security CI does not exercise email delivery; avoid binding the default SMTP test ports.
+enabled = false
