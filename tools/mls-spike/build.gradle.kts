@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ava2lon.tapchat.mlsspi ke".replace(" ", "")
+    namespace = "com.ava2lon.tapchat.mlsspike"
     compileSdk = 36
 
     defaultConfig {
