@@ -207,7 +207,7 @@ class WebRtcRepositoryImpl @Inject constructor(
         mutex.withLock {
             val session = sessions[callId] ?: error("No WebRTC session for call $callId.")
             check(session.remoteRenderer == null) { "A remote video renderer is already attached." }
-            renderer.init(eglBase.eglBaseContext, null)
+            renderer.init(engine.eglBase.eglBaseContext, null)
             renderer.setEnableHardwareScaler(true)
             renderer.setMirror(false)
             session.remoteRenderer = renderer
