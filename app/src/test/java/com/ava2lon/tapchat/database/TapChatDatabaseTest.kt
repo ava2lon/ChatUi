@@ -74,7 +74,7 @@ class TapChatDatabaseTest {
             )
         )
 
-        assertThat(database.conversationDao().getAll().first()).hasSize(1)
+        assertThat(database.conversationDao().getAllForAccount(userId).first()).hasSize(1)
         assertThat(database.messageDao().getForConversation(conversationId, userId).first()).hasSize(1)
         assertThat(database.conversationParticipantDao().getParticipants(conversationId)).hasSize(1)
         assertThat(database.attachmentMetadataDao().getForMessage(messageId)).hasSize(1)
@@ -232,7 +232,7 @@ class TapChatDatabaseTest {
             database.messageOutboxDao().enqueue(message, forgedOutbox)
         }.exceptionOrNull()
         assertThat(failure).isInstanceOf(IllegalArgumentException::class.java)
-        assertThat(database.messageDao().getForConversation(conversationId).first()).isEmpty()
+        assertThat(database.messageDao().getForConversation(conversationId, accountA).first()).isEmpty()
         assertThat(database.messageOutboxDao().pendingCount(accountB)).isEqualTo(0)
     }
 
