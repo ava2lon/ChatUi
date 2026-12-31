@@ -8,8 +8,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ConversationDao {
-    @Query("SELECT * FROM conversations ORDER BY updated_at DESC LIMIT 1000")
-    fun getAll(): Flow<List<Conversation>>
+    @Query("""
+        SELECT c.* FROM conversations c
+        INNER JOIN conversation_participants p ON p.conversation_id = c.id
+        WHERE p.user_id = :accountId AND p.is_active = 1
+        ORDER BY c.updated_at DESC LIMIT 1000
+    """)
+    fun getAllForAccount(accountId: java.util.UUID): Flow<List<Conversation>>
 
     @Query("SELECT * FROM conversations WHERE id = :id LIMIT 1")
     suspend fun getById(id: java.util.UUID): Conversation?
