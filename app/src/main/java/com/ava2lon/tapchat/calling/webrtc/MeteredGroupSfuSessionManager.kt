@@ -121,6 +121,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         }
     }
 
+    fun hasSession(callId: UUID): Boolean = sessions.containsKey(callId)
+
     fun observeRemoteTracks(callId: UUID): Flow<MediaStreamTrack> =
         requireNotNull(sessions[callId]) { "No group SFU session for this call." }
             .remoteTracks.asSharedFlow()
