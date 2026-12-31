@@ -26,7 +26,7 @@ class AndroidCallMediaRepository @Inject constructor(
             PackageManager.PERMISSION_GRANTED
 
     override suspend fun requestMediaAccess(type: CallType): Boolean =
-        hasMicrophonePermission()
+        hasMicrophonePermission() && (type != CallType.VIDEO || hasCameraPermission())
 
     override suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) =
         webRtcRepository.setMicrophoneEnabled(callId, enabled)
