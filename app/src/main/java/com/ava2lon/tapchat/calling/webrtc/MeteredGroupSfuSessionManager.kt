@@ -127,6 +127,9 @@ class MeteredGroupSfuSessionManager @Inject constructor(
 
     fun hasSession(callId: UUID): Boolean = sessions.containsKey(callId)
 
+    fun remoteVideoTrackIds(callId: UUID): List<String> =
+        requireSession(callId).remoteVideoTracks.keys().toList()
+
     fun observeConnectionStates(callId: UUID): Flow<CallConnectionState> =
         requireSession(callId).connectionStates.asStateFlow()
 
