@@ -106,12 +106,12 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             session.providerSessionId = created.sessionId
 
             val audioSource = engine.factory.createAudioSource(MediaConstraints())
+            session.audioSource = audioSource
             val audioTrack = engine.factory.createAudioTrack("tapchat-group-audio-$callId", audioSource)
+            session.audioTrack = audioTrack
             check(session.audioTransceiver?.sender?.setTrack(audioTrack, false) == true) {
                 "Unable to attach the group audio track."
             }
-            session.audioSource = audioSource
-            session.audioTrack = audioTrack
 
             if (callType == CallType.VIDEO) attachCamera(session)
 
@@ -348,26 +348,21 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             ?: error("No supported camera is available.")
         val capturer = enumerator.createCapturer(cameraName, null)
             ?: error("Unable to create the group-call camera capturer.")
+        session.cameraCapturer = capturer
         val source = engine.factory.createVideoSource(false)
+        session.videoSource = source
         val texture = SurfaceTextureHelper.create(
             "TapChatGroupCamera-${session.callId}",
             engine.eglBase.eglBaseContext
         )
+        session.textureHelper = texture
         capturer.initialize(texture, context.applicationContext, source.capturerObserver)
         capturer.startCapture(1280, 720, 24)
         val track = engine.factory.createVideoTrack("tapchat-group-video-${session.callId}", source)
+        session.videoTrack = track
         check(session.videoTransceiver?.sender?.setTrack(track, false) == true) {
-            capturer.stopCapture()
-            capturer.dispose()
-            texture.dispose()
-            source.dispose()
-            track.dispose()
             error("Unable to attach the group video track.")
         }
-        session.cameraCapturer = capturer
-        session.videoSource = source
-        session.textureHelper = texture
-        session.videoTrack = track
     }
 
     private fun observer(session: Session) = object : PeerConnection.Observer {
