@@ -69,6 +69,11 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         require(rtcServers.isNotEmpty()) { "No usable ICE server URLs were provided." }
 
         val session = Session(callId, remoteTrackStream(callId))
+        // Reserve the call ID before allocating native/provider resources. This prevents
+        // concurrent start() calls from creating two remote SFU sessions for one call.
+        check(sessions.putIfAbsent(callId, session) == null) {
+            "A group SFU session was concurrently created for this call."
+        }
         val config = PeerConnection.RTCConfiguration(rtcServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
@@ -115,9 +120,6 @@ class MeteredGroupSfuSessionManager @Inject constructor(
 
             if (callType == CallType.VIDEO) attachCamera(session)
 
-            check(sessions.putIfAbsent(callId, session) == null) {
-                "A group SFU session was concurrently created for this call."
-            }
             publishLocalTracks(session)
         } catch (failure: Throwable) {
             sessions.remove(callId, session)
