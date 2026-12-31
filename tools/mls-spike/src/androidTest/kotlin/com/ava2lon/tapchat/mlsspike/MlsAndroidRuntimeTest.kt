@@ -1,14 +1,11 @@
 package com.ava2lon.tapchat.mlsspike
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vitorpamplona.mls.group.MlsGroup
 import com.vitorpamplona.mls.group.ProcessedMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class MlsAndroidRuntimeTest {
 
     @Test
