@@ -415,3 +415,10 @@ A follow-up inspection of the exact worker and coordinator implementations refin
 - `RealtimeSessionCoordinator` uses `collectLatest` to stop/restart realtime subscriptions on session changes, but it does not invalidate message plaintext, crypto state or ViewModel StateFlows.
 
 **Implementation gate:** before enabling E2EE or migrating the outbox, introduce a dedicated auth/crypto session coordinator with an atomic lock transition, session-generation token and repository-level access checks. Account A's pending message must be impossible to load, decrypt, mutate, fail or send while account B is active, even if A's WorkManager job was already running when cancellation occurred. Add deterministic multi-account worker tests and process-death/restart coverage.
+
+
+### Android dependency and manifest privacy-surface review (2026-12-31)
+
+The app module currently declares Firebase Messaging via the Firebase BOM and does not directly declare Firebase Analytics, Firebase Crashlytics or Sentry in the inspected version catalog/build file. The manifest declares the app's Firebase Messaging service, a non-exported FileProvider with URI grants, and no app-authored analytics/crash provider in the manifest text inspected. Firebase is initialized programmatically from Gradle-provided configuration; no `app/google-services.json` is present at the inspected branch path. These are bounded source observations only: transitive SDKs, merged-manifest contributions, runtime diagnostics and CI-only dependencies still require resolved dependency/SBOM and packaged-manifest review before release.
+
+The Gradle app module enables dependency locking with `lockAllConfigurations()`. E2EE release review must preserve and inspect resolved lock state, native/JNI artifacts and their licenses, not rely only on direct dependency declarations. The current app uses Firebase Messaging for call notifications; keep future message notifications opaque and generic. A registered messaging service is not evidence that message-body notifications are currently implemented.
