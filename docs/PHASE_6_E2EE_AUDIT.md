@@ -1,0 +1,183 @@
+# Phase 6 E2EE — Repository and Prerequisite Audit
+
+**Audit date:** 2026-12-31  
+**Repository:** `ava2lon/ChatUi`  
+**Audit base:** `main` at `523f0e62555a8f6f53345f01c2dfb89e6b1ef707`  
+**Audit branch:** `feat/tapchat-e2ee`, created directly from the audited `main` SHA above  
+**Status:** BLOCKED — prerequisite gate; audit only, no cryptographic implementation or schema changes made.
+
+## 1. Executive result
+
+The existing messaging stack is not end-to-end encrypted. Message bodies are sent as plaintext through the Supabase RPC contract, stored in the server-side `public.messages.body` column, returned as plaintext by message history queries, and persisted in the Room `messages.body` field. The attachment pipeline uploads the staged file bytes directly to the private Supabase Storage bucket. The Phase 4 attachment metadata contains an optional `encryption_metadata` JSON field, but the inspected Android upload/download implementation does not encrypt or decrypt file bytes.
+
+A major release-branch prerequisite is incomplete: Phase 5 is not merged into `main`. The audited `main` tree contains Phase 1–4 application code and migrations, but no Phase 5 calling package, calling migrations, calling tests, or calling documentation. Phase 5 is on open draft PR #15, head `d7c8c601b4355bfa42911ff62f1414ab3617ae3d`, based on the same main SHA. Its automated CI passed, but its owner-reported production configuration and live calling acceptance are not equivalent to a merged, fully verified prerequisite.
+
+Per the Phase 6 instruction to stop before implementing dependent features when an earlier phase prerequisite is incomplete, this branch is intentionally limited to this audit document. No cryptographic dependency, Android implementation, database migration, Edge Function, or production deployment has been introduced.
+
+## 2. Repository, branch and history state
+
+- Repository default branch: `main`.
+- Audited `main` SHA: `523f0e62555a8f6f53345f01c2dfb89e6b1ef707`.
+- Phase 5 feature branch: `feat/tapchat-calling`.
+- Phase 5 PR: [#15](https://github.com/ava2lon/ChatUi/pull/15), open, draft, unmerged.
+- Phase 5 head: `d7c8c601b4355bfa42911ff62f1414ab3617ae3d`.
+- PR #15 base SHA equals the audited main SHA.
+- Phase 4 is represented in main by media application code, six media migrations plus the cleanup authorization migration, tests and documentation.
+- Phase 5 calling code and eight core calling migrations plus follow-up maintenance URL fix exist on the Phase 5 PR branch, not in the audited main tree.
+- The Phase 5 production database/functions were deployed in the prior rollout, while the repository's main branch still lacks their source. This is source/production drift and must be resolved through the normal review/merge process before Phase 6 integrates with calling.
+- The GitHub API was used for remote refs, trees, PR state and file contents. It cannot establish the state of any separate local developer working tree; no claim is made about uncommitted local files.
+
+## 3. Phase 1–5 prerequisite assessment
+
+| Phase | Evidence on audited main | Assessment |
+|---|---|---|
+| 1 — foundation | Android application, Compose, Hilt, Supabase client, Room and CI workflows | Present in main; baseline CI status was not rerun during this audit |
+| 2 — account/security | Account/device tables and security RPC migrations, auth/device code and security docs | Present in main; production state is documented in repository history, not independently revalidated in this audit |
+| 3 — messaging | Message/conversation repositories, Realtime, receipts, reactions, edit/delete, SQL migrations and pgTAP tests | Present in main; plaintext message contract is confirmed |
+| 4 — media | Media repositories, upload/download workers, private Storage bucket metadata, migrations and tests | Present in main; file bytes are uploaded without E2EE in inspected pipeline |
+| 5 — voice/video | Calling implementation, call migrations, tests and docs are only on `feat/tapchat-calling` / PR #15 | **Blocking: not merged into main; live FCM/TURN/SFU and multi-device acceptance remains outstanding** |
+
+Phase 6 messaging E2EE must not branch from the Phase 5 feature branch because the requested base is `main`. The calling-security integration must not target an absent calling implementation. No attempt is made to cherry-pick or duplicate Phase 5 changes.
+
+## 4. Existing messaging and data-flow architecture
+
+### Android application
+
+- Kotlin, Jetpack Compose, MVVM/UDF conventions, Hilt.
+- Supabase Kotlin SDK BOM: `3.8.0`.
+- Ktor: `3.5.1`.
+- Kotlin: `2.4.0`; AGP: `9.0.0`; JDK/JVM target: `17`.
+- Room: `2.8.5`, database schema version 6 on main.
+- Android minSdk 26, targetSdk 35, compileSdk 36.
+- Existing Room database uses ordinary Room storage; no SQLCipher or database-wide encryption dependency was found in the inspected dependency catalog.
+- Existing `EncryptedAuthStorage` protects authentication storage; it does not encrypt message rows or attachments.
+
+### Message send
+
+The current `MessageRepositoryImpl.sendMessage`:
+1. Receives plaintext `body`.
+2. Inserts it directly into Room `Message.body` as a pending row.
+3. Passes the same plaintext body to `MessageRemoteDataSource.sendMessage`.
+4. Reconciles the server response, including plaintext `ack.body`, into Room.
+
+`SupabaseMessagingRemoteDataSource.sendMessage` calls `send_message_v2` with `p_body` set to the message text. The DTO reads a plaintext `body: String` from the RPC result. The retry worker also replays `message.body` as plaintext.
+
+### Message receive and synchronization
+
+The repository's latest/older history synchronization maps `RemoteMessage.body` directly into Room `Message.body`. The remote DTO and message domain model expose a plaintext string. Realtime is currently used as a message-change invalidation signal; message rows are then fetched through the existing Supabase history path. This must be changed so Realtime, history, retries and local persistence all handle ciphertext envelopes and decryption occurs only after authenticated protocol processing.
+
+### Edits, replies, forwards, reactions and receipts
+
+- Edits currently send plaintext `body` to the `edit_message` RPC.
+- Replies and forwards are represented by message UUID references, which are useful metadata but must not leak quoted plaintext through previews or server-generated content.
+- Reactions are separate server rows containing reaction text. If reactions are designated private conversation content, their payload must be encrypted or explicitly scoped as metadata in the protocol decision.
+- Delivery/read receipts are server-managed status metadata and can remain plaintext metadata only after the privacy model explicitly classifies them.
+- Message deletion/tombstones and ordering metadata are server-visible and leak metadata even after body encryption.
+
+## 5. Existing media/attachment pipeline
+
+- Phase 4 uses the private `chat-attachments` Storage bucket and server-created upload reservations.
+- Android's `SupabaseMediaRemoteDataSource.upload` streams the staged file to Storage as-is; no encryption step was found in the inspected path.
+- Downloads are written to local files and passed to media playback/viewing without a decryption/authentication stage.
+- `message_attachments.encryption_metadata` exists as an optional JSON field but is not proof of encryption and is not populated with a functioning E2EE envelope by the inspected pipeline.
+- Original filename, MIME type, file size, dimensions, duration, checksum, thumbnail path, waveform and storage path are metadata that can reveal content or activity. The E2EE design must minimize or encrypt sensitive metadata.
+- Video thumbnails are separately staged/uploaded. Encrypting only the primary media object would leave thumbnail bytes exposed.
+- Voice recordings, generated previews, thumbnails, cache files, share copies, partial files and WorkManager retries are all part of the encryption boundary.
+- Existing file limit is 50 MiB. Chunked authenticated encryption and resumable upload interaction need an explicit design before implementation.
+
+## 6. Server-side trust boundary and current plaintext exposure
+
+Confirmed from inspected source and migrations:
+
+1. `public.messages.body` is a plaintext text field.
+2. `send_message_v2` / the private send implementation accept and persist `p_body` as plaintext.
+3. Message history DTOs and RPC results return plaintext `body`.
+4. `edit_message` accepts plaintext `p_body`.
+5. Authenticated conversation members can read messages through membership-scoped RLS; this is authorization, not E2EE.
+6. Supabase Realtime invalidations currently do not carry the message body in the inspected Android consumer, but server message history still returns plaintext.
+7. Storage objects are private and authorization-scoped, but privacy/access control does not encrypt file contents from Supabase.
+8. Push notifications and call notifications require separate preview/data-payload audits. No message-body push flow was established from the subset of Phase 1–4 sources inspected here; Phase 5 FCM code is on the unmerged PR branch and must be audited after prerequisite resolution.
+9. Logs, crash reporting, analytics, clipboard, Android notification previews, OS backup and exported/share files require a complete source-wide audit before any E2EE claim.
+
+RLS and trusted RPCs currently enforce access and state transitions. They do not prevent Supabase operators, service-role code or database backups from reading plaintext messages or media.
+
+## 7. Protocol candidate assessment — preliminary, not a selection
+
+### Signal libsignal
+
+Official repository: https://github.com/signalapp/libsignal
+
+- Implements the Signal Protocol, including Double Ratchet, with Java APIs backed by Rust.
+- Publishes Android native artifacts (`libsignal-android`) and Java/client artifacts from Signal's Maven repository.
+- Repository license is AGPL-3.0.
+- The official README explicitly says use outside Signal is unsupported and APIs/implementations, including bridge layers, are subject to change without notice.
+- This makes it a high-risk dependency for an independently maintained production app unless its licensing, distribution, support and API stability are resolved. No exact version is selected.
+
+### MLS / OpenMLS
+
+- IETF RFC 9420 is an Internet Standards Track specification for asynchronous group key establishment with forward secrecy and post-compromise security: https://www.rfc-editor.org/rfc/rfc9420.html
+- OpenMLS is an MIT-licensed Rust implementation: https://github.com/openmls/openmls
+- The current crate documentation surfaced version 0.9.2 and identifies Phoenix R&D and Cryspen as maintainers: https://docs.rs/openmls/latest/openmls/
+- Official platform documentation lists Android targets as unsupported but built on CI, while Linux/macOS targets are built and tested. The Android JNI/NDK integration therefore needs an independent reproducible build, ABI, device and security validation before it can be selected for production.
+- MLS naturally models group membership and multi-device endpoints as group members, but its key-package delivery, identity authentication, persistence, recovery, application framing and service integration still need design. RFC compliance alone is not a complete product protocol.
+- OpenMLS is a candidate, not an approved selection. No custom cryptographic bridge or cipher implementation will be written.
+
+### Preliminary conclusion
+
+There is not yet a defensible library choice that simultaneously satisfies the project's required supportability, Android integration, multi-device and group semantics without resolving the above constraints. A protocol decision must remain open until the Phase 5 prerequisite is resolved and a reproducible Android integration spike can be reviewed. Do not add a crypto dependency at this stage.
+
+## 8. Local storage and Android Keystore findings
+
+- Room message bodies are stored as ordinary strings in the main database.
+- The database schema version is 6; migrations and exported schemas must be preserved.
+- No database-wide encryption library was found in the inspected version catalog.
+- Existing encrypted auth storage is a separate concern and cannot be treated as message/session encryption.
+- Android Keystore can protect wrapping keys and device-bound key material, but the selected protocol's private key serialization and storage model must be compatible with its supported operations. Keystore must not be assumed to implement every protocol primitive.
+- Recovery, reinstall, backup/restore, account switching, app data clearing, key loss and device replacement are not yet designed or implemented for E2EE.
+
+## 9. Identity, device and group model
+
+Phase 2 already has a `public.user_devices` table for account devices and push-token registration. It is not a cryptographic device registry: it has no identity public key, signed prekey, one-time prekey inventory, protocol version, fingerprint, verification state or cryptographic revocation epoch. A separate additive E2EE device model or a carefully reviewed extension will be required. Existing push token/device records must not be treated as trusted cryptographic identities.
+
+Phase 3 group membership is server-authorized through conversation membership and group administration RPCs. The E2EE group state must follow authoritative membership changes, serialize commits/epochs, exclude removed devices from future epochs, and handle offline members without trusting client-supplied membership.
+
+## 10. Calling security boundary
+
+The audited `main` branch has no Phase 5 calling implementation. PR #15 documents WebRTC direct media and Metered Global SFU group media. WebRTC DTLS-SRTP protects transport/media legs but does not by itself prove encryption against an SFU that terminates those legs. Group-call E2EE requires a separate sender-side media encryption design and SFU compatibility proof, key distribution to authorized devices, membership rekeying, replay protection and verified multi-device behavior. This work is blocked until Phase 5 is merged and its runtime architecture is independently inspected. No calling E2EE claim is made.
+
+## 11. Migration and rollout risks
+
+- Existing historical messages are plaintext and cannot be retroactively made E2EE.
+- The current RPC contract expects plaintext body strings; changing it requires a versioned ciphertext-envelope contract and explicit legacy handling.
+- Existing clients may continue to send plaintext unless the server and client enforce a no-downgrade policy for E2EE-enabled conversations.
+- Conversation-level encryption state, protocol version, migration state and legacy-message visibility must be explicit.
+- Existing attachment rows and Storage objects are plaintext and must remain visibly marked legacy.
+- Server-side previews, search, moderation, message content indexing, link previews, notifications and support tooling may depend on plaintext today.
+- Database migration ledger drift was previously documented in project operations; do not run `supabase db push` until production/source migration history is reconciled.
+- Additive schema changes, RLS tests, backfill avoidance, dual-version compatibility and staged rollout are required. Never silently rewrite historical records.
+
+## 12. Required audit completion before implementation
+
+The following source-wide audits remain necessary after the Phase 5 prerequisite is resolved:
+
+- Trace every UI, ViewModel, use case, worker, repository, remote data source and RPC that can create, edit, sync, retry, quote, forward, react to, search, export, notify about or delete messages.
+- Inspect the full SQL definitions and RLS policies for message history, send/edit/delete, group membership, reactions, receipts and attachment finalization.
+- Inspect every media staging, thumbnail, cache, playback, share, download, upload-resume and cleanup path.
+- Inspect Phase 5 FCM registration, message/call notification payloads and background execution.
+- Inspect all logging, analytics, crash reporting, backup, clipboard and Android export paths.
+- Review dependency licenses, release provenance, supported Android ABIs, exact artifact versions, reproducible builds and known advisories.
+- Verify production schema and function definitions through the authorized Supabase project before proposing migrations.
+- Define a threat model, protocol interoperability/version policy and recovery model before selecting the crypto library.
+
+## 13. Blocking gate and next action
+
+**STOP: no dependent Phase 6 implementation is authorized by this audit.**
+
+To unblock:
+1. Complete Phase 5 acceptance and review its open PR.
+2. Merge Phase 5 into `main` only after the owner explicitly approves; this audit does not merge it.
+3. Verify the merged `main` SHA and re-run the Phase 1–5 regression gates.
+4. Rebase/recreate the Phase 6 work branch from that verified `main` while preserving this audit document.
+5. Complete the remaining source-wide audit and protocol integration spike; only then approve a protocol decision and additive schema design.
+
+This is a prerequisite stop, not a Phase 6 completion claim. No production E2EE is active.
