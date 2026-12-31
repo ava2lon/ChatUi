@@ -16,8 +16,8 @@ class ConversationLocalDataSource(
     private val conversationDao: ConversationDao,
     private val messageDao: MessageDao
 ) {
-    fun getConversations(): Flow<List<ConversationSummary>> {
-        return conversationDao.getAll().map { conversations ->
+    fun getConversations(accountId: UUID): Flow<List<ConversationSummary>> {
+        return conversationDao.getAllForAccount(accountId).map { conversations ->
             conversations.map { c ->
                 ConversationSummary(
                     conversationId = c.id,
