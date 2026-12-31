@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import com.ava2lon.tapchat.calling.domain.model.Call
+import com.ava2lon.tapchat.calling.domain.model.CallScope
 import com.ava2lon.tapchat.calling.domain.model.CallConnectionState
 import com.ava2lon.tapchat.calling.domain.model.CallEndReason
 import com.ava2lon.tapchat.calling.domain.model.CallState
@@ -16,6 +17,7 @@ import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
+import com.ava2lon.tapchat.calling.webrtc.MeteredGroupSfuSessionManager
 import com.ava2lon.tapchat.calling.foreground.CallForegroundService
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -43,6 +45,7 @@ class CallSessionCoordinator @Inject constructor(
     private val media: CallMediaRepository,
     private val iceServers: CallIceServerRepository,
     private val webRtc: WebRtcRepository,
+    private val groupSfu: MeteredGroupSfuSessionManager,
     private val audioRoutes: CallAudioRouteRepository,
     private val telecom: CallTelecomRepository,
     private val notifications: CallNotificationRepository,
@@ -129,19 +132,24 @@ class CallSessionCoordinator @Inject constructor(
     }
 
     suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) {
-        media.setMicrophoneEnabled(callId, enabled)
+        if (calls.getCall(callId)?.scope == CallScope.GROUP) groupSfu.setMicrophoneEnabled(callId, enabled)
+        else media.setMicrophoneEnabled(callId, enabled)
         preferredMicrophoneState[callId] = enabled
         val local = localParticipant(callId)
         calls.updateLocalMediaState(callId, audioEnabled = enabled, videoEnabled = local.videoEnabled)
     }
 
     suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
-        media.setCameraEnabled(callId, enabled)
+        if (calls.getCall(callId)?.scope == CallScope.GROUP) groupSfu.setCameraEnabled(callId, enabled)
+        else media.setCameraEnabled(callId, enabled)
         val local = localParticipant(callId)
         calls.updateLocalMediaState(callId, audioEnabled = local.audioEnabled, videoEnabled = enabled)
     }
 
-    suspend fun switchCamera(callId: UUID) = media.switchCamera(callId)
+    suspend fun switchCamera(callId: UUID) {
+        if (calls.getCall(callId)?.scope == CallScope.GROUP) groupSfu.switchCamera(callId)
+        else media.switchCamera(callId)
+    }
     suspend fun selectAudioRoute(routeId: String) = audioRoutes.selectRoute(routeId)
 
     private suspend fun setupCall(
@@ -156,7 +164,11 @@ class CallSessionCoordinator @Inject constructor(
         try {
             audioRoutes.startCallAudio()
             val servers = iceServers.getIceServers(call.id)
-            webRtc.createSession(call.id, call.type, servers)
+            if (call.scope == CallScope.GROUP) {
+                groupSfu.start(call.id, call.type, servers)
+            } else {
+                webRtc.createSession(call.id, call.type, servers)
+            }
             if (acceptAfterSetup) calls.acceptCall(call.id)
             CallForegroundService.start(context, call.id, call.type == CallType.VIDEO, cameraActive = call.type == CallType.VIDEO && media.hasCameraPermission())
 
@@ -164,7 +176,7 @@ class CallSessionCoordinator @Inject constructor(
                 var offerCreated = false
                 calls.observeCall(call.id).collect { remote ->
                     if (remote == null) return@collect
-                    if (remote.state == CallState.CONNECTING && !offerCreated && !incoming) {
+                    if (call.scope == CallScope.DIRECT && remote.state == CallState.CONNECTING && !offerCreated && !incoming) {
                         offerCreated = true
                         webRtc.createOffer(call.id)
                     }
@@ -194,7 +206,15 @@ class CallSessionCoordinator @Inject constructor(
                     }
                 }
             }
-            observerJobs[call.id] = listOf(callJob, rtcJob)
+            val groupSubscriptionJob = if (call.scope == CallScope.GROUP) {
+                scope.launch {
+                    while (setupCallExists(call.id)) {
+                        runCatching { groupSfu.refreshSubscriptions(call.id) }
+                        kotlinx.coroutines.delay(2_500L)
+                    }
+                }
+            } else null
+            observerJobs[call.id] = listOfNotNull(callJob, rtcJob, groupSubscriptionJob)
 
             runCatching {
                 telecom.registerCall(
@@ -260,6 +280,7 @@ class CallSessionCoordinator @Inject constructor(
         preferredMicrophoneState.remove(callId)
         observerJobs.remove(callId)?.forEach { it.cancel() }
         runCatching { webRtc.closeSession(callId) }
+        runCatching { groupSfu.close(callId) }
         runCatching { audioRoutes.stopCallAudio() }
         runCatching { telecom.disconnect(callId) }
         runCatching { CallForegroundService.stop(context) }
