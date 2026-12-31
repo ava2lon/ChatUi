@@ -57,6 +57,9 @@ jobs:
       - name: Run Kotlin compilation
         run: ./gradlew :app:compileDebugKotlin --stacktrace --info --no-daemon
 
+      - name: Verify isolated MLS Android compatibility spike
+        run: ./gradlew :tools:mls-spike:verifyMlsSpike --stacktrace --info --no-daemon
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 
