@@ -54,3 +54,14 @@ Inspection of upstream tag `v1.6.0` confirms the receive-side application ratche
 - Current upstream implementation: https://github.com/vitorpamplona/mls-kmp/blob/main/mls/src/commonMain/kotlin/com/vitorpamplona/mls/schedule/SecretTree.kt
 
 **Result:** MLS-KMP 1.6.0 fails this security gate and is not approved for production. Wait for a released, pinned upstream artifact containing the transactional reservation fix, then rerun this test on Android and the full protocol suite. This is an implementation/release-specific blocker, not a finding against MLS RFC 9420 itself.
+
+
+### Deterministic worker and sign-out race tests (2026-12-31)
+
+- Verify message sync work is account/device/session-generation scoped; a global queued worker must not load another account's outbox.
+- Pause a message worker after it obtains an operation identifier, switch A to B, then release it. Assert the worker cannot read/decrypt A's body, submit under B, change A's status, reconcile A's row or globally fail pending rows.
+- Exhaust retries for account B and assert account A's pending rows remain byte-for-byte and state-for-state unchanged.
+- Cancel a running worker during a network request and prove a post-response session-generation check prevents stale UI/Room reconciliation.
+- Restart WorkManager after process death and verify owner/device/session checks are repeated; cancellation and unique-work naming alone are not accepted as authorization.
+- Exercise media periodic recovery under account B while account A has stale transfers; assert only B-owned metadata is enumerated and no A-owned ciphertext/key operation is attempted.
+- Assert auth transition closes the crypto gate synchronously before push unregistration, Supabase sign-out, asynchronous cache cleanup, realtime restart and navigation/ViewModel teardown.
