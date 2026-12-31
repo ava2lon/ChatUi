@@ -64,7 +64,7 @@ class AuthViewModelTest {
     fun successfulLoginUpdatesObservedSession() = runTest {
         val userId = "c7b24d16-4d5f-4b75-bc17-66b09f0ef42c"
         val repository = FakeAuthRepository(MutableStateFlow(AuthSessionState.SignedOut)).apply { loginUserId=userId }
-        val viewModel = AuthViewModel(repository, mock<PushTokenRegistrationCoordinator>())
+        val viewModel = AuthViewModel(repository, mock<PushTokenRegistrationCoordinator>(), SessionSecurityCoordinator(repository, backgroundScope))
 
         viewModel.signIn("ava@example.invalid","correct-horse-battery")
         advanceUntilIdle()
