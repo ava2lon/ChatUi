@@ -5,13 +5,15 @@ const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const meteredTurnUsername = Deno.env.get("METERED_TURN_USERNAME") ?? "";
 const meteredTurnPassword = Deno.env.get("METERED_TURN_PASSWORD") ?? "";
+// Metered documents standard.relay.metered.ca for free plans and global.relay.metered.ca for paid plans.
+const meteredTurnHost = (Deno.env.get("METERED_TURN_HOST") ?? "standard.relay.metered.ca").trim();
 
 const STUN_URL = "stun:stun.relay.metered.ca:80";
 const TURN_URLS = [
-  "turn:global.relay.metered.ca:80",
-  "turn:global.relay.metered.ca:80?transport=tcp",
-  "turn:global.relay.metered.ca:443",
-  "turns:global.relay.metered.ca:443?transport=tcp",
+  `turn:${meteredTurnHost}:80`,
+  `turn:${meteredTurnHost}:80?transport=tcp`,
+  `turn:${meteredTurnHost}:443`,
+  `turns:${meteredTurnHost}:443?transport=tcp`,
 ];
 
 function respond(status: number, body: Record<string, unknown>) {
@@ -65,6 +67,9 @@ Deno.serve(async (request) => {
 
   if (!meteredTurnUsername || !meteredTurnPassword) {
     return respond(503, { error: "turn_service_not_configured" });
+  }
+  if (!/^[a-z0-9.-]+$/i.test(meteredTurnHost) || meteredTurnHost.startsWith(".") || meteredTurnHost.endsWith(".")) {
+    return respond(503, { error: "turn_service_configuration_invalid" });
   }
 
   // Metered issues credential-scoped username/password pairs from its TURN
