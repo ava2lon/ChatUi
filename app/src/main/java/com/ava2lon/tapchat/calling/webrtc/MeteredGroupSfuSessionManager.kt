@@ -178,9 +178,21 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             peer.restartIce()
             val offer = createDescription(peer, offer = true, iceRestart = true)
             setDescription(peer, offer, local = true)
-            val response = sfu.renegotiate(
+            val localTracks = buildList {
+                val audio = checkNotNull(session.audioTrack)
+                val audioMid = session.audioTransceiver?.mid
+                    ?: error("Audio transceiver MID is unavailable during ICE restart.")
+                add(SfuPublishedTrack(audio.id(), audioMid, "microphone"))
+                session.videoTrack?.let { video ->
+                    val videoMid = session.videoTransceiver?.mid
+                        ?: error("Video transceiver MID is unavailable during ICE restart.")
+                    add(SfuPublishedTrack(video.id(), videoMid, "camera"))
+                }
+            }
+            val response = sfu.publishTracks(
                 callId,
                 checkNotNull(session.providerSessionId),
+                localTracks,
                 SfuSessionDescription("offer", offer.description)
             )
             val answer = response.result["sessionDescription"]?.jsonObject
