@@ -14,6 +14,7 @@ class MessageLocalDataSource(private val dao:MessageDao, private val outboxDao: 
  suspend fun insert(row:Message)=dao.insert(row)
  suspend fun enqueue(row: Message, outbox: MessageOutboxEntity)=outboxDao.enqueue(row,outbox)
  suspend fun pendingForAccount(accountId: UUID)=outboxDao.pendingMessagesForAccount(accountId)
+ suspend fun recoverStaleOutbox(accountId: UUID, staleBefore: Long, now: Long)=outboxDao.recoverStaleSending(accountId,staleBefore,now)
  suspend fun pendingOutboxForAccount(accountId: UUID)=outboxDao.pendingForAccount(accountId)
  suspend fun updateOutbox(outboxId: UUID, accountId: UUID, status: String, now: Long)=outboxDao.updateForAccount(outboxId,accountId,status,now)
  suspend fun updateOutboxMessageStatus(outboxId: UUID, accountId: UUID, status: String)=outboxDao.updateMessageStatusForAccount(outboxId,accountId,status)
