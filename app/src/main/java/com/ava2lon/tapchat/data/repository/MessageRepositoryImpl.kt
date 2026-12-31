@@ -62,7 +62,12 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   }
   return sessionIsCurrent() && local.pendingOutboxCount(accountId)>0
  }
- override fun getMessages(conversationId:String):Flow<List<MessageModel>> = runCatching{UUID.fromString(conversationId)}.fold(local::getMessages){flowOf(emptyList())}
+ override fun getMessages(conversationId:String):Flow<List<MessageModel>> {
+  val conversation=runCatching{UUID.fromString(conversationId)}.getOrNull()?:return flowOf(emptyList())
+  val account=provider.client?.auth?.currentSessionOrNull()?.user?.id?.let{runCatching{UUID.fromString(it)}.getOrNull()}
+    ?:return flowOf(emptyList())
+  return local.getMessages(conversation,account)
+ }
  override suspend fun loadOlderMessages(conversationId:String,cursorAt:Long,cursorId:UUID,limit:Int):List<MessageModel>{
   require(limit in 1..100)
   val conversation=UUID.fromString(conversationId)
