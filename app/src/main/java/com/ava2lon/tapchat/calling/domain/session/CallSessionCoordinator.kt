@@ -18,6 +18,7 @@ import com.ava2lon.tapchat.calling.domain.repository.CallRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallTelecomRepository
 import com.ava2lon.tapchat.calling.domain.repository.WebRtcRepository
 import com.ava2lon.tapchat.calling.webrtc.MeteredGroupSfuSessionManager
+import livekit.org.webrtc.MediaStreamTrack
 import com.ava2lon.tapchat.calling.foreground.CallForegroundService
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
@@ -62,6 +63,7 @@ class CallSessionCoordinator @Inject constructor(
 
     fun observeCall(callId: UUID): Flow<Call?> = calls.observeCall(callId)
     fun observeWebRtcEvents(callId: UUID): Flow<WebRtcEvent> = webRtc.observeEvents(callId)
+    fun observeGroupRemoteTracks(callId: UUID): Flow<MediaStreamTrack> = groupSfu.observeRemoteTracks(callId)
 
     init {
         runCatching {
@@ -132,7 +134,7 @@ class CallSessionCoordinator @Inject constructor(
     }
 
     suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) {
-        if (calls.getCall(callId)?.scope == CallScope.GROUP) groupSfu.setMicrophoneEnabled(callId, enabled)
+        if (groupSfu.hasSession(callId)) groupSfu.setMicrophoneEnabled(callId, enabled)
         else media.setMicrophoneEnabled(callId, enabled)
         preferredMicrophoneState[callId] = enabled
         val local = localParticipant(callId)
@@ -140,14 +142,14 @@ class CallSessionCoordinator @Inject constructor(
     }
 
     suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
-        if (calls.getCall(callId)?.scope == CallScope.GROUP) groupSfu.setCameraEnabled(callId, enabled)
+        if (groupSfu.hasSession(callId)) groupSfu.setCameraEnabled(callId, enabled)
         else media.setCameraEnabled(callId, enabled)
         val local = localParticipant(callId)
         calls.updateLocalMediaState(callId, audioEnabled = local.audioEnabled, videoEnabled = enabled)
     }
 
     suspend fun switchCamera(callId: UUID) {
-        if (calls.getCall(callId)?.scope == CallScope.GROUP) groupSfu.switchCamera(callId)
+        if (groupSfu.hasSession(callId)) groupSfu.switchCamera(callId)
         else media.switchCamera(callId)
     }
     suspend fun selectAudioRoute(routeId: String) = audioRoutes.selectRoute(routeId)
