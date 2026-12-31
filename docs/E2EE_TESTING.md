@@ -41,3 +41,16 @@ Passing compilation is not cryptographic verification. No E2EE security test is 
 - Assert account A logout/account B login locks crypto state and invalidates decrypted Room projections immediately; deferred cache leases must not permit new reads after logout.
 - Assert logs, exception messages, crash diagnostics and analytics contain no plaintext, decrypted payload, secret, private key, serialized MLS state or untrusted envelope content.
 - Assert Room legacy plaintext migration is explicit and account scoped; default Android backup remains disabled until reviewed encrypted recovery is implemented.
+
+
+## MLS-KMP 1.6.0 hostile-ciphertext regression (2026-12-31)
+
+The Android emulator regression test `tamperedCiphertextIsRejectedWithoutConsumingTheValidMessage` fails against the exact published 1.6.0 dependency graph. The test flips a byte in the inner `PrivateMessage.ciphertext`, verifies the tampered envelope is rejected, then submits the genuine original envelope. The genuine envelope throws `StaleGenerationException: Generation 0 already consumed (current: 1)`.
+
+Inspection of upstream tag `v1.6.0` confirms the receive-side application ratchet is consumed in `SecretTree.applicationKeyNonceForGeneration` before `PrivateMessageCodec.openContent` authenticates the ciphertext. The current upstream `main` has changed this to a reserve/open/consume-or-discard flow, but the fix is not present in the published 1.6.0 source tag. The regression test must remain mandatory and must not be weakened.
+
+- Published tag: https://github.com/vitorpamplona/mls-kmp/blob/v1.6.0/mls/src/commonMain/kotlin/com/vitorpamplona/mls/schedule/SecretTree.kt
+- Published group processing: https://github.com/vitorpamplona/mls-kmp/blob/v1.6.0/mls/src/commonMain/kotlin/com/vitorpamplona/mls/group/MlsGroup.kt
+- Current upstream implementation: https://github.com/vitorpamplona/mls-kmp/blob/main/mls/src/commonMain/kotlin/com/vitorpamplona/mls/schedule/SecretTree.kt
+
+**Result:** MLS-KMP 1.6.0 fails this security gate and is not approved for production. Wait for a released, pinned upstream artifact containing the transactional reservation fix, then rerun this test on Android and the full protocol suite. This is an implementation/release-specific blocker, not a finding against MLS RFC 9420 itself.
