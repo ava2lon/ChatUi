@@ -12,4 +12,7 @@ interface ConversationParticipantDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(participants: List<ConversationParticipant>)
+
+    @Query("UPDATE conversation_participants SET is_active = 0 WHERE conversation_id = :conversationId AND user_id = :userId")
+    suspend fun deactivate(conversationId: java.util.UUID, userId: java.util.UUID): Int
 }
