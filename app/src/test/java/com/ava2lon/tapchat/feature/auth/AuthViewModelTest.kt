@@ -4,11 +4,13 @@ import com.ava2lon.tapchat.MainDispatcherRule
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.security.session.SessionSecurityCoordinator
+import java.util.UUID
 import com.ava2lon.tapchat.calling.notifications.PushTokenRegistrationCoordinator
 import org.mockito.kotlin.mock
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +39,25 @@ class AuthViewModelTest {
 
         assertThat(repository.registerCalls).isEqualTo(0)
         assertThat(viewModel.uiState.value.error).isNotEmpty()
+    }
+
+    @Test
+    fun signOutLocksSensitiveSessionBeforeSchedulingNetworkCleanup() = runTest {
+        val userId = UUID.randomUUID()
+        val sessions = MutableStateFlow<AuthSessionState>(AuthSessionState.SignedIn(userId.toString()))
+        val repository = FakeAuthRepository(sessions)
+        val gate = SessionSecurityCoordinator(repository, backgroundScope)
+        gate.start()
+        runCurrent()
+        val generation = gate.snapshot.value.generation
+        assertThat(gate.unlockAfterIdentityValidation(userId, UUID.randomUUID(), generation)).isTrue()
+
+        val viewModel = AuthViewModel(repository, mock<PushTokenRegistrationCoordinator>(), gate)
+        viewModel.signOut()
+
+        assertThat(gate.snapshot.value.locked).isTrue()
+        advanceUntilIdle()
+        assertThat(sessions.value).isEqualTo(AuthSessionState.SignedOut)
     }
 
     @Test
