@@ -129,15 +129,15 @@ fun ActiveCallScreen(
                     remoteTrackIds.associateWith { SurfaceViewRenderer(context) }
                 }
                 val localRenderer = remember(context, id) { SurfaceViewRenderer(context) }
-                DisposableEffect(id, localRenderer, remoteTrackIds) {
+                DisposableEffect(id, localRenderer) {
                     viewModel.attachLocalVideoRenderer(localRenderer)
+                    onDispose { viewModel.detachVideoRenderer(localRenderer) }
+                }
+                DisposableEffect(id, remoteTrackIds) {
                     remoteRenderers.forEach { (trackId, renderer) ->
                         viewModel.attachRemoteVideoRenderer(trackId, renderer)
                     }
-                    onDispose {
-                        remoteRenderers.values.forEach(viewModel::detachVideoRenderer)
-                        viewModel.detachVideoRenderer(localRenderer)
-                    }
+                    onDispose { remoteRenderers.values.forEach(viewModel::detachVideoRenderer) }
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp)
