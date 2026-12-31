@@ -22,3 +22,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "tapchat"
 include(":app")
+
+// Isolated Phase 6 MLS compatibility spike; not packaged into the TapChat application.
+include(":tools:mls-spike")
