@@ -77,6 +77,8 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val id=UUID.fromString(conversationId)
   val client=provider.client?:return
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:return
+  val generation=sessionSecurity.snapshot.value.generation
+  if(sessionSecurity.isAuthenticatedSessionCurrent(sender,generation)) syncScheduler.enqueue(sender,generation)
   val rows=remote.fetchLatestMessages(id,50)
   local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt,message_type=m.messageType)})
   mediaRepository.syncAttachments(rows.map { it.id })
