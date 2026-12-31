@@ -84,18 +84,18 @@ class WebRtcRepositoryImpl @Inject constructor(
             val session = Session(callId, eventStream(callId))
             val constraints = MediaConstraints()
             val audioSource = engine.factory.createAudioSource(constraints)
-            val audioTrack = factory.createAudioTrack("tapchat-audio-$callId", audioSource)
+            val audioTrack = engine.factory.createAudioTrack("tapchat-audio-$callId", audioSource)
             session.audioSource = audioSource
             session.audioTrack = audioTrack
 
             if (callType == CallType.VIDEO) {
                 runCatching {
                     val capturer = createCameraCapturer() ?: error("No supported camera capturer is available.")
-                    val videoSource = factory.createVideoSource(false)
+                    val videoSource = engine.factory.createVideoSource(false)
                     val textureHelper = SurfaceTextureHelper.create("TapChatCamera-$callId", engine.eglBase.eglBaseContext)
                     capturer.initialize(textureHelper, context.applicationContext, videoSource.capturerObserver)
                     capturer.startCapture(1280, 720, 24)
-                    val videoTrack = factory.createVideoTrack("tapchat-video-$callId", videoSource)
+                    val videoTrack = engine.factory.createVideoTrack("tapchat-video-$callId", videoSource)
                     session.cameraCapturer = capturer
                     session.videoSource = videoSource
                     session.textureHelper = textureHelper
@@ -112,7 +112,7 @@ class WebRtcRepositoryImpl @Inject constructor(
                 rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
                 iceTransportsType = PeerConnection.IceTransportsType.ALL
             }
-            val peer = factory.createPeerConnection(rtcConfig, observer(session))
+            val peer = engine.factory.createPeerConnection(rtcConfig, observer(session))
                 ?: throw IllegalStateException("WebRTC could not create a PeerConnection.")
             session.peerConnection = peer
             peer.addTrack(audioTrack, listOf("tapchat-stream-$callId"))
@@ -195,7 +195,7 @@ class WebRtcRepositoryImpl @Inject constructor(
         mutex.withLock {
             val session = sessions[callId] ?: error("No WebRTC session for call $callId.")
             check(session.localRenderer == null) { "A local video renderer is already attached." }
-            renderer.init(eglBase.eglBaseContext, null)
+            renderer.init(engine.eglBase.eglBaseContext, null)
             renderer.setEnableHardwareScaler(true)
             renderer.setMirror(true)
             session.localRenderer = renderer
