@@ -297,3 +297,54 @@ Direct inspection of the Phase 3 and Phase 4 migrations confirms:
 ### Implementation implications
 
 Do not preserve old plaintext RPCs as a hidden compatibility path after E2EE is enabled. The backend should use versioned ciphertext envelope APIs with strict authenticated device membership and payload-size limits; legacy plaintext messages must be represented as legacy and remain isolated from encrypted conversations. A nullable `encryption_metadata` column is insufficient as an enforcement switch. No database or Storage policy changes have been applied.
+
+
+## Post-spike exhaustive content egress and persistence audit (2026-12-31)
+
+This addendum records additional direct source inspections. It supplements, and does not replace, the earlier audit sections.
+
+### UI and content lifecycle
+
+- `feature/chats/ChatScreen.kt` renders `MessageModel.body` directly as Compose text. The edit dialog is initialized from `message.body`; saving calls `ChatViewModel.editMessage`, which calls the plaintext repository edit path. No explicit message-text clipboard or copy action was found in this chat screen. A repository-wide search for ClipboardManager/setPrimaryClip/copyToClipboard did not return a match; this is bounded evidence, not a formal proof that no third-party or platform component can copy text.
+- The chat screen renders reaction glyphs and counts from reaction strings returned by the repository. It sends reaction glyphs directly through `reactToMessage` to the plaintext reaction RPC. Reactions are content and must be encrypted or explicitly declared out of scope; current behavior exposes them to the backend.
+- Message body is also used for the media-message caption. `MediaUploadProcessor` supplies `message.body` as the caption to `finalizeMessage`, so captions must be included in the encrypted payload and not left in attachment metadata or finalization RPC arguments.
+- `Message` Room entity stores `body: String`; `AttachmentMetadata` stores filename, MIME type, byte size, local paths, dimensions, duration, thumbnail path, checksum, waveform JSON and error message. These fields can disclose message content or user activity. Encryption design must separate opaque routing/transfer metadata from content-bearing metadata and protect local paths/state where sensitive.
+
+### Notifications and push
+
+- The registered `TapChatFirebaseMessagingService` handles only `tapchat_call_invite` and `tapchat_missed_call` data messages. It validates call IDs, caller/conversation IDs, call type and expiry, then fetches call state and participant membership before displaying the call notification. The inspected handler does not process chat message bodies or render message previews.
+- `AndroidCallNotificationRepository` includes caller name in incoming-call notification content and creates the Calls channel with `VISIBILITY_PUBLIC`. This is call metadata rather than chat plaintext, but lock-screen disclosure is currently allowed. A privacy setting should support private/hidden caller display. Do not treat this finding as evidence of a chat message notification pipeline.
+- No chat-message FCM handler was found in the inspected manifest/service path. Any future message push must carry only opaque event identifiers and generic text; plaintext body, decrypted preview, reaction, attachment name, or key material must never be sent through FCM.
+
+### Attachment staging, download and export
+
+- `MediaUploadProcessor` reserves server paths using filename, MIME type, byte size, dimensions, duration, checksum, thumbnail size and waveform. It then uploads the staged file directly using `remote.upload(..., file)` and uploads the thumbnail file directly using `remote.uploadThumbnail`. There is no content-encryption transform in this path. Finalization sends the media caption as `message.body`.
+- The staging path and transfer rows persist across process death to support retry. E2EE must encrypt into a durable staged ciphertext file before reservation/upload, persist nonce/chunk metadata and ciphertext hash, and ensure retries upload identical authenticated ciphertext rather than re-encrypting under reused nonces or changing bytes.
+- `MediaDownloadProcessor` downloads to `.part`, optionally verifies a server-supplied SHA-256, renames to a final cache path and then marks the attachment available. Both main object and thumbnail are currently downloaded as raw bytes. For E2EE, both must be ciphertext; the AEAD tag must verify before any plaintext cache file is published or opened. The server checksum is not a substitute for AEAD authenticity.
+- `MediaShareFileManager` validates that the source resides below `files/media/cache`, copies it to `files/media/share`, and retains the copy for 30 days. `ChatScreen` then creates a FileProvider URI with a temporary read grant and launches an external viewer. This is an explicit plaintext egress boundary after user action. E2EE implementation should decrypt only into a short-lived share file after confirmation, apply a much shorter configurable cleanup window, delete on launch failure/cancellation, and clearly communicate that external apps may retain copies. The existing 30-day cleanup is too long for decrypted E2EE share material.
+- `media_file_paths.xml` exposes only the app-private `files/media/` subtree through a non-exported FileProvider with URI grants. This limits arbitrary filesystem exposure but does not protect content once a plaintext share file is granted to another app.
+
+### Account and local storage boundaries
+
+- `MediaAccountSessionCoordinator` cancels account-tagged WorkManager work, stops recording/playback and clears the previous account's media cache on account change. It deliberately retains shared Room conversation/message rows. This means E2EE must add account-bound crypto-state locking and decrypted-content invalidation; media cleanup alone is insufficient. Failure to purge old account plaintext from shared Room/UI flows could expose one account's decrypted data after switching accounts.
+- `MediaCacheManager` uses per-account cache directories and leases to avoid deleting files during active playback/viewing. E2EE must preserve this lease discipline for decrypted cache, while ensuring logout/revocation marks leases invalid and prevents new opens. Account cache deletion currently defers active leased files; a secure logout path must not leave decrypted files readable while waiting for release.
+- `android:allowBackup=false` is configured in the manifest. This disables standard Android app backup/restore, but does not encrypt Room, protect exported diagnostics, or provide a recovery mechanism. Room database version remains 7 and uses the default Room/SQLite builder without SQLCipher or a whole-database encryption layer.
+- The `Message` entity's body and metadata fields remain plaintext in Room. The attachment entity stores descriptive metadata and filesystem paths. No claim of whole-database encryption is valid until a database-level solution is implemented and tested; field-level encrypted payloads alone still leave other metadata visible.
+
+### Diagnostics and telemetry search scope
+
+- Targeted repository searches for Firebase Analytics, Crashlytics, Sentry, ClipboardManager, setPrimaryClip and copyToClipboard did not produce matching source results. This is not proof of absence of all telemetry, third-party SDK capture, accessibility/screenshot leakage, OS task snapshots or external keyboard history.
+- The inspected account coordinator logs exception objects for cache cleanup and WorkManager cancellation. E2EE code must not attach plaintext, decrypted payloads, key material, MLS serialized state, ciphertext envelopes or untrusted protocol payloads to exceptions. New crypto diagnostics should use stable error codes and correlation IDs only, and logging tests must assert that secrets and content never appear.
+
+### Additional implementation requirements derived from this audit
+
+1. Encrypt message body, edit payloads, media captions, reactions and any forward/reply content before crossing the repository/network boundary. Keep receipts, typing, presence and delivery timestamps classified as server-visible metadata unless separately minimized.
+2. Remove plaintext body from RPC parameters and response DTOs. Use authenticated ciphertext envelopes bound to conversation ID, sender device ID, client message ID, message kind, protocol version and group epoch; server idempotency compares immutable envelope identity/hash rather than plaintext.
+3. Keep push payloads content-free. Call notifications remain a separate privacy surface; add a lock-screen privacy preference for caller identity.
+4. Encrypt thumbnails and all media variants before upload. Persist ciphertext staging for retry, authenticate before exposing downloads, and never use a server-provided checksum as an authenticity check.
+5. Treat explicit file open/share as an audited plaintext export. Use short-lived temporary plaintext files, cleanup on all failure paths, and explain external-app retention risk.
+6. Add account-scoped encrypted Room fields or an encrypted database strategy, account-scoped crypto state, logout/revocation locking, and a test proving account A's decrypted content cannot be observed after switching to account B.
+7. Keep `allowBackup=false` until an explicit, reviewed encrypted recovery design exists; do not silently copy MLS serialized state or plaintext message history into Android backup.
+8. Ensure logs, exceptions, analytics, crash reports, task-switcher snapshots and notification content are covered by privacy tests and a documented residual-risk statement.
+
+No implementation or production backend change was made during this audit.
