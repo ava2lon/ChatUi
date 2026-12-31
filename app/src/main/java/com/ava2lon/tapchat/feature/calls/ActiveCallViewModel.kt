@@ -3,6 +3,7 @@ package com.ava2lon.tapchat.feature.calls
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.calling.domain.model.CallEndReason
+import com.ava2lon.tapchat.calling.domain.model.CallScope
 import com.ava2lon.tapchat.calling.domain.model.CallState
 import com.ava2lon.tapchat.calling.domain.repository.CallAudioRouteRepository
 import com.ava2lon.tapchat.calling.domain.repository.CallNotificationRepository
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import livekit.org.webrtc.SurfaceViewRenderer
+import livekit.org.webrtc.VideoTrack
 
 @HiltViewModel
 class ActiveCallViewModel @Inject constructor(
@@ -38,6 +40,7 @@ class ActiveCallViewModel @Inject constructor(
         boundCallId = callId
         viewModelScope.launch {
             val currentUser = supabaseProvider.client?.auth?.currentSessionOrNull()?.user?.id
+            var groupTrackObserverStarted = false
             calls.observeCall(callId).collect { call ->
                 mutableState.update {
                     it.copy(
@@ -46,6 +49,23 @@ class ActiveCallViewModel @Inject constructor(
                         isCurrentUserCaller = call?.initiatedBy?.toString() == currentUser,
                         isLoading = false
                     )
+                }
+                if (call?.scope == CallScope.GROUP &&
+                    coordinator.hasGroupSfuSession(callId) &&
+                    !groupTrackObserverStarted
+                ) {
+                    groupTrackObserverStarted = true
+                    mutableState.update {
+                        it.copy(remoteVideoTrackIds = coordinator.groupRemoteVideoTrackIds(callId))
+                    }
+                    viewModelScope.launch {
+                        coordinator.observeGroupRemoteTracks(callId).collect { track ->
+                            val video = track as? VideoTrack ?: return@collect
+                            mutableState.update { current ->
+                                current.copy(remoteVideoTrackIds = (current.remoteVideoTrackIds + video.id()).distinct())
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -105,6 +125,10 @@ class ActiveCallViewModel @Inject constructor(
 
     fun attachRemoteVideoRenderer(renderer: SurfaceViewRenderer) = launchAction {
         videoRenderers.attachRemoteRenderer(requireNotNull(boundCallId), renderer)
+    }
+
+    fun attachRemoteVideoRenderer(trackId: String, renderer: SurfaceViewRenderer) = launchAction {
+        videoRenderers.attachRemoteTrackRenderer(requireNotNull(boundCallId), trackId, renderer)
     }
 
     fun detachVideoRenderer(renderer: SurfaceViewRenderer) {
