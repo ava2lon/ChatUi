@@ -107,12 +107,14 @@ class AuthViewModel @Inject constructor(
         mutableState.update { it.copy(message = "If confirmation is still pending, a new email has been sent.") }
     }
 
-    fun signOut() = execute {
-        // Close the local sensitive-data gate before any network-dependent cleanup.
+    fun signOut() {
+        // Lock on the caller's thread before scheduling any network-dependent cleanup.
         sessionSecurityCoordinator.lockNow()
-        runCatching { pushTokenRegistrationCoordinator?.unregisterCurrentDevice() }
-        repository.signOut()
-        mutableState.update { it.copy(mode = AuthScreenMode.LOGIN, message = null) }
+        execute {
+            runCatching { pushTokenRegistrationCoordinator?.unregisterCurrentDevice() }
+            repository.signOut()
+            mutableState.update { it.copy(mode = AuthScreenMode.LOGIN, message = null) }
+        }
     }
 
     private fun execute(block: suspend () -> Unit) {
