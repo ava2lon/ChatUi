@@ -88,7 +88,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun messageOutboxIsScopedToItsOwningAccount() = runBlocking {
+    fun messageOutboxIsScopedToItsOwningAccount(): Unit = runBlocking {
         val accountA = UUID.randomUUID()
         val accountB = UUID.randomUUID()
         val conversationId = UUID.randomUUID()
