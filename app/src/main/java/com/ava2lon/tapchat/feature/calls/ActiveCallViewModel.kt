@@ -50,13 +50,12 @@ class ActiveCallViewModel @Inject constructor(
                         isLoading = false
                     )
                 }
-                if (call?.scope == CallScope.GROUP &&
-                    coordinator.hasGroupSfuSession(callId) &&
-                    !groupTrackObserverStarted
-                ) {
+                if (call?.scope == CallScope.GROUP && !groupTrackObserverStarted) {
                     groupTrackObserverStarted = true
-                    mutableState.update {
-                        it.copy(remoteVideoTrackIds = coordinator.groupRemoteVideoTrackIds(callId))
+                    if (coordinator.hasGroupSfuSession(callId)) {
+                        mutableState.update {
+                            it.copy(remoteVideoTrackIds = coordinator.groupRemoteVideoTrackIds(callId))
+                        }
                     }
                     viewModelScope.launch {
                         coordinator.observeGroupRemoteTracks(callId).collect { track ->
