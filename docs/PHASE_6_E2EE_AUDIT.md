@@ -280,3 +280,20 @@ This is a concrete integration blocker for group E2EE. Do not retrofit crypto by
 ### Updated audit status
 
 The current repository does have a backup-disable flag, account-scoped cache lifecycle, media cleanup, and a Room 2→7 instrumentation migration test. None of these features encrypts Room, staged media, remote media, or cryptographic state. The principal plaintext blockers remain. No protocol dependency, Kotlin cryptographic implementation, SQL migration, Edge Function, or production configuration has been changed.
+
+
+### Messaging RPC, reaction, receipt and Storage policy audit
+
+Direct inspection of the Phase 3 and Phase 4 migrations confirms:
+
+- `send_message_v2(p_body text,...)` stores the body in `public.messages` and validates plaintext length. Its idempotency check compares the stored body and message relationship identifiers. An E2EE replacement must make idempotency compare the exact immutable ciphertext envelope/hash and bind sender device, conversation, epoch and client message ID; server RPCs must not accept plaintext as an alternate path.
+- `edit_message(p_body text)` directly updates `messages.body` with plaintext. The current 15-minute author edit rule is authorization logic only, not cryptographic edit authentication. A future edit must be a signed/authenticated new envelope referencing the prior message/version, with replay/order protection.
+- `delete_message_for_everyone` clears body and JSON metadata, but deletion cannot retract plaintext already read or copied. `delete_message_for_me` creates a per-user deletion marker. E2EE deletion must be specified as logical tombstone/control events and not represented as guaranteed remote erasure.
+- `set_message_reaction(p_reaction text)` stores a plaintext reaction string in `message_reactions`. Reactions are therefore content, not merely innocuous metadata. If reactions are included in E2EE scope, their payloads must be encrypted/authenticated as envelopes or the protocol decision must explicitly exclude them with a user-visible scope statement. Receipts, timestamps, sender IDs, conversation IDs, and deletion markers remain server-visible metadata unless separately minimized.
+- Phase 3 RLS allows authenticated active members to read messages and participant-visible reactions/receipts. The server currently needs plaintext to serve message history. E2EE requires ciphertext-only message rows and envelope/device authorization; RLS is still needed but cannot replace cryptographic validation.
+- Phase 4 `message_attachments.encryption_metadata` is nullable JSON metadata. Its presence does not imply ciphertext upload or cryptographic enforcement. The Storage reservation and read policies authorize object paths and active conversation membership; the inspected SQL does not validate AEAD tags, encryption format, ciphertext length/nonce binding, or key distribution. Private bucket policies protect access boundaries, not contents from the service/storage operator.
+- Existing attachment rows expose metadata such as filename, MIME type, size, dimensions, duration, waveform and object paths. Some of these can reveal sensitive content/context. The E2EE data minimization design must decide which metadata is encrypted, which is required for server-side quotas/routing, and which is padded or hidden.
+
+### Implementation implications
+
+Do not preserve old plaintext RPCs as a hidden compatibility path after E2EE is enabled. The backend should use versioned ciphertext envelope APIs with strict authenticated device membership and payload-size limits; legacy plaintext messages must be represented as legacy and remain isolated from encrypted conversations. A nullable `encryption_metadata` column is insufficient as an enforcement switch. No database or Storage policy changes have been applied.
