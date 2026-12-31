@@ -33,6 +33,7 @@ import livekit.org.webrtc.PeerConnection
 import livekit.org.webrtc.RtpTransceiver
 import livekit.org.webrtc.SdpObserver
 import livekit.org.webrtc.SessionDescription
+import livekit.org.webrtc.SurfaceViewRenderer
 import livekit.org.webrtc.SurfaceTextureHelper
 import livekit.org.webrtc.VideoSource
 import livekit.org.webrtc.VideoTrack
@@ -194,6 +195,47 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         }
     }
 
+    suspend fun attachLocalRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        val session = requireSession(callId)
+        synchronized(session) {
+            check(session.localRenderer == null) { "A group local renderer is already attached." }
+            renderer.init(engine.eglBase.eglBaseContext, null)
+            renderer.setEnableHardwareScaler(true)
+            renderer.setMirror(true)
+            session.localRenderer = renderer
+            session.videoTrack?.addSink(renderer)
+        }
+    }
+
+    suspend fun attachRemoteRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        val session = requireSession(callId)
+        synchronized(session) {
+            check(session.remoteRenderer == null) { "A group remote renderer is already attached." }
+            renderer.init(engine.eglBase.eglBaseContext, null)
+            renderer.setEnableHardwareScaler(true)
+            renderer.setMirror(false)
+            session.remoteRenderer = renderer
+            session.remoteVideoTracks.values.firstOrNull()?.addSink(renderer)
+        }
+    }
+
+    suspend fun detachRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        val session = sessions[callId]
+        if (session != null) {
+            synchronized(session) {
+                if (session.localRenderer === renderer) {
+                    session.videoTrack?.removeSink(renderer)
+                    session.localRenderer = null
+                }
+                if (session.remoteRenderer === renderer) {
+                    session.remoteVideoTracks.values.forEach { it.removeSink(renderer) }
+                    session.remoteRenderer = null
+                }
+            }
+        }
+        renderer.release()
+    }
+
     suspend fun close(callId: UUID) {
         val session = sessions.remove(callId) ?: return
         session.negotiationMutex.withLock { dispose(session) }
@@ -292,7 +334,13 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             receiver: livekit.org.webrtc.RtpReceiver,
             streams: Array<out livekit.org.webrtc.MediaStream>
         ) {
-            receiver.track()?.let { track -> session.remoteTracks.tryEmit(track) }
+            receiver.track()?.let { track ->
+                session.remoteTracks.tryEmit(track)
+                if (track is VideoTrack) {
+                    session.remoteVideoTracks[track.id()] = track
+                    session.remoteRenderer?.let(track::addSink)
+                }
+            }
         }
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
             val mapped = when (state) {
@@ -356,6 +404,10 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             runCatching { it.stopCapture() }
             runCatching { it.dispose() }
         }
+        session.localRenderer?.let { renderer -> session.videoTrack?.removeSink(renderer); renderer.release() }
+        session.remoteRenderer?.let { renderer -> session.remoteVideoTracks.values.forEach { it.removeSink(renderer) }; renderer.release() }
+        session.localRenderer = null
+        session.remoteRenderer = null
         session.peer?.close()
         session.peer?.dispose()
         session.audioTrack?.dispose()
@@ -369,6 +421,9 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         val negotiationMutex = Mutex()
         val remoteTracks = MutableSharedFlow<MediaStreamTrack>(extraBufferCapacity = 32)
         val connectionStates = MutableStateFlow(CallConnectionState.NEW)
+        val remoteVideoTracks = ConcurrentHashMap<String, VideoTrack>()
+        @Volatile var localRenderer: SurfaceViewRenderer? = null
+        @Volatile var remoteRenderer: SurfaceViewRenderer? = null
         val subscribedTrackKeys = mutableSetOf<String>()
         var peer: PeerConnection? = null
         var providerSessionId: String? = null
