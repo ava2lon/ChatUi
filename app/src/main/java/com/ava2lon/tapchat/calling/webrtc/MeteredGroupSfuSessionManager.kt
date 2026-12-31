@@ -404,8 +404,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             runCatching { it.stopCapture() }
             runCatching { it.dispose() }
         }
-        session.localRenderer?.let { renderer -> session.videoTrack?.removeSink(renderer); renderer.release() }
-        session.remoteRenderer?.let { renderer -> session.remoteVideoTracks.values.forEach { it.removeSink(renderer) }; renderer.release() }
+        session.localRenderer?.let { renderer -> session.videoTrack?.removeSink(renderer) }
+        session.remoteRenderer?.let { renderer -> session.remoteVideoTracks.values.forEach { it.removeSink(renderer) } }
         session.localRenderer = null
         session.remoteRenderer = null
         session.peer?.close()
