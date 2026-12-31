@@ -5,10 +5,16 @@ import com.ava2lon.tapchat.database.Conversation
 import com.ava2lon.tapchat.domain.model.ConversationSummary
 import com.ava2lon.tapchat.domain.model.GroupMember
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
+import com.ava2lon.tapchat.security.session.SessionSecurityCoordinator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import java.util.UUID
-class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,private val remote:ConversationRemoteDataSource):ConversationRepository {
- override fun getConversations():Flow<List<ConversationSummary>> = local.getConversations()
+class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,private val remote:ConversationRemoteDataSource,private val sessionSecurity:SessionSecurityCoordinator):ConversationRepository {
+ override fun getConversations():Flow<List<ConversationSummary>> =
+  sessionSecurity.snapshot.flatMapLatest { snapshot ->
+   snapshot.accountId?.let(local::getConversations) ?: flowOf(emptyList())
+  }
  override fun getConversation(conversationId:String):Flow<ConversationSummary?> = try {
   val id=UUID.fromString(conversationId)
   kotlinx.coroutines.flow.flow { emit(local.getConversation(id)?.let{c->ConversationSummary(c.id,c.title?:"Conversation",c.avatarUrl,null,c.updatedAt,0,c.isGroup,c.description)}) }
