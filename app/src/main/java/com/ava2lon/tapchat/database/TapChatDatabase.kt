@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         Conversation::class, ConversationParticipant::class, Message::class,
         UserProfile::class, AttachmentMetadata::class, MessageReceiptEntity::class,
         MessageReactionEntity::class, MediaUploadEntity::class, MediaDownloadEntity::class,
-        CallEntity::class, CallParticipantEntity::class, CallEventEntity::class
+        CallEntity::class, CallParticipantEntity::class, CallEventEntity::class,
+        MessageOutboxEntity::class, LegacyMessageOutboxQuarantineEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(TapChatTypeConverters::class)
@@ -32,6 +33,7 @@ abstract class TapChatDatabase : RoomDatabase() {
     abstract fun callDao(): CallDao
     abstract fun callParticipantDao(): CallParticipantDao
     abstract fun callEventDao(): CallEventDao
+    abstract fun messageOutboxDao(): MessageOutboxDao
 
     companion object {
         const val DATABASE_NAME = "tapchat.db"
@@ -207,10 +209,38 @@ abstract class TapChatDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_call_events_call_id_created_at ON call_events(call_id,created_at)")
             }
         }
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS message_outbox (
+                    outboxId TEXT NOT NULL PRIMARY KEY,
+                    message_id TEXT NOT NULL,
+                    account_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    attempt_count INTEGER NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL,
+                    FOREIGN KEY(message_id) REFERENCES messages(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                )""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_outbox_account_id_status_created_at ON message_outbox(account_id,status,created_at)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_outbox_message_id ON message_outbox(message_id)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS legacy_message_outbox_quarantine (
+                    message_id TEXT NOT NULL PRIMARY KEY,
+                    quarantined_at INTEGER NOT NULL,
+                    reason TEXT NOT NULL
+                )""")
+                // Legacy pending rows have no trustworthy account owner. Stop global replay
+                // and preserve their IDs for explicit user-directed recovery.
+                db.execSQL("""INSERT OR IGNORE INTO legacy_message_outbox_quarantine(message_id,quarantined_at,reason)
+                    SELECT id, CAST(strftime('%s','now') AS INTEGER) * 1000,
+                    'legacy_pending_without_verified_account_owner'
+                    FROM messages WHERE status IN ('Pending','Sending') AND message_type='text'""")
+                db.execSQL("UPDATE messages SET status='Failed' WHERE status IN ('Pending','Sending') AND message_type='text'")
+            }
+        }
         @Volatile private var instance: TapChatDatabase? = null
         fun getInstance(context: Context): TapChatDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, TapChatDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build().also { instance = it }
         }
     }
