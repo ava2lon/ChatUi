@@ -8,18 +8,22 @@ android {
 
     defaultConfig {
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 }
 
 dependencies {
     // Isolated compatibility probe; never added to :app.
-    // Gradle's Android variant currently selects crypto-android (compileSdk 37)
-    // even for mls-jvm. Exclude that variant and pin the published JVM crypto
-    // implementation so D8/runtime compatibility can be tested on API 36.
+    // Keep the Android variant that currently requires compileSdk 37 out of
+    // this API-36 spike and test the JVM implementation on an Android runtime.
     implementation("com.vitorpamplona.mls:mls-jvm:1.6.0") {
         exclude(group = "com.vitorpamplona.crypto", module = "crypto-android")
     }
     implementation("com.vitorpamplona.crypto:crypto-jvm:2.1.2")
+
+    androidTestImplementation("androidx.test:runner:1.6.1")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("junit:junit:4.13.2")
 }
 
 tasks.register("verifyMlsSpike") {
