@@ -131,6 +131,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             val sessionId = checkNotNull(session.providerSessionId)
             val remote = sfu.listTracks(callId).tracks
                 .filter { it.sessionId != sessionId }
+                .filter { "${it.sessionId}:${it.trackId}" !in session.subscribedTrackKeys }
                 .distinctBy { "${it.sessionId}:${it.trackId}" }
             if (remote.isEmpty()) return
             val response = sfu.subscribeTracks(
@@ -154,6 +155,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 sessionId,
                 SfuSessionDescription("answer", answer.description)
             )
+            remote.forEach { session.subscribedTrackKeys += "${it.sessionId}:${it.trackId}" }
         }
     }
 
@@ -165,6 +167,23 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
         requireSession(callId).videoTrack?.setEnabled(enabled)
             ?: error("Group video capture is not initialized.")
+    }
+
+    suspend fun switchCamera(callId: UUID) {
+        val capturer = requireSession(callId).cameraCapturer
+            ?: error("Group camera capture is not initialized.")
+        suspendCancellableCoroutine<Unit> { continuation ->
+            capturer.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
+                override fun onCameraSwitchDone(isFrontCamera: Boolean) {
+                    if (continuation.isActive) continuation.resume(Unit) {}
+                }
+                override fun onCameraSwitchError(errorDescription: String?) {
+                    if (continuation.isActive) continuation.resumeWith(
+                        Result.failure(IllegalStateException(errorDescription ?: "Camera switch failed."))
+                    )
+                }
+            })
+        }
     }
 
     suspend fun close(callId: UUID) {
@@ -320,6 +339,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     private class Session(val callId: UUID) {
         val negotiationMutex = Mutex()
         val remoteTracks = MutableSharedFlow<MediaStreamTrack>(extraBufferCapacity = 32)
+        val subscribedTrackKeys = mutableSetOf<String>()
         var peer: PeerConnection? = null
         var providerSessionId: String? = null
         var audioTransceiver: RtpTransceiver? = null
