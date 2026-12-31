@@ -143,3 +143,31 @@ Sources reviewed:
 - The module is a compile-only probe. Even if it passes CI, it does not establish Android runtime safety, Keystore wrapping, process-death recovery, rollback resistance, protocol interoperability, independent audit status, or production suitability.
 
 No production protocol selection is made by creating this spike. Keep the dependency isolated until all remaining gates are evidenced.
+
+
+## MLS-KMP 1.6.0 runtime security blocker (2026-12-31)
+
+The Android emulator run on TapChat commit `180a4b447af5f91d5c4e7b1a406f0325b1a9fef0` exposed a reproducible failure in the published MLS-KMP 1.6.0 implementation.
+
+### Reproduction and evidence
+
+TapChat's isolated Android test creates a two-member group, has Alice encrypt one application message, flips the final byte of the inner `PrivateMessage.ciphertext` (the AEAD tag), submits the tampered copy to Bob, then submits the original ciphertext. The tampered message is rejected, but the genuine message subsequently fails with:
+
+`StaleGenerationException: Generation 0 already consumed (current: 1)`
+
+The exact published upstream tag `v1.6.0` was inspected. In `SecretTree.applicationKeyNonceForGeneration`, it marks the sender generation consumed and advances the application ratchet before `PrivateMessageCodec.openContent` authenticates the AEAD ciphertext. The corresponding `MlsGroup.openPrivateMessage` calls that eager key-derivation method before opening the content. Therefore a hostile ciphertext can consume the genuine message's generation even when AEAD authentication fails. This contradicts the RFC 9420 §9.2 successful-decryption consumption rule and the project's own processing guide statement that a failed PrivateMessage decryption uses no key.
+
+The current upstream `main` source has a materially different implementation: it reserves the key/nonce, attempts AEAD open, calls `discard()` on failure, and only calls `consume()` after successful authentication. That change is not evidence that the published 1.6.0 artifact contains the fix. Do not use unreleased main source as a production dependency without a pinned commit, provenance review, full test suite and release process.
+
+Evidence:
+- Published tag source: https://github.com/vitorpamplona/mls-kmp/blob/v1.6.0/mls/src/commonMain/kotlin/com/vitorpamplona/mls/schedule/SecretTree.kt
+- Published tag group processing: https://github.com/vitorpamplona/mls-kmp/blob/v1.6.0/mls/src/commonMain/kotlin/com/vitorpamplona/mls/group/MlsGroup.kt
+- Current upstream transactional reservation implementation: https://github.com/vitorpamplona/mls-kmp/blob/main/mls/src/commonMain/kotlin/com/vitorpamplona/mls/schedule/SecretTree.kt and https://github.com/vitorpamplona/mls-kmp/blob/main/mls/src/commonMain/kotlin/com/vitorpamplona/mls/group/MlsGroup.kt
+- Upstream processing guide: https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/processing.md
+- RFC 9420: https://www.rfc-editor.org/rfc/rfc9420.html
+
+### Decision
+
+**MLS-KMP 1.6.0 is rejected for production use at this gate.** The isolated spike remains diagnostic only. Keep the regression test intact; do not weaken it, catch-and-ignore the stale-generation failure, or patch around the behavior in TapChat. Reconsider only after an upstream released artifact includes the transactional reservation fix and the same test passes on Android, followed by full official vectors/interoperability, persistence, rollback, identity-policy, Keystore, ABI and security review.
+
+This is a release-specific implementation blocker, not proof that the MLS protocol itself is defective. No production app dependency, message path, database, Edge Function or deployment was changed.
