@@ -64,6 +64,8 @@ class CallSessionCoordinator @Inject constructor(
     fun observeCall(callId: UUID): Flow<Call?> = calls.observeCall(callId)
     fun observeWebRtcEvents(callId: UUID): Flow<WebRtcEvent> = webRtc.observeEvents(callId)
     fun observeGroupRemoteTracks(callId: UUID): Flow<MediaStreamTrack> = groupSfu.observeRemoteTracks(callId)
+    fun hasGroupSfuSession(callId: UUID): Boolean = groupSfu.hasSession(callId)
+    fun groupRemoteVideoTrackIds(callId: UUID): List<String> = groupSfu.remoteVideoTrackIds(callId)
 
     init {
         runCatching {
