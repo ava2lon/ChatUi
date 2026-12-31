@@ -11,6 +11,7 @@ data class ActiveCallUiState(
     val isLoading: Boolean = true,
     val microphoneEnabled: Boolean = true,
     val cameraEnabled: Boolean = true,
+    val remoteVideoTrackIds: List<String> = emptyList(),
     val routes: List<CallAudioRoute> = emptyList(),
     val error: String? = null
 )
