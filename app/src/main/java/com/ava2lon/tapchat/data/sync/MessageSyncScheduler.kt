@@ -32,7 +32,7 @@ class MessageSyncScheduler @Inject constructor(@ApplicationContext context:Conte
    .setInitialDelay(Random.nextLong(0,8_000),TimeUnit.MILLISECONDS)
    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS)
    .build()
-  workManager.enqueueUniqueWork(UNIQUE_WORK_NAME + "-" + accountId,ExistingWorkPolicy.KEEP,request)
+  workManager.enqueueUniqueWork(UNIQUE_WORK_NAME + "-" + accountId + "-" + generation,ExistingWorkPolicy.KEEP,request)
  }
  companion object{const val UNIQUE_WORK_NAME="tapchat-message-sync"}
 }
