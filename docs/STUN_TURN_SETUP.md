@@ -8,16 +8,17 @@ Create a TURN credential in the Metered dashboard, then store its values as Supa
 
 - `METERED_TURN_USERNAME`: the TURN credential username.
 - `METERED_TURN_PASSWORD`: the TURN credential password.
+- `METERED_TURN_HOST` (optional): Metered relay hostname. Defaults to `standard.relay.metered.ca` for compatibility with Metered free plans. Use `global.relay.metered.ca` only when the Metered subscription supports the global endpoint.
 
 Do not use the Metered account login email/password here. Do not put either TURN value in Android resources, BuildConfig, source control, logs, or client-side configuration. The authenticated `tapchat-call-ice-servers` Edge Function returns the ICE server configuration only after verifying that the caller is an active participant in the requested call.
 
-The function returns the Metered global STUN/TURN endpoints:
+The function returns the Metered STUN endpoint and the selected TURN hostname on UDP/TCP/TLS ports. The default free-plan-compatible hostname is `standard.relay.metered.ca`; paid plans can set `METERED_TURN_HOST=global.relay.metered.ca` for automatic geo-routing. The endpoint set is:
 
 - `stun:stun.relay.metered.ca:80`
-- `turn:global.relay.metered.ca:80`
-- `turn:global.relay.metered.ca:80?transport=tcp`
-- `turn:global.relay.metered.ca:443`
-- `turns:global.relay.metered.ca:443?transport=tcp`
+- `turn:<selected-host>:80`
+- `turn:<selected-host>:80?transport=tcp`
+- `turn:<selected-host>:443`
+- `turns:<selected-host>:443?transport=tcp`
 
 The Metered TURN username/password are used as the TURN ICE server `username` and `credential` fields. The function sends `Cache-Control: no-store` and does not log or persist these values.
 
