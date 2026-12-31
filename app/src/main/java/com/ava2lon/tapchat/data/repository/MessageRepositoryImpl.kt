@@ -22,6 +22,8 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
    return liveUser==accountId && sessionSecurity.isAuthenticatedSessionCurrent(accountId,generation)
   }
   if(!sessionIsCurrent()) return false
+  val now=System.currentTimeMillis()
+  local.recoverStaleOutbox(accountId,now-120_000L,now)
   val pending=local.pendingForAccount(accountId)
   val outbox=local.pendingOutboxForAccount(accountId).associateBy { it.message_id }
   for(message in pending){
