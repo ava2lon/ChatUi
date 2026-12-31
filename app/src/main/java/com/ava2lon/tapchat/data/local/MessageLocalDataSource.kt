@@ -26,8 +26,6 @@ class MessageLocalDataSource(private val dao:MessageDao, private val outboxDao: 
  suspend fun deleteById(id:UUID)=dao.deleteById(id)
  suspend fun deleteByIds(ids:List<UUID>) { ids.distinct().chunked(500).forEach { dao.deleteByIds(it) } }
  suspend fun getConversationId(id:UUID)=dao.getConversationId(id)
- suspend fun failPendingMessages()=dao.failPendingMessages()
- suspend fun pendingMessages()=dao.getPendingMessages()
  suspend fun reconcile(sender:UUID,client:UUID,row:Message)=dao.reconcile(sender,client,row)
  private fun toDomain(m:Message)=MessageModel(m.id,m.conversation_id,m.sender_id,if(m.direction=="Sent")MessageDirection.Sent else MessageDirection.Received,
   when(m.status){"Pending"->MessageStatus.Pending;"Sending"->MessageStatus.Sending;"Sent"->MessageStatus.Sent;"Delivered"->MessageStatus.Delivered;"Read"->MessageStatus.Read;else->MessageStatus.Failed},
