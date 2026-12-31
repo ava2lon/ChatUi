@@ -29,6 +29,6 @@ class TapChatApplication : Application() {
         }
         realtimeSessionCoordinator.start()
         mediaAccountSessionCoordinator.start()
-        pushTokenRegistrationCoordinator.refresh()
+        pushTokenRegistrationCoordinator.start()
     }
 }
