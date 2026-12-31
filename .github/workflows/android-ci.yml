@@ -74,7 +74,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: false
           disable-linux-hw-accel: false
-          script: ./gradlew connectedDebugAndroidTest --no-daemon
+          script: ./gradlew connectedDebugAndroidTest :tools:mls-spike:connectedDebugAndroidTest --no-daemon
 
       - name: Run Android lint
         run: |
