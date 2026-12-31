@@ -6,7 +6,12 @@
 - Calls, participants and events have RLS. Only call participants can read their call history. Clients cannot directly insert/update call lifecycle rows.
 - Private Realtime topics authorize only active call participants or the matching account's invitation topic. Clients cannot publish directly to call topics.
 - The signaling Edge Function verifies active participation and event bounds, allocates per-device sequence numbers and rejects replayed event IDs. SDP/ICE are ephemeral and not stored in call history.
-- TURN credentials are short-lived and returned only to active participants. TURN, service-role and LiveKit secrets are server-side only.
-- Group join tokens are short-lived and room-scoped, but group media is not production-ready until the SFU is configured and tested.
+- Metered TURN credentials are returned only to authenticated active call participants. TURN username/password values remain server-side and responses use no-store caching.
+- Metered Global SFU app ID and secret are server-side only. The secret must never be embedded in Android, returned by an Edge Function or written to logs.
+- Metered session/track APIs must be proxied through a trusted Edge Function. Every operation must prove ownership of the session and same-call membership of any remote track/session reference. Never expose account-wide SFU session listings.
+- Provider session IDs are routing metadata, not authorization. Supabase call membership remains authoritative.
+- Do not persist SDP, ICE candidates or SDP offers/answers in Postgres, call history, analytics or logs.
+- Close local PeerConnections and media tracks on leave, terminal state, logout and process teardown. Provider-side session cleanup must follow a documented Metered API or verified peer-disconnect behavior.
+- Incoming push delivery requires configured FCM credentials and physical Doze/background/terminated-app tests; Realtime invitations alone do not guarantee delivery.
 - WebRTC DTLS-SRTP is transport encryption, not proof of end-to-end encryption across an SFU. No E2EE claim is made.
-- Incoming push delivery is not yet integrated for calls. Realtime invitations alone do not guarantee delivery when the app is suspended or terminated.
+- Group calls remain unavailable until the Metered Global SFU proxy, Android publish/subscribe path and multi-device media tests pass.
