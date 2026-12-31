@@ -3,7 +3,7 @@
 **Status: design only; Room message bodies remain plaintext at rest.**
 
 ## Current boundary
-Room database schema version 6 stores `Message.body` as an ordinary string. Existing encrypted authentication storage does not protect message rows. Media cache, staging, playback and share copies may contain plaintext files. No whole-database encryption claim is made.
+Room database schema version 7 stores `Message.body` as an ordinary string. Existing encrypted authentication storage does not protect message rows. Media cache, staging, playback and share copies may contain plaintext files. No whole-database encryption claim is made.
 
 ## Target boundary
 - Encrypt message bodies and sensitive metadata before Room persistence using a maintained, reviewed storage primitive approved by protocol/security review.
@@ -75,3 +75,8 @@ The safer migration design is a dedicated local outbox/operation table with immu
 The shared `messages` table remains a conversation cache and must not be used as the authoritative retry queue. Legacy pending plaintext rows need an explicit migration policy: do not silently reassign them to whichever account happens to be signed in after upgrade. Preserve them as quarantined legacy operations until their owner can be established from trustworthy local provenance, or require user-visible recovery/retry. Unknown ownership must fail closed.
 
 This design avoids conflating message authorship with local-account ownership and provides a clean boundary for device-bound E2EE retries. No schema or runtime change has been made yet; this is a migration requirement for the implementation phase.
+
+
+### Android CI confirmation (2026-12-31)
+
+Android CI run #919 on branch commit `1039ca7c872e76035748194516253e1e0286a075` completed Kotlin compilation, isolated MLS compatibility compilation, unit tests, and all five TapChat application instrumentation tests successfully. The overall Android job failed in the separate MLS spike: its hostile-ciphertext test rejected the tampered message, then the original valid message failed with `StaleGenerationException: Generation 0 already consumed (current: 1)`. Android lint and debug APK assembly were skipped because the job stopped at that failing test. This is not evidence that TapChat E2EE is implemented; it confirms the 1.6.0 candidate remains blocked and the account-owned outbox redesign remains pending.
