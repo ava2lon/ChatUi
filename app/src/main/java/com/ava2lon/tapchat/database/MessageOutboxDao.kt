@@ -36,7 +36,7 @@ interface MessageOutboxDao {
 
     @Query("""
         UPDATE message_outbox
-        SET status = :status, attempt_count = attempt_count + 1, updated_at = :updatedAt
+        SET status = :status, attempt_count = attempt_count + CASE WHEN :status = 'Sending' THEN 1 ELSE 0 END, updated_at = :updatedAt
         WHERE outboxId = :outboxId AND account_id = :accountId
     """)
     suspend fun updateForAccount(
