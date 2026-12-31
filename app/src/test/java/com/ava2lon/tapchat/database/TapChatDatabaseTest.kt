@@ -88,6 +88,46 @@ class TapChatDatabaseTest {
     }
 
     @Test
+    fun messageOutboxIsScopedToItsOwningAccount() = runBlocking {
+        val accountA = UUID.randomUUID()
+        val accountB = UUID.randomUUID()
+        val conversationId = UUID.randomUUID()
+        val messageId = UUID.randomUUID()
+        database.userProfileDao().insert(
+            UserProfile(user_id = accountA, display_name = "Account A")
+        )
+        database.conversationDao().insert(
+            Conversation(id = conversationId, title = "Outbox isolation")
+        )
+        database.messageDao().insert(
+            Message(
+                id = messageId,
+                conversation_id = conversationId,
+                sender_id = accountA,
+                direction = "Sent",
+                status = "Pending",
+                body = "queued"
+            )
+        )
+        val outbox = MessageOutboxEntity(
+            outboxId = UUID.randomUUID(),
+            message_id = messageId,
+            account_id = accountA,
+            created_at = 10L,
+            updated_at = 10L
+        )
+        database.messageOutboxDao().insert(outbox)
+
+        assertThat(database.messageOutboxDao().pendingForAccount(accountA))
+            .containsExactly(outbox)
+        assertThat(database.messageOutboxDao().pendingForAccount(accountB)).isEmpty()
+        assertThat(database.messageOutboxDao().deleteForAccount(outbox.outboxId, accountB))
+            .isEqualTo(0)
+        assertThat(database.messageOutboxDao().pendingForAccount(accountA))
+            .containsExactly(outbox)
+    }
+
+    @Test
     fun callHistoryParticipantsAndEventsPersistLocally() = runBlocking {
         val now = Instant.parse("2026-12-30T14:00:00Z")
         val callId = UUID.randomUUID()
