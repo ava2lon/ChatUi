@@ -171,3 +171,30 @@ Evidence:
 **MLS-KMP 1.6.0 is rejected for production use at this gate.** The isolated spike remains diagnostic only. Keep the regression test intact; do not weaken it, catch-and-ignore the stale-generation failure, or patch around the behavior in TapChat. Reconsider only after an upstream released artifact includes the transactional reservation fix and the same test passes on Android, followed by full official vectors/interoperability, persistence, rollback, identity-policy, Keystore, ABI and security review.
 
 This is a release-specific implementation blocker, not proof that the MLS protocol itself is defective. No production app dependency, message path, database, Edge Function or deployment was changed.
+
+
+## Reassessment after upstream v1.7.0 tag (2026-12-31)
+
+A follow-up review found that the upstream repository now has a `v1.7.0` tag. The tag's `SecretTree.kt` contains the transactional reservation API and the tag's `MlsGroup.kt` opens the AEAD content before consuming the reservation. The original regression fix is commit `cd2c4a773d90c9715d07b74923feb49fde2a2ce0` (2026-12-09). The tagged source therefore appears to include the specific correction missing from 1.6.0.
+
+Evidence:
+- Fix commit and rationale: https://github.com/vitorpamplona/mls-kmp/commit/cd2c4a773d90c9715d07b74923feb49fde2a2ce0
+- v1.7.0 SecretTree source: https://github.com/vitorpamplona/mls-kmp/blob/v1.7.0/mls/src/commonMain/kotlin/com/vitorpamplona/mls/schedule/SecretTree.kt
+- v1.7.0 group receive path: https://github.com/vitorpamplona/mls-kmp/blob/v1.7.0/mls/src/commonMain/kotlin/com/vitorpamplona/mls/group/MlsGroup.kt
+- v1.7.0 version declaration: https://github.com/vitorpamplona/mls-kmp/blob/v1.7.0/gradle.properties
+
+### Artifact and toolchain gate remains open
+
+The published Maven Central metadata retrieved during this review still lists `mls-android` and `mls-jvm` version `1.6.0`; I could not independently verify a Central publication of `1.7.0`. A Git tag/version bump is not proof that the Android artifact is available from the configured repository or that its bytes correspond to that tag. Do not change the TapChat spike dependency until the exact `1.7.0` artifact can be resolved and its POM/Gradle module metadata, checksums, transitive crypto version and source provenance are verified.
+
+The v1.7.0 source tree has also moved to Kotlin 2.5.0, AGP 9.5.3 and compileSdk 37 (the repository's prior baseline was Kotlin 2.4.0, AGP 9.0.0 and compileSdk 36). This is a compatibility change, not a reason to upgrade TapChat blindly. First verify whether the published artifact requires Kotlin 2.5 metadata and Android API 37. Keep the spike isolated; do not upgrade the production app toolchain solely to consume a candidate crypto library.
+
+### Updated disposition
+
+- `mls-android:1.6.0` / `mls-jvm:1.6.0`: **rejected** by TapChat's hostile-ciphertext regression.
+- Upstream `v1.7.0` source: **promising candidate**, source-level fix present.
+- Published, immutable Android/JVM artifact corresponding to v1.7.0: **not yet verified**.
+- Android regression test against that artifact: **not run**.
+- Production protocol/library selection: **still deferred**.
+
+Next work is limited to verifying artifact publication/provenance and then updating the isolated spike only if the exact release is resolvable. The regression must remain intact. No dependency was added to `:app`, and no production code or backend was changed.
