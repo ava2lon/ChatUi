@@ -6,6 +6,7 @@ import com.ava2lon.tapchat.calling.data.remote.SfuRemoteTrackReference
 import com.ava2lon.tapchat.calling.data.remote.SfuSessionDescription
 import com.ava2lon.tapchat.calling.data.remote.SupabaseMeteredGroupSfuRepository
 import com.ava2lon.tapchat.calling.domain.model.CallType
+import com.ava2lon.tapchat.calling.domain.model.CallConnectionState
 import com.ava2lon.tapchat.calling.domain.model.IceServer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -122,6 +123,9 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     }
 
     fun hasSession(callId: UUID): Boolean = sessions.containsKey(callId)
+
+    fun observeConnectionStates(callId: UUID): Flow<CallConnectionState> =
+        requireSession(callId).connectionStates.asSharedFlow()
 
     fun observeRemoteTracks(callId: UUID): Flow<MediaStreamTrack> =
         requireNotNull(sessions[callId]) { "No group SFU session for this call." }
@@ -262,7 +266,18 @@ class MeteredGroupSfuSessionManager @Inject constructor(
 
     private fun observer(session: Session) = object : PeerConnection.Observer {
         override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
-        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = Unit
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {
+            val mapped = when (state) {
+                PeerConnection.IceConnectionState.CONNECTED,
+                PeerConnection.IceConnectionState.COMPLETED -> CallConnectionState.CONNECTED
+                PeerConnection.IceConnectionState.DISCONNECTED,
+                PeerConnection.IceConnectionState.CHECKING -> CallConnectionState.DISCONNECTED
+                PeerConnection.IceConnectionState.FAILED -> CallConnectionState.FAILED
+                PeerConnection.IceConnectionState.CLOSED -> CallConnectionState.CLOSED
+                else -> CallConnectionState.CONNECTING
+            }
+            session.connectionStates.tryEmit(mapped)
+        }
         override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
         override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
         override fun onIceCandidate(candidate: IceCandidate) = Unit
@@ -277,7 +292,17 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         ) {
             receiver.track()?.let { track -> session.remoteTracks.tryEmit(track) }
         }
-        override fun onConnectionChange(state: PeerConnection.PeerConnectionState) = Unit
+        override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
+            val mapped = when (state) {
+                PeerConnection.PeerConnectionState.CONNECTED -> CallConnectionState.CONNECTED
+                PeerConnection.PeerConnectionState.DISCONNECTED -> CallConnectionState.DISCONNECTED
+                PeerConnection.PeerConnectionState.FAILED -> CallConnectionState.FAILED
+                PeerConnection.PeerConnectionState.CLOSED -> CallConnectionState.CLOSED
+                PeerConnection.PeerConnectionState.CONNECTING -> CallConnectionState.CONNECTING
+                else -> CallConnectionState.NEW
+            }
+            session.connectionStates.tryEmit(mapped)
+        }
     }
 
     private suspend fun createDescription(peer: PeerConnection, offer: Boolean): SessionDescription =
@@ -341,6 +366,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     private class Session(val callId: UUID) {
         val negotiationMutex = Mutex()
         val remoteTracks = MutableSharedFlow<MediaStreamTrack>(extraBufferCapacity = 32)
+        val connectionStates = MutableSharedFlow<CallConnectionState>(extraBufferCapacity = 16)
         val subscribedTrackKeys = mutableSetOf<String>()
         var peer: PeerConnection? = null
         var providerSessionId: String? = null
