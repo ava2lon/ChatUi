@@ -77,3 +77,20 @@ MLS-KMP is now a stronger *spike candidate* because it documents official-vector
 Before any dependency is added to TapChat, the spike must pin an exact immutable release and dependency graph; build and test on the app's actual Android toolchain and supported ABIs/minSdk; reproduce upstream tests; exercise Android process-death restore with Keystore-wrapped state; test rollback and stale-state rejection; enforce one serialized execution lane per group; implement non-permissive TapChat-specific credential/commit policy; and prove group/device removal and removed-member exclusion. The spike must also quantify the security implications of retaining old epochs, resumption secrets and skipped-message keys and decide whether upstream configuration/API permits an acceptable retention policy.
 
 No dependency has been added and no protocol selection has been made. The prior decision to defer selection remains in force.
+
+
+## Android toolchain compatibility review (2026-12-31)
+
+TapChat's Phase 5 baseline build currently uses compileSdk 36, minSdk 26, targetSdk 35, AGP 9.0.0, Kotlin 2.4.0, KSP 2.3.16, Gradle 9.1.0 and JVM toolchain 17. MLS-KMP 1.6.0 publishes a dedicated `com.vitorpamplona.mls:mls-android:1.6.0` AAR; Maven Central metadata lists `com.vitorpamplona.crypto:crypto-android:2.1.2` and Kotlin stdlib 2.4.21 as compile dependencies. The generic `mls` artifact is a multiplatform metadata module and should not be assumed to be the correct Android variant when a dedicated `mls-android` artifact is published.
+
+Sources: https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-android ; https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls ; https://github.com/vitorpamplona/mls-kmp
+
+### Compatibility assessment
+
+- The Android AAR avoids a TapChat-owned JNI/NDK bridge, which is a meaningful integration advantage.
+- The published dependency metadata is newer than TapChat's pinned Kotlin plugin (2.4.21 stdlib versus Kotlin plugin 2.4.0). It may resolve successfully, but binary/compiler metadata compatibility, dependency conflict resolution and D8/R8 behavior have not been verified. Do not silently upgrade Kotlin/AGP or override transitive versions without a clean build and regression suite.
+- The upstream README documents Android as a target but does not provide a TapChat-specific guarantee for minSdk 26, device Keystore semantics, app process-death persistence, or supported OEM behavior. These require an Android integration test matrix.
+- The library's cryptographic primitives are delegated to crypto-kmp. Therefore, the spike must include both the MLS engine and the exact crypto-kmp Android artifact in SBOM, license, advisory and source-provenance review; auditing only the top-level MLS artifact is incomplete.
+- Maven Central metadata reports project inception in 2026 and current artifact age of roughly 20 days at review time. This reinforces the maturity/maintenance risk; a recent publication and a clean dependency scan do not constitute a security audit.
+
+**Decision remains unchanged:** MLS-KMP 1.6.0 is the preferred *isolated spike candidate*, not an approved production dependency. Do not change TapChat's Gradle catalog until the isolated spike has resolved and locked the exact transitive graph, compiled with the repository toolchain, passed protocol vectors/interoperability, Android lifecycle/persistence tests and dependency/license/security review. No dependency was added.
