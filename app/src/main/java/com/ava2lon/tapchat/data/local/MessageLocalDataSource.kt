@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 class MessageLocalDataSource(private val dao:MessageDao, private val outboxDao: MessageOutboxDao){
- fun getMessages(id:UUID,accountId:UUID):Flow<List<MessageModel>> = dao.getForConversation(id,accountId).map{rows->rows.map(::toDomain)}
+ fun getMessages(id:UUID):Flow<List<MessageModel>> = dao.getForConversation(id).map{rows->rows.map(::toDomain)}
  suspend fun insert(row:Message)=dao.insert(row)
  suspend fun enqueue(row: Message, outbox: MessageOutboxEntity)=outboxDao.enqueue(row,outbox)
  suspend fun pendingForAccount(accountId: UUID)=outboxDao.pendingMessagesForAccount(accountId)
