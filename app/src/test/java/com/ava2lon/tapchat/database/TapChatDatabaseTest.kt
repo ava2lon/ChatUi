@@ -119,6 +119,12 @@ class TapChatDatabaseTest {
             .isEmpty()
         assertThat(database.conversationDao().getAllForAccount(accountA).first()).hasSize(1)
         assertThat(database.conversationDao().getAllForAccount(accountB).first()).isEmpty()
+
+        assertThat(database.conversationParticipantDao().deactivate(conversationId, accountA))
+            .isEqualTo(1)
+        assertThat(database.messageDao().getForConversation(conversationId, accountA).first())
+            .isEmpty()
+        assertThat(database.conversationDao().getAllForAccount(accountA).first()).isEmpty()
     }
 
     @Test
