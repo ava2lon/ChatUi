@@ -441,3 +441,17 @@ The concrete auth and UI implementations expose additional ordering constraints 
 **Tests required:** deterministic StateFlow transition tests for Initializing -> A -> SignedOut -> B, A -> RefreshFailed, A -> A (new generation), malformed identity and process restart; a suspend barrier test where A's worker pauses immediately before network submission, B becomes active, then A resumes and must be rejected; ViewModel tests proving messages, reactions, draft and preview state clear on lock; sign-out test proving lock occurs before push-token unregister and remote sign-out; repository tests proving stale generations cannot read/decrypt/send. These tests must run without relying on timing sleeps.
 
 No runtime implementation change is made by this audit update. This is an explicit design contract for the security implementation, not evidence that the lock barrier already exists.
+
+
+### Session gate foundation implementation (2026-12-31)
+
+A first fail-closed process-local session gate has now been added on the Phase 6 branch:
+
+- `SessionSecurityCoordinator` starts locked, observes Supabase auth state, tracks a monotonically increasing generation, parses account IDs strictly as UUIDs, and locks on signed-out/unknown/refresh-failed/malformed states.
+- Account changes advance the generation and lock the gate. Duplicate authenticated emissions do not silently unlock or invalidate an already validated identity.
+- `lockNow()` synchronously closes the gate and advances generation. `AuthViewModel.signOut()` invokes it before push-token unregistration and remote sign-out.
+- `TapChatApplication` starts the gate observer before Realtime, media-session and push-token coordinators.
+- `unlockAfterIdentityValidation(accountId, deviceId, expectedGeneration)` rejects stale bootstrap results. No production caller exists yet because the MLS/device identity subsystem is not selected or implemented; therefore the gate remains locked in production.
+- Unit tests cover initial lock, validated unlock, duplicate auth events, stale bootstrap rejection, explicit lock, account switch, refresh failure and malformed account ID.
+
+**Security boundary limitation:** this is a foundation, not yet enforcement over message access. Message/reaction/media repositories, workers, ViewModels and cache readers do not yet capture and validate the gate generation. The current auth observer is process-local and does not persist a generation across process death; a fresh process starts locked by default. No claim is made that the cross-account pending-message issue is fixed until the dedicated owner-bound outbox and all relevant repository/worker entry points are migrated and tested. Android CI for the implementation is running at the time of this note; results must be checked before treating the change as validated.
