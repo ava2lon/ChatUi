@@ -17,3 +17,10 @@ Room database schema version 6 stores `Message.body` as an ordinary string. Exis
 
 ## Explicit limitation
 Field-level encryption protects only the fields actually encrypted. It does not encrypt table structure, IDs, timestamps, relationship metadata, WAL/journal files unless handled by the chosen database/storage design, or plaintext media files outside the protected cache. Do not call the whole Room database encrypted unless whole-database encryption is actually deployed and verified.
+
+
+## Source-audit constraints (2026-12-31)
+
+Room is version 7 and `Message.body` is a plaintext `String`; attachment metadata also persists filename, MIME type, dimensions, duration, waveform, checksum and local paths. The database builder uses default Room/SQLite and the manifest sets `allowBackup=false`; neither setting encrypts the database or supplies recovery. The media account coordinator intentionally retains shared Room messages when switching accounts while clearing account-scoped media cache. Crypto state, decrypted message projections and account-specific keys therefore need explicit account binding, locking and invalidation on logout/account replacement. A test must switch from account A to account B and prove A's decrypted content and keys cannot be read or rendered.
+
+The existing media cache manager uses playback/view leases and may defer physical file deletion while a consumer holds a lease. Decrypted cache needs the same lifetime discipline plus an immediate logical lock: logout/revocation must block reads and opens immediately even if physical deletion is deferred. MLS serialized group state and KeyPackage private material must be Keystore-wrapped, protected against rollback, excluded from Android backup, and overwritten when superseded.
