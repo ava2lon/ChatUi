@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.ava2lon.tapchat.mlsspike"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 26
