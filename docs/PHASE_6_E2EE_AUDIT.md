@@ -181,3 +181,42 @@ To unblock:
 5. Complete the remaining source-wide audit and protocol integration spike; only then approve a protocol decision and additive schema design.
 
 This is a prerequisite stop, not a Phase 6 completion claim. No production E2EE is active.
+
+
+---
+
+## Post-merge audit addendum — 2026-12-31
+
+The earlier audit text above records the state before Phase 5 was merged. It is superseded wherever it says Phase 5 is absent, unmerged, or blocks Phase 6.
+
+- Phase 5 PR #15 is now merged into `main`.
+- Verified main / merge commit: `8a90fa9d18bef7b9ee6db3eeb84fb7534f1ba0a2`.
+- Phase 5 source, migrations, tests, Edge Function source and Android calling implementation are now present on main.
+- Phase 5 automated Android and Supabase CI passed at head `d7c8c601b4355bfa42911ff62f1414ab3617ae3d`.
+- Per the project owner's instruction, physical-device calling, TURN relay-only, Metered SFU media negotiation, actual FCM delivery, background/Doze/terminated behavior, and multi-device calling tests are deferred until the app is ready for final QA. These are pending acceptance tests, not represented as passed.
+- Phase 6 branch was rebased by constructing a new commit whose parent is the verified main merge commit, preserving this audit document. The previous stale branch commit was replaced using a force-with-lease update.
+- Current Phase 6 branch base is the verified main SHA above. No Phase 6 crypto dependency, application implementation, migration, Edge Function, or production deployment has been made yet.
+
+### Confirmed source paths after Phase 5 merge
+
+- Message send/sync/edit/retry path: `MessageRepositoryImpl.kt`, `MessageRemoteDataSource.kt`, `SupabaseMessagingRemoteDataSource.kt`, `Message.kt`, `MessageLocalDataSource.kt`, and the message sync scheduler.
+- Message server schema: Phase 3 migration `20261230083215_phase3_messaging_engine.sql` plus message hardening/deletion/reaction migrations.
+- Media upload/download: `MediaUploadProcessor.kt`, `SupabaseMediaRemoteDataSource.kt`, `MediaDownloadProcessor.kt`, media repository and playback/cache/share processors.
+- Calling integration: `calling/domain/session/CallSessionCoordinator.kt`, WebRTC repository, Metered SFU repository/session manager, FCM messaging service and call notification repositories.
+- The Phase 5 schema includes call lifecycle and participant/event records. Its event metadata check rejects SDP/ICE-like keys, but that is signaling hygiene, not call media E2EE.
+
+### Confirmed privacy boundaries from inspected source
+
+- The message repository stores the domain message body in Room and sends it to the existing message RPC contract; remote message DTOs expose a string body. The message entity stores `body` as an ordinary Room string.
+- The media remote data source streams the staged file to Supabase Storage using the source file bytes. The thumbnail upload follows the same direct-upload pattern. These are not E2EE uploads.
+- Message reactions are persisted as ordinary reaction strings in the existing server schema. Receipts and deletion state are also server-visible metadata.
+- Phase 5 call notifications are separate from message notification previews. A complete push privacy audit is still required before changing notification behavior.
+- Existing call architecture does not prove SFU-blind media encryption. Do not claim group-call E2EE.
+
+### Remaining audit work before dependent implementation
+
+The current inspection establishes the primary plaintext paths, but is not a substitute for exhaustive tracing of every caller, UI preview, clipboard/share/export path, crash/analytics integration, local media cache, background worker, and every SQL RPC/policy. Those audits remain explicit work items. The protocol decision and schema design must not be finalized until library compatibility, license, supported Android ABI/build path, protocol group/multi-device semantics, key recovery, and server authorization are evidenced and reviewed.
+
+### Current gate
+
+Phase 5 is merged and its automated CI gate is green. Live calling acceptance is deferred to final QA by owner instruction. Phase 6 may now proceed with the remaining source-wide audit and protocol integration evaluation. No production E2EE is active, and no feature may be marked encrypted until ciphertext-only server paths and device-side authenticated decryption are implemented and tested.
