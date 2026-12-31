@@ -64,3 +64,14 @@ The worker source confirms an important distinction between media and message op
 - The auth observer and media cleanup run asynchronously in application scope. Sign-out currently unregisters the push token and then signs out; it does not synchronously lock crypto state before the auth transition. Implement a synchronous repository-level lock/epoch invalidation before asynchronous cancellation, media deletion or Room cleanup. UI hiding alone is not sufficient.
 
 Required test: hold a message retry worker at a controllable barrier, sign out A and sign in B, release the worker, and prove it cannot read/decrypt/send/fail/reconcile A's row. Repeat with process death, WorkManager restart, retries exhausted, and cancellation racing a network request.
+
+
+### Outbox ownership model refinement (2026-12-31)
+
+The exact Room model confirms that `messages.sender_id` is the original message author, not the local account that owns a pending operation. A message table also contains both incoming and outgoing shared conversation history, so adding a single `account_id` column to every message and treating it as a universal row owner would be semantically incorrect and could break shared multi-account conversation caching.
+
+The safer migration design is a dedicated local outbox/operation table with immutable ownership fields (at minimum account UUID, local device UUID, auth-session generation, operation UUID, conversation UUID, client message UUID, operation state and creation/update timestamps). The outbox must contain only the minimum payload needed for retry; once E2EE is enabled, that payload is an authenticated ciphertext envelope, not plaintext. A unique key must prevent cross-account operation collisions. DAO methods for claim, retry, fail, cancel, reconcile and cleanup must require the owner tuple rather than operating on global pending-message rows.
+
+The shared `messages` table remains a conversation cache and must not be used as the authoritative retry queue. Legacy pending plaintext rows need an explicit migration policy: do not silently reassign them to whichever account happens to be signed in after upgrade. Preserve them as quarantined legacy operations until their owner can be established from trustworthy local provenance, or require user-visible recovery/retry. Unknown ownership must fail closed.
+
+This design avoids conflating message authorship with local-account ownership and provides a clean boundary for device-bound E2EE retries. No schema or runtime change has been made yet; this is a migration requirement for the implementation phase.
