@@ -52,6 +52,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     private val sfu: SupabaseMeteredGroupSfuRepository
 ) {
     private val sessions = ConcurrentHashMap<UUID, Session>()
+    private val remoteTrackStreams = ConcurrentHashMap<UUID, MutableSharedFlow<MediaStreamTrack>>()
 
     suspend fun start(callId: UUID, callType: CallType, iceServers: List<IceServer>) {
         require(iceServers.isNotEmpty()) { "Authenticated ICE servers are required." }
@@ -67,7 +68,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         }
         require(rtcServers.isNotEmpty()) { "No usable ICE server URLs were provided." }
 
-        val session = Session(callId)
+        val session = Session(callId, remoteTrackStream(callId))
         val config = PeerConnection.RTCConfiguration(rtcServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
@@ -133,9 +134,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     fun observeConnectionStates(callId: UUID): Flow<CallConnectionState> =
         requireSession(callId).connectionStates.asStateFlow()
 
-    fun observeRemoteTracks(callId: UUID): Flow<MediaStreamTrack> =
-        requireNotNull(sessions[callId]) { "No group SFU session for this call." }
-            .remoteTracks.asSharedFlow()
+    fun observeRemoteTracks(callId: UUID): Flow<MediaStreamTrack> = remoteTrackStream(callId).asSharedFlow()
 
     suspend fun refreshSubscriptions(callId: UUID) {
         val session = requireSession(callId)
@@ -426,6 +425,9 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         }
     }
 
+    private fun remoteTrackStream(callId: UUID): MutableSharedFlow<MediaStreamTrack> =
+        remoteTrackStreams.getOrPut(callId) { MutableSharedFlow(replay = 32, extraBufferCapacity = 32) }
+
     private fun requireSession(callId: UUID): Session =
         requireNotNull(sessions[callId]) { "No group SFU session for call $callId." }
 
@@ -450,9 +452,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         session.textureHelper?.dispose()
     }
 
-    private class Session(val callId: UUID) {
+    private class Session(val callId: UUID, val remoteTracks: MutableSharedFlow<MediaStreamTrack>) {
         val negotiationMutex = Mutex()
-        val remoteTracks = MutableSharedFlow<MediaStreamTrack>(extraBufferCapacity = 32)
         val connectionStates = MutableStateFlow(CallConnectionState.NEW)
         val remoteVideoTracks = ConcurrentHashMap<String, VideoTrack>()
         @Volatile var localRenderer: SurfaceViewRenderer? = null
