@@ -52,3 +52,15 @@ The existing local outbox is not yet safe to reuse as an E2EE queue without rede
 - Sign-out triggers media cleanup but shared Room messages are deliberately retained. A future CryptoSessionCoordinator must lock synchronously on auth-state change, invalidate decrypted StateFlows and cancel in-flight crypto operations before asynchronous cache cleanup. Old ViewModels and workers must be fenced by an auth-session generation.
 
 Required multi-account test: create a pending outbox item as account A, sign out and sign in as account B, execute queued/recovered workers and assert no read/decrypt/send/state mutation for A's record; then sign back in as A and verify only the authorized device resumes it. WorkManager cancellation alone is insufficient because a running worker can race cancellation.
+
+
+### Exact WorkManager and sign-out sequencing review (2026-12-31)
+
+The worker source confirms an important distinction between media and message operations:
+
+- Message sync uses one global unique work name and no account identity in WorkManager input. The worker resolves the repository using the current application graph; retry logic reads global pending rows and submits them under the currently authenticated Supabase user. The attempt-limit path globally marks pending messages failed. Do not retrofit E2EE onto this queue until each row and work request is owner/device/session-generation bound and every DAO mutation is scoped.
+- Media upload/download requests carry opaque account and object/message identifiers plus an account tag. Processors validate the expected account against the live session. Recovery paths filter by current account and ownership before processing. These checks are useful but do not replace an E2EE lock barrier or device/session-generation check; queued and already-running jobs must fail closed after lock/revocation.
+- Periodic upload cleanup and download recovery are globally scheduled. Their processor queries currently restrict operations to the current account, but future crypto cleanup/recovery must never scan/decrypt all accounts under the current session. Keep the periodic dispatcher metadata-only and pass each owner-scoped operation through the same authorization gate as foreground work.
+- The auth observer and media cleanup run asynchronously in application scope. Sign-out currently unregisters the push token and then signs out; it does not synchronously lock crypto state before the auth transition. Implement a synchronous repository-level lock/epoch invalidation before asynchronous cancellation, media deletion or Room cleanup. UI hiding alone is not sufficient.
+
+Required test: hold a message retry worker at a controllable barrier, sign out A and sign in B, release the worker, and prove it cannot read/decrypt/send/fail/reconcile A's row. Repeat with process death, WorkManager restart, retries exhausted, and cancellation racing a network request.
