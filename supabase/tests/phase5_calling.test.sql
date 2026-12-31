@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 begin;
-select plan(80);
+select plan(82);
 
 select has_table('public', 'calls', 'calls table exists');
 select has_table('public', 'call_participants', 'call participants table exists');
@@ -240,6 +240,8 @@ select ok(not has_table_privilege('authenticated','public.call_sfu_sessions','SE
 select ok(not has_table_privilege('authenticated','public.call_sfu_sessions','INSERT'), 'authenticated users cannot create SFU session mappings');
 select ok(not has_table_privilege('authenticated','public.call_sfu_sessions','UPDATE'), 'authenticated users cannot alter SFU session mappings');
 select ok(has_table_privilege('service_role','public.call_sfu_sessions','SELECT'), 'trusted service role can read SFU session mappings');
+select has_trigger('public', 'calls', 'close_call_sfu_sessions_after_call_terminal', 'terminal calls close their SFU session mappings');
+select has_trigger('public', 'call_participants', 'close_call_sfu_sessions_after_participant_leave', 'departed participants close their SFU session mappings');
 
 select * from finish();
 rollback;
