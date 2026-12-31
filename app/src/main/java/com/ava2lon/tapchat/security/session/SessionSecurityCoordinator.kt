@@ -86,6 +86,19 @@ class SessionSecurityCoordinator @Inject constructor(
             current.generation == generation
     }
 
+    /**
+     * Authentication/session fence for non-cryptographic account-owned work such as
+     * the legacy plaintext outbox. This deliberately does not unlock or authorize E2EE.
+     * Callers must also compare the live backend user ID with [accountId].
+     */
+    fun isAuthenticatedSessionCurrent(accountId: UUID, generation: Long): Boolean =
+        synchronized(monitor) {
+            val current = mutableSnapshot.value
+            observedAccountId == accountId &&
+                current.accountId == accountId &&
+                current.generation == generation
+        }
+
     private fun onAuthSession(session: AuthSessionState) {
         synchronized(monitor) {
             val nextAccount = (session as? AuthSessionState.SignedIn)
