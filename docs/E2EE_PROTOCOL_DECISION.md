@@ -132,3 +132,14 @@ Sources reviewed:
 - https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-android
 - https://central.sonatype.com/artifact/com.vitorpamplona.crypto/crypto-android
 - https://github.com/vitorpamplona/crypto-kmp
+
+
+## Isolated Android spike scaffold status (2026-12-31)
+
+- Added `:tools:mls-spike`, a separate Android library module pinned to `com.vitorpamplona.mls:mls-android:1.6.0`, with `minSdk 26` and `compileSdk 36`. Its compile probe calls the upstream `MlsGroup.create` and `encrypt` API.
+- The dependency is not declared in `:app`; no production source set, runtime dependency graph, messaging repository, DI graph, database, or backend has been changed by the spike.
+- Added an Android CI step to compile `:tools:mls-spike:verifyMlsSpike` after the existing app Kotlin compilation step.
+- **Execution status: NOT RUN.** The available execution environment could not resolve `github.com` for a clone/build. The repository Android CI is configured for pushes to `main` and pull requests targeting `main`; no Phase 6 PR has been opened because implementation and acceptance gates are incomplete. Therefore dependency resolution, Kotlin metadata compatibility, and Android compilation remain unverified.
+- The module is a compile-only probe. Even if it passes CI, it does not establish Android runtime safety, Keystore wrapping, process-death recovery, rollback resistance, protocol interoperability, independent audit status, or production suitability.
+
+No production protocol selection is made by creating this spike. Keep the dependency isolated until all remaining gates are evidenced.
