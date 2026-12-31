@@ -115,6 +115,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             }
             publishLocalTracks(session)
         } catch (failure: Throwable) {
+            sessions.remove(callId, session)
             dispose(session)
             throw failure
         }
