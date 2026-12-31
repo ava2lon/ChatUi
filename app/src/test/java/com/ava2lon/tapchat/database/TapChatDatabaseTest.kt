@@ -173,6 +173,9 @@ class TapChatDatabaseTest {
         database.userProfileDao().insert(
             UserProfile(user_id = accountA, display_name = "Account A")
         )
+        database.userProfileDao().insert(
+            UserProfile(user_id = accountB, display_name = "Account B")
+        )
         database.conversationDao().insert(
             Conversation(id = conversationId, title = "Outbox recovery")
         )
