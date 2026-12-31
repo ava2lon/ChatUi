@@ -348,3 +348,30 @@ This addendum records additional direct source inspections. It supplements, and 
 8. Ensure logs, exceptions, analytics, crash reports, task-switcher snapshots and notification content are covered by privacy tests and a documented residual-risk statement.
 
 No implementation or production backend change was made during this audit.
+
+
+## Additional client-side plaintext egress and UI exposure review (2026-12-31)
+
+The Phase 5 baseline UI and manifest were rechecked for additional places where decrypted content could escape the intended in-app rendering boundary.
+
+### Confirmed source findings
+
+- `app/src/main/java/com/ava2lon/tapchat/feature/chats/ChatScreen.kt` renders `MessageModel.body` directly in Compose. The edit action copies the body into a local Compose `editText` state and displays it in an ordinary `OutlinedTextField`. This is expected for a plaintext UI, but E2EE must ensure the editor receives plaintext only after an authorized decrypt, clears it on lock/logout/conversation change, and never persists the editor buffer or draft to unencrypted SavedState/Room/DataStore.
+- The same screen renders reaction strings and counts from `state.reactions`; reactions are user-authored content, not harmless counters. The current UI sends fixed emoji values to the existing plaintext reaction RPC path. Encrypt/authenticate reaction events or explicitly exclude them from the E2EE promise; do not leave them as an unexamined plaintext side channel.
+- `app/src/main/java/com/ava2lon/tapchat/media/data/upload/MediaUploadProcessor.kt` copies `message.body` into the media upload request as `caption`. Captions therefore follow the same plaintext message boundary as ordinary text and must be inside the encrypted message envelope, not attachment reservation metadata.
+- `ChatScreen.kt` materializes attachment share copies and launches an external viewer using a FileProvider URI with a temporary read grant. This is explicit user-authorized plaintext egress. E2EE can protect storage and transport up to the point of export, but cannot guarantee that an external viewer does not retain, screenshot, cache or forward the decrypted file. Export should require explicit user action, use short-lived copies, revoke grants where possible, and clean up on completion/failure; communicate the residual risk.
+- `app/src/main/AndroidManifest.xml` sets `android:allowBackup="false"`, which disables the standard Android backup path but does not encrypt Room, app files, process memory, screenshots or external exports. It is not a recovery mechanism.
+- Code search did not find an explicit `FLAG_SECURE` usage or clipboard integration in the inspected main-branch source. This is a search result, not proof that no indirect screenshot/task-preview path exists. Before launch, inspect all Activity/window lifecycle paths and decide whether secure-window mode is required while chats are visible; add a privacy setting only if its semantics are clear. Also test Recents/task snapshots and screen recording on supported Android versions.
+- The message composer and edit field use standard Compose text fields. No explicit IME no-personalized-learning option was found in the inspected ChatScreen. The OS keyboard is a separate trust boundary: consider setting a privacy-oriented IME option for message fields, document that third-party keyboards may still process typed text, and test supported OEM keyboards. Do not claim this prevents all keyboard collection.
+- Searches for direct `Log.d`, `Log.e`, `Timber`, `println`, `ClipboardManager`, and `Intent.EXTRA_TEXT` references returned no matching indexed source results. This is not a complete proof of absence; dependency instrumentation, generated code, native libraries, crash reporters and indirect logging still require SBOM/configuration and runtime review.
+
+### Required E2EE controls/tests added to audit backlog
+
+1. Add a UI lock state that immediately prevents new plaintext reads after logout, account switch, device revocation, identity/key change, or app background timeout; cancel pending decrypt jobs and invalidate Compose state.
+2. Keep decrypted message bodies, captions, edit buffers, search indexes, notification previews and accessibility descriptions out of durable unencrypted state. Define explicit in-memory cache lifetime and wipe/eviction behavior; acknowledge JVM/ART immutable String copies cannot be reliably zeroized.
+3. Verify no plaintext in Android task snapshots, screenshots/recording policy, clipboard, keyboard personalization, accessibility, crash reports, analytics, logs, backups, external intents or share caches.
+4. Make attachment export a clearly defined plaintext egress event with short retention and explicit user confirmation; test URI grant lifetime and cleanup after external activity return, cancellation and process death.
+5. Encrypt reaction content and media captions, or narrow the published E2EE claim and make the exclusion visible. No accidental plaintext metadata fields.
+6. Add instrumentation tests that inspect Room rows, WorkManager input data, notification payloads, logs, app-private files, task snapshots and outgoing network payloads for seeded canary plaintext.
+
+No implementation change is made by this audit update. These are findings and requirements, not a claim that the current app is E2EE.
