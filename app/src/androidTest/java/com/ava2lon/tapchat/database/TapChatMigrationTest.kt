@@ -60,6 +60,9 @@ class TapChatMigrationTest {
             arrayOf<Any>(conversationId.toString(), userId.toString(), 1L))
         sqlite.execSQL("INSERT INTO messages(id,conversation_id,sender_id,direction,status,body,created_at) VALUES(?,?,?,?,?,?,?)",
             arrayOf<Any>(messageId.toString(), conversationId.toString(), userId.toString(), "Sent", "Sent", "keep this message", 3L))
+        val legacyPendingId = UUID.randomUUID()
+        sqlite.execSQL("INSERT INTO messages(id,conversation_id,sender_id,direction,status,body,created_at) VALUES(?,?,?,?,?,?,?)",
+            arrayOf<Any>(legacyPendingId.toString(), conversationId.toString(), userId.toString(), "Sent", "Pending", "must not auto-replay", 4L))
         sqlite.version = 2
         sqlite.close()
 
@@ -80,6 +83,16 @@ class TapChatMigrationTest {
                 assertTrue(it.moveToFirst())
                 assertEquals("keep this message", it.getString(0))
                 assertEquals(messageId.toString(), it.getString(1))
+            }
+            val quarantined = db.query("SELECT reason FROM legacy_message_outbox_quarantine WHERE message_id=?", arrayOf(legacyPendingId.toString()))
+            quarantined.use {
+                assertTrue("Legacy pending row was not quarantined", it.moveToFirst())
+                assertEquals("legacy_pending_without_verified_account_owner", it.getString(0))
+            }
+            val legacyStatus = db.query("SELECT status FROM messages WHERE id=?", arrayOf(legacyPendingId.toString()))
+            legacyStatus.use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Failed", it.getString(0))
             }
             val receiptTable = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='message_receipts'")
             receiptTable.use { assertTrue(it.moveToFirst()) }
