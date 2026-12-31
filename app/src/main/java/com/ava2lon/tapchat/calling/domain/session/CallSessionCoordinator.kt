@@ -165,13 +165,16 @@ class CallSessionCoordinator @Inject constructor(
         }
         try {
             audioRoutes.startCallAudio()
+            // Metered SFU session creation requires an accepted group participant.
+            // Direct calls still subscribe to signaling before accepting to avoid losing the caller's SDP.
+            if (acceptAfterSetup && call.scope == CallScope.GROUP) calls.acceptCall(call.id)
             val servers = iceServers.getIceServers(call.id)
             if (call.scope == CallScope.GROUP) {
                 groupSfu.start(call.id, call.type, servers)
             } else {
                 webRtc.createSession(call.id, call.type, servers)
             }
-            if (acceptAfterSetup) calls.acceptCall(call.id)
+            if (acceptAfterSetup && call.scope == CallScope.DIRECT) calls.acceptCall(call.id)
             CallForegroundService.start(context, call.id, call.type == CallType.VIDEO, cameraActive = call.type == CallType.VIDEO && media.hasCameraPermission())
 
             val callJob = scope.launch {
