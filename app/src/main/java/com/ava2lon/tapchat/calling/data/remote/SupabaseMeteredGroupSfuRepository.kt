@@ -177,5 +177,5 @@ data class SfuTrackList(
 
 @Serializable
 data class SfuActionResponse(
-    val result: JsonObject
+    val result: JsonObject? = null
 )
