@@ -1,5 +1,8 @@
 package com.ava2lon.tapchat.mlsspike
 
+import com.vitorpamplona.mls.codec.TlsReader
+import com.vitorpamplona.mls.framing.MlsMessage
+import com.vitorpamplona.mls.framing.PrivateMessage
 import com.vitorpamplona.mls.group.MlsGroup
 import com.vitorpamplona.mls.group.ProcessedMessage
 import org.junit.Assert.assertEquals
@@ -34,14 +37,21 @@ class MlsAndroidRuntimeTest {
         val (alice, bob) = createPair()
         val plaintext = "authenticated-payload".encodeToByteArray()
         val ciphertext = alice.encrypt(plaintext)
-        val tampered = ciphertext.copyOf().also { it[it.lastIndex] = (it.last().toInt() xor 0x01).toByte() }
+        val tampered = withFlippedAeadTag(ciphertext)
 
-        val rejected = runCatching { bob.processMessage(tampered) }.isFailure
-        assertTrue("Tampered MLS ciphertext must be rejected", rejected)
+        val rejection = runCatching { bob.processMessage(tampered) }
+        assertTrue("Tampered MLS ciphertext must be rejected", rejection.isFailure)
+        assertTrue(
+            "Tampered MLS ciphertext must fail authentication, not message ordering",
+            rejection.exceptionOrNull() is IllegalArgumentException,
+        )
 
         val received = bob.processMessage(ciphertext)
-        assertTrue(received is ProcessedMessage.Application)
-        assertEquals(plaintext.decodeToString(), (received as ProcessedMessage.Application).message.content.decodeToString())
+        assertTrue("The genuine message must remain processable after a tampered copy", received is ProcessedMessage.Application)
+        assertEquals(
+            plaintext.decodeToString(),
+            (received as ProcessedMessage.Application).message.content.decodeToString(),
+        )
     }
 
     @Test
@@ -55,6 +65,15 @@ class MlsAndroidRuntimeTest {
         val postRemovalCiphertext = alice.encrypt("new-epoch-secret".encodeToByteArray())
         val rejected = runCatching { bob.processMessage(postRemovalCiphertext) }.isFailure
         assertTrue("Removed member must not decrypt new-epoch application data", rejected)
+    }
+
+    private fun withFlippedAeadTag(message: ByteArray): ByteArray {
+        val decoded = MlsMessage.decodeTls(TlsReader(message))
+        val privateMessage = PrivateMessage.decodeTls(TlsReader(decoded.payload))
+        val corruptedCiphertext = privateMessage.ciphertext.copyOf().also {
+            it[it.lastIndex] = (it.last().toInt() xor 0x01).toByte()
+        }
+        return MlsMessage.fromPrivateMessage(privateMessage.copy(ciphertext = corruptedCiphertext)).toTlsBytes()
     }
 
     private fun createPair(): Pair<MlsGroup, MlsGroup> {
