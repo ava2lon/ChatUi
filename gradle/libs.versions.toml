@@ -32,9 +32,18 @@ serialization = "1.11.0"
 media3 = "1.11.2"
 exifinterface = "1.4.2"
 coil = "2.7.0"
+coreTelecom = "1.0.0"
+webrtc = "150.7871.10"
+livekit = "2.32.0"
+firebaseBom = "35.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-core-telecom = { group = "androidx.core", name = "core-telecom", version.ref = "coreTelecom" }
+webrtc-android-prefixed = { group = "io.github.webrtc-sdk", name = "android-prefixed", version.ref = "webrtc" }
+livekit-android = { group = "io.livekit", name = "livekit-android", version.ref = "livekit" }
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-process", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }

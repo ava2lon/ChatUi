@@ -3,12 +3,15 @@ import androidx.compose.foundation.layout.Arrangement
 import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.core.content.ContextCompat
@@ -26,6 +29,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.ui.graphics.Color
@@ -80,6 +84,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.ava2lon.tapchat.calling.domain.model.CallType
+import com.ava2lon.tapchat.feature.calls.ActiveCallScreen
 import com.ava2lon.tapchat.domain.model.MessageDirection
 import com.ava2lon.tapchat.domain.model.MessageModel
 import com.ava2lon.tapchat.domain.model.MessageStatus
@@ -96,6 +102,29 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
  var viewingImage by remember { mutableStateOf<MediaAttachment?>(null) }
  var viewingVideo by remember { mutableStateOf<MediaAttachment?>(null) }
  val context = LocalContext.current
+ var requestedCallType by remember { mutableStateOf<CallType?>(null) }
+ val callPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+  val requested = requestedCallType
+  if (requested != null &&
+      ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+      true) {
+   viewModel.startCall(requested)
+  }
+  requestedCallType = null
+ }
+ fun requestCall(type: CallType) {
+  val required = buildList {
+   add(Manifest.permission.RECORD_AUDIO)
+   if (type == CallType.VIDEO) add(Manifest.permission.CAMERA)
+   if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+  }
+  val missing = required.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+  if (missing.isEmpty()) viewModel.startCall(type)
+  else {
+   requestedCallType = type
+   callPermissionLauncher.launch(missing.toTypedArray())
+  }
+ }
  androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewModel.pausePlayback() } }
  androidx.compose.runtime.DisposableEffect(viewingImage?.id) {
   val attachmentId = viewingImage?.id
@@ -107,6 +136,11 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
   if(state.isGroup) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End) {
    TextButton(onClick=onGroupManagementClick) { Text("Group info and members") }
   }
+  if(!state.isGroup) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End,verticalAlignment=Alignment.CenterVertically) {
+   IconButton(onClick={requestCall(CallType.VOICE)}) { Icon(Icons.Default.Phone,contentDescription="Start voice call") }
+   IconButton(onClick={requestCall(CallType.VIDEO)}) { Icon(Icons.Default.Videocam,contentDescription="Start video call") }
+  }
+  state.callError?.let { Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=16.dp,vertical=4.dp)) }
   if(state.isOtherUserOnline)Text(
    "Online in this chat",
    color=MaterialTheme.colorScheme.primary,
@@ -250,6 +284,14 @@ fun ChatScreenContent(modifier:Modifier=Modifier,onGroupManagementClick:()->Unit
    Box(Modifier.fillMaxSize().background(Color.Black)) {
     AsyncImage(model=File(path),contentDescription=attachment.originalFilename,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
    }
+  }
+ }
+ if(state.activeCallId != null) {
+  Dialog(
+   onDismissRequest = viewModel::clearActiveCall,
+   properties = DialogProperties(usePlatformDefaultWidth = false)
+  ) {
+   ActiveCallScreen(callId = state.activeCallId!!, onDismiss = viewModel::clearActiveCall)
   }
  }
  viewingVideo?.let { attachment ->

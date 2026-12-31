@@ -8,6 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.media3.common.Player
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
+import com.ava2lon.tapchat.calling.domain.model.CallType
+import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
 import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
@@ -51,6 +53,7 @@ class ChatViewModel @Inject constructor(
     private val voiceRecordingRepository: VoiceRecordingRepository,
     private val mediaCacheManager: MediaCacheManager,
     private val mediaShareFileManager: MediaShareFileManager,
+    private val callSessionCoordinator: CallSessionCoordinator,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     val mediaPlayer: Player get() = mediaPlaybackRepository.player
@@ -59,6 +62,8 @@ class ChatViewModel @Inject constructor(
     private val sending = MutableStateFlow(false)
     private val loadingOlder = MutableStateFlow(false)
     private val error = MutableStateFlow<String?>(null)
+    private val activeCallId = MutableStateFlow<String?>(null)
+    private val callError = MutableStateFlow<String?>(null)
     private val selectedMedia = MutableStateFlow<List<MediaSelection>>(emptyList())
     private val downloadProgress = MutableStateFlow<Map<UUID, com.ava2lon.tapchat.media.domain.model.MediaTransferProgress>>(emptyMap())
     private val conversationAttachments = runCatching { mediaRepository.observeConversationAttachments(UUID.fromString(conversationId)) }.getOrElse { kotlinx.coroutines.flow.flowOf(emptyMap()) }
@@ -174,13 +179,34 @@ class ChatViewModel @Inject constructor(
         state.copy(isOtherUserOnline = isOnline)
     }
 
-    val uiState = combine(presenceUiState, isGroup) { state, group ->
-        state.copy(isGroup = group)
+    val uiState = combine(presenceUiState, isGroup, activeCallId, callError) { state, group, callId, callMessage ->
+        state.copy(isGroup = group, activeCallId = callId, callError = callMessage)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         ChatScreenUiState(conversationId)
     )
+
+    fun startCall(type: CallType) {
+        if (isGroup.value) {
+            callError.value = "Group calls are not enabled until the LiveKit SFU is configured and verified."
+            return
+        }
+        viewModelScope.launch {
+            callError.value = null
+            runCatching {
+                callSessionCoordinator.startOutgoing(UUID.fromString(conversationId), type)
+            }.onSuccess { call ->
+                activeCallId.value = call.id.toString()
+            }.onFailure { failure ->
+                callError.value = failure.message ?: "Call could not be started."
+            }
+        }
+    }
+
+    fun clearActiveCall() {
+        activeCallId.value = null
+    }
 
     fun loadOlderMessages() {
         val oldest = uiState.value.messages.firstOrNull() ?: return

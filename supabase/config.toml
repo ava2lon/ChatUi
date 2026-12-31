@@ -21,3 +21,25 @@ verify_jwt = true
 # Requests require the dedicated TAPCHAT_MEDIA_CLEANUP_CRON_SECRET header.
 # The function uses its server-only service-role key for Storage and queue RPCs.
 verify_jwt = false
+
+[functions.tapchat-call-control]
+verify_jwt = true
+
+[functions.tapchat-call-signaling]
+verify_jwt = true
+
+[functions.tapchat-call-ice-servers]
+verify_jwt = true
+
+[functions.tapchat-group-call-token]
+verify_jwt = true
+
+[functions.tapchat-call-push]
+# Internal-only endpoint authenticated with the service-role key header.
+verify_jwt = false
+
+[functions.tapchat-register-push-token]
+verify_jwt = true
+
+[functions.tapchat-call-maintenance]
+verify_jwt = false

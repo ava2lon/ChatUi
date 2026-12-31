@@ -2,7 +2,7 @@ name: Supabase SQL CI
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "feat/**"]
   pull_request:
     branches: [main]
 
@@ -46,6 +46,14 @@ jobs:
           mv supabase/migrations/20261230142949_phase4_media_cleanup_audit.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230142951_phase4_media_reservation_expiry.sql /tmp/tapchat-migrations/
           mv supabase/migrations/20261230143647_phase4_media_cleanup_cron_auth.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230150000_phase5_calling_schema.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230151000_phase5_calling_lifecycle.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230153000_phase5_call_signaling_replay.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230152000_phase5_call_expiry_schedule.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230154000_phase5_call_notification_outbox.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261230155000_phase5_call_maintenance_schedule.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261231130000_phase5_metered_sfu_sessions.sql /tmp/tapchat-migrations/
+          mv supabase/migrations/20261231140000_phase5_metered_sfu_session_cleanup.sql /tmp/tapchat-migrations/
 
       - name: Start disposable local Supabase stack
         run: |
@@ -162,6 +170,41 @@ jobs:
             exit 1
           fi
 
+      - name: Apply Phase 5 call schema migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230150000_phase5_calling_schema.sql
+
+      - name: Apply Phase 5 call lifecycle migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230151000_phase5_calling_lifecycle.sql
+
+      - name: Apply Phase 5 signaling replay migration to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230153000_phase5_call_signaling_replay.sql
+
+      - name: Apply Phase 5 call expiry schedule to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230152000_phase5_call_expiry_schedule.sql
+
+      - name: Apply Phase 5 call notification outbox to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230154000_phase5_call_notification_outbox.sql
+
+      - name: Apply Phase 5 call maintenance schedule to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261230155000_phase5_call_maintenance_schedule.sql
+
+      - name: Apply Phase 5 Metered SFU session mapping to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261231130000_phase5_metered_sfu_sessions.sql
+
+      - name: Apply Phase 5 Metered SFU session cleanup to local database only
+        run: psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/tapchat-migrations/20261231140000_phase5_metered_sfu_session_cleanup.sql
+
+      - name: Run Phase 5 calling pgTAP checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase5_calling.test.sql)"
+          printf '%s\\n' "$output"
+          if grep -Eq '^[[:space:]]*not ok' <<<"$output"; then
+            echo "Phase 5 calling pgTAP reported failed assertions."
+            exit 1
+          fi
+
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
@@ -171,6 +214,22 @@ jobs:
         run: deno check supabase/functions/tapchat-phone-discovery/index.ts
       - name: Type-check media cleanup Edge Function
         run: deno check --config supabase/functions/tapchat-media-cleanup/deno.json supabase/functions/tapchat-media-cleanup/index.ts
+      - name: Type-check call control Edge Function
+        run: deno check --config supabase/functions/tapchat-call-control/deno.json supabase/functions/tapchat-call-control/index.ts
+      - name: Type-check call signaling Edge Function
+        run: deno check --config supabase/functions/tapchat-call-control/deno.json supabase/functions/tapchat-call-signaling/index.ts
+      - name: Type-check ICE credential Edge Function
+        run: deno check --config supabase/functions/tapchat-call-control/deno.json supabase/functions/tapchat-call-ice-servers/index.ts
+      - name: Type-check legacy group token Edge Function
+        run: deno check --config supabase/functions/tapchat-call-control/deno.json supabase/functions/tapchat-group-call-token/index.ts
+      - name: Type-check Metered Global SFU Edge Function
+        run: deno check --config supabase/functions/tapchat-call-control/deno.json supabase/functions/tapchat-group-sfu/index.ts
+      - name: Type-check call FCM sender Edge Function
+        run: deno check --config supabase/functions/tapchat-call-push/deno.json supabase/functions/tapchat-call-push/index.ts
+      - name: Type-check push token registration Edge Function
+        run: deno check --config supabase/functions/tapchat-register-push-token/deno.json supabase/functions/tapchat-register-push-token/index.ts
+      - name: Type-check call maintenance Edge Function
+        run: deno check --config supabase/functions/tapchat-call-maintenance/deno.json supabase/functions/tapchat-call-maintenance/index.ts
 
       - name: Stop disposable Supabase stack
         if: always()

@@ -24,5 +24,7 @@ data class ChatScreenUiState(
     val attachments: Map<UUID, List<MediaAttachment>> = emptyMap(),
     val downloadProgress: Map<UUID, MediaTransferProgress> = emptyMap(),
     val playback: PlaybackState = PlaybackState(),
-    val voiceRecording: VoiceRecordingState = VoiceRecordingState()
+    val voiceRecording: VoiceRecordingState = VoiceRecordingState(),
+    val activeCallId: String? = null,
+    val callError: String? = null
 )

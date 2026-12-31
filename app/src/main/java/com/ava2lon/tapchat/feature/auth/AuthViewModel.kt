@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.remote.BackendUnavailableException
 import com.ava2lon.tapchat.domain.repository.AuthRepository
+import com.ava2lon.tapchat.calling.notifications.PushTokenRegistrationCoordinator
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -30,7 +31,8 @@ data class AuthUiState(
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val repository: AuthRepository
+    private val repository: AuthRepository,
+    private val pushTokenRegistrationCoordinator: PushTokenRegistrationCoordinator
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(AuthUiState())
@@ -40,6 +42,9 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             repository.observeSession().collect { session ->
                 mutableState.update { it.copy(session = session) }
+                if (session is AuthSessionState.SignedIn) {
+                    runCatching { pushTokenRegistrationCoordinator?.refresh() }
+                }
             }
         }
     }
@@ -101,6 +106,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun signOut() = execute {
+        runCatching { pushTokenRegistrationCoordinator?.unregisterCurrentDevice() }
         repository.signOut()
         mutableState.update { it.copy(mode = AuthScreenMode.LOGIN, message = null) }
     }

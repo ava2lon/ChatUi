@@ -1,6 +1,7 @@
 package com.ava2lon.tapchat.feature.auth
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,11 +31,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.feature.profile.ProfileViewModel
 import com.ava2lon.tapchat.navigation.TapChatNavGraph
+import com.ava2lon.tapchat.feature.calls.ActiveCallScreen
 
 @Composable
 fun TapChatRoot(
     passwordRecoveryPending: Boolean,
     onPasswordRecoveryComplete: () -> Unit,
+    pendingCallId: String? = null,
+    onCallHandled: () -> Unit = {},
     viewModel: AuthViewModel = hiltViewModel(),
     profileViewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -57,7 +61,12 @@ fun TapChatRoot(
                 onRetry = profileViewModel::refreshProfile
             )
         }
-        state.session is AuthSessionState.SignedIn -> TapChatNavGraph()
+        state.session is AuthSessionState.SignedIn -> Box(Modifier.fillMaxSize()) {
+            TapChatNavGraph()
+            pendingCallId?.let { callId ->
+                ActiveCallScreen(callId = callId, onDismiss = onCallHandled)
+            }
+        }
         else -> AuthFlowScreen(
             state, false, viewModel::signIn, viewModel::register,
             viewModel::requestPasswordReset,

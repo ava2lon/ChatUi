@@ -68,7 +68,8 @@ class TapChatMigrationTest {
                 TapChatDatabase.MIGRATION_2_3,
                 TapChatDatabase.MIGRATION_3_4,
                 TapChatDatabase.MIGRATION_4_5,
-                TapChatDatabase.MIGRATION_5_6
+                TapChatDatabase.MIGRATION_5_6,
+                TapChatDatabase.MIGRATION_6_7
             )
             .build()
         try {
@@ -149,7 +150,8 @@ class TapChatMigrationTest {
                 TapChatDatabase.MIGRATION_2_3,
                 TapChatDatabase.MIGRATION_3_4,
                 TapChatDatabase.MIGRATION_4_5,
-                TapChatDatabase.MIGRATION_5_6
+                TapChatDatabase.MIGRATION_5_6,
+                TapChatDatabase.MIGRATION_6_7
             )
             .build()
         try {
@@ -170,6 +172,11 @@ class TapChatMigrationTest {
             listOf("media_uploads", "media_downloads").forEach { table ->
                 db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
                     assertTrue("Missing $table", it.moveToFirst())
+                }
+            }
+            listOf("calls", "call_participants", "call_events").forEach { table ->
+                db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
+                    assertTrue("Missing $table after Room 6→7 migration", it.moveToFirst())
                 }
             }
             db.query("SELECT COUNT(*) FROM messages").use {
