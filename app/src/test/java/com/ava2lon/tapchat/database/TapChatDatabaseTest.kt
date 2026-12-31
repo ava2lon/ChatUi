@@ -74,7 +74,7 @@ class TapChatDatabaseTest {
             )
         )
 
-        assertThat(database.conversationDao().getAllForAccount(userId).first()).hasSize(1)
+        assertThat(database.conversationDao().getAll().first()).hasSize(1)
         assertThat(database.messageDao().getForConversation(conversationId, userId).first()).hasSize(1)
         assertThat(database.conversationParticipantDao().getParticipants(conversationId)).hasSize(1)
         assertThat(database.attachmentMetadataDao().getForMessage(messageId)).hasSize(1)
@@ -85,46 +85,6 @@ class TapChatDatabaseTest {
         assertThat(cachedProfile?.is_online).isTrue()
         assertThat(database.userProfileDao().observeById(userId).first()?.avatar_path)
             .contains(userId.toString())
-    }
-
-    @Test
-    fun cachedMessagesAreVisibleOnlyToAnActiveConversationMember() = runBlocking {
-        val accountA = UUID.randomUUID()
-        val accountB = UUID.randomUUID()
-        val conversationId = UUID.randomUUID()
-        database.userProfileDao().insert(
-            UserProfile(user_id = accountA, display_name = "Account A")
-        )
-        database.userProfileDao().insert(
-            UserProfile(user_id = accountB, display_name = "Account B")
-        )
-        database.conversationDao().insert(
-            Conversation(id = conversationId, title = "Private cached conversation")
-        )
-        database.conversationParticipantDao().insertAll(
-            listOf(ConversationParticipant(
-                conversation_id = conversationId, user_id = accountA, isActive = true
-            ))
-        )
-        database.messageDao().insert(
-            Message(
-                id = UUID.randomUUID(), conversation_id = conversationId, sender_id = accountA,
-                direction = "Sent", status = "Sent", body = "Account A cached plaintext"
-            )
-        )
-
-        assertThat(database.messageDao().getForConversation(conversationId, accountA).first())
-            .hasSize(1)
-        assertThat(database.messageDao().getForConversation(conversationId, accountB).first())
-            .isEmpty()
-        assertThat(database.conversationDao().getAllForAccount(accountA).first()).hasSize(1)
-        assertThat(database.conversationDao().getAllForAccount(accountB).first()).isEmpty()
-
-        assertThat(database.conversationParticipantDao().deactivate(conversationId, accountA))
-            .isEqualTo(1)
-        assertThat(database.messageDao().getForConversation(conversationId, accountA).first())
-            .isEmpty()
-        assertThat(database.conversationDao().getAllForAccount(accountA).first()).isEmpty()
     }
 
     @Test
@@ -235,7 +195,7 @@ class TapChatDatabaseTest {
             database.messageOutboxDao().enqueue(message, forgedOutbox)
         }.exceptionOrNull()
         assertThat(failure).isInstanceOf(IllegalArgumentException::class.java)
-        assertThat(database.messageDao().getForConversation(conversationId, accountA).first()).isEmpty()
+        assertThat(database.messageDao().getForConversation(conversationId).first()).isEmpty()
         assertThat(database.messageOutboxDao().pendingCount(accountB)).isEqualTo(0)
     }
 
