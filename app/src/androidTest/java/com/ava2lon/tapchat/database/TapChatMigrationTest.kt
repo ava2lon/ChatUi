@@ -69,7 +69,8 @@ class TapChatMigrationTest {
                 TapChatDatabase.MIGRATION_3_4,
                 TapChatDatabase.MIGRATION_4_5,
                 TapChatDatabase.MIGRATION_5_6,
-                TapChatDatabase.MIGRATION_6_7
+                TapChatDatabase.MIGRATION_6_7,
+                TapChatDatabase.MIGRATION_7_8
             )
             .build()
         try {
@@ -84,6 +85,11 @@ class TapChatMigrationTest {
             receiptTable.use { assertTrue(it.moveToFirst()) }
             val reactionTable = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='message_reactions'")
             reactionTable.use { assertTrue(it.moveToFirst()) }
+            listOf("message_outbox", "legacy_message_outbox_quarantine").forEach { table ->
+                db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use {
+                    assertTrue("Missing $table after Room 7→8 migration", it.moveToFirst())
+                }
+            }
             val count = db.query("SELECT COUNT(*) FROM conversation_participants")
             count.use { assertTrue(it.moveToFirst()); assertEquals(1, it.getInt(0)) }
         } finally {
