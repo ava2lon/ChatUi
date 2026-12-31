@@ -249,3 +249,24 @@ Evidence:
 - TapChat's tamper-then-original Android regression has **not** yet been run against a 1.7.0 release artifact.
 
 **Decision remains: do not change TapChat's dependency yet.** Recheck Central after the stated quota reset, verify the exact Android artifact and metadata/checksums, then test the exact resolved artifact in the isolated spike. Do not infer publication merely from the successful Nostr release or upstream source CI. No TapChat app dependency or production code has been changed.
+
+
+
+## Maven Central recheck after quota reset (2027-01-01, 00:42 UTC+1)
+
+A fresh query of Sonatype Central's indexed pages was run after the date on which the upstream release workflow said its monthly quota would reset. The indexed pages for `mls-android`, `mls-jvm`, and the multiplatform `mls` artifact continue to display version `1.6.0` as the current version:
+
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-android
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-jvm
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls
+
+This is an index observation only. It does not prove that no artifact has been published to another repository or that Central's index has fully refreshed. However, the exact immutable `1.7.0` Android/JVM artifacts, POMs, Gradle module metadata, checksums, signatures and resolved transitive dependency graph remain unverified. No release coordinate will be guessed.
+
+### Gate outcome
+
+- The 1.6.0 hostile-ciphertext test remains a required failing regression.
+- The 1.7.0 source fix remains promising, but no exact published artifact has passed TapChat's Android runtime test.
+- No dependency or toolchain change is justified.
+- Next action: verify direct artifact availability and metadata from an authoritative repository endpoint; if verifiable, pin the immutable artifact in the isolated spike and run the unchanged tamper-then-original, two-member round-trip and removed-member tests. Otherwise keep the dependency gate closed.
+
+No production E2EE code, app dependency, database migration, backend deployment or protocol selection was changed by this recheck.
