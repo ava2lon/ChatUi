@@ -1,4 +1,4 @@
-packagecom.ava2lon.tapchat.mlsspi ke
+package com.ava2lon.tapchat.mlsspike
 
 import com.vitorpamplona.mls.group.MlsGroup
 
