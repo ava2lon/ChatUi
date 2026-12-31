@@ -198,3 +198,26 @@ The v1.7.0 source tree has also moved to Kotlin 2.5.0, AGP 9.5.3 and compileSdk 
 - Production protocol/library selection: **still deferred**.
 
 Next work is limited to verifying artifact publication/provenance and then updating the isolated spike only if the exact release is resolvable. The regression must remain intact. No dependency was added to `:app`, and no production code or backend was changed.
+
+
+## Maven Central recheck and v1.7.0 source toolchain (2026-12-31, 20:20 UTC+1)
+
+A further Sonatype Central search for the exact group/artifact and version was performed. The currently indexed artifact pages still expose only version 1.6.0 for:
+
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-android
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-jvm
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls
+
+This is an index/search observation, not proof that no 1.7.0 publication exists in any repository. No immutable 1.7.0 artifact URL, POM, Gradle module metadata, checksum, or resolved dependency graph was independently verified. Consequently, the isolated TapChat spike remains pinned to 1.6.0 solely to preserve the known failing regression reproduction; it must not be treated as an acceptable candidate or upgraded by guessing coordinates.
+
+The exact upstream v1.7.0 source metadata was inspected directly:
+
+- gradle.properties declares VERSION_NAME=1.7.0.
+- gradle/libs.versions.toml declares Kotlin 2.4.21, AGP 9.5.3, compileSdk 37, minSdk 26, and crypto-kmp 2.2.0.
+- This corrects the earlier broad note that described the tagged source as Kotlin 2.5.0. The checked v1.7.0 version catalog specifically says Kotlin 2.4.21. AGP 9.5.3 and compileSdk 37 remain newer than TapChat's AGP 9.0.0 / compileSdk 36 baseline. The published 1.6.0 artifact metadata instead lists crypto-android 2.1.2 and Kotlin stdlib 2.4.21.
+
+The release workflow file could not be identified from the attempted workflow paths, so no claim is made that the v1.7.0 tag completed a successful Maven Central publish workflow. A source tag and version declaration alone do not establish publication or artifact/source equivalence.
+
+### Gate outcome
+
+**No dependency change is justified.** Keep the 1.6.0 hostile-ciphertext regression as a red security gate. Do not point Gradle at a mutable Git branch, use a guessed 1.7.0 coordinate, or upgrade the TapChat toolchain to API 37/AGP 9.5.3 without verified artifact metadata and a compatibility plan. Re-open the spike only after a verifiable immutable 1.7.0 artifact and its exact provenance are available. Then run the unchanged Android tamper-then-original test before any wider protocol evaluation.
