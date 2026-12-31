@@ -209,13 +209,30 @@ class MeteredGroupSfuSessionManager @Inject constructor(
 
     suspend fun attachRemoteRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
         val session = requireSession(callId)
+        val trackId = session.remoteVideoTracks.keys.firstOrNull()
+        if (trackId != null) attachRemoteTrackRenderer(callId, trackId, renderer)
+        else {
+            synchronized(session) {
+                check(session.pendingRemoteRenderer == null) { "A group remote renderer is already attached." }
+                renderer.init(engine.eglBase.eglBaseContext, null)
+                renderer.setEnableHardwareScaler(true)
+                renderer.setMirror(false)
+                session.pendingRemoteRenderer = renderer
+            }
+        }
+    }
+
+    suspend fun attachRemoteTrackRenderer(callId: UUID, trackId: String, renderer: SurfaceViewRenderer) {
+        val session = requireSession(callId)
         synchronized(session) {
-            check(session.remoteRenderer == null) { "A group remote renderer is already attached." }
+            check(session.remoteRenderers[trackId] == null) { "A renderer is already attached to this remote track." }
+            val track = session.remoteVideoTracks[trackId]
+                ?: error("Remote video track is not available.")
             renderer.init(engine.eglBase.eglBaseContext, null)
             renderer.setEnableHardwareScaler(true)
             renderer.setMirror(false)
-            session.remoteRenderer = renderer
-            session.remoteVideoTracks.values.firstOrNull()?.addSink(renderer)
+            session.remoteRenderers[trackId] = renderer
+            track.addSink(renderer)
         }
     }
 
@@ -227,10 +244,13 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                     session.videoTrack?.removeSink(renderer)
                     session.localRenderer = null
                 }
-                if (session.remoteRenderer === renderer) {
-                    session.remoteVideoTracks.values.forEach { it.removeSink(renderer) }
-                    session.remoteRenderer = null
+                session.remoteRenderers.entries.removeAll { entry ->
+                    if (entry.value === renderer) {
+                        session.remoteVideoTracks[entry.key]?.removeSink(renderer)
+                        true
+                    } else false
                 }
+                if (session.pendingRemoteRenderer === renderer) session.pendingRemoteRenderer = null
             }
         }
         renderer.release()
@@ -335,11 +355,18 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             streams: Array<out livekit.org.webrtc.MediaStream>
         ) {
             receiver.track()?.let { track ->
-                session.remoteTracks.tryEmit(track)
                 if (track is VideoTrack) {
                     session.remoteVideoTracks[track.id()] = track
-                    session.remoteRenderer?.let(track::addSink)
+                    session.remoteRenderers[track.id()]?.let(track::addSink)
+                    session.pendingRemoteRenderer?.let { renderer ->
+                        if (session.remoteRenderers.isEmpty()) {
+                            session.remoteRenderers[track.id()] = renderer
+                            session.pendingRemoteRenderer = null
+                            track.addSink(renderer)
+                        }
+                    }
                 }
+                session.remoteTracks.tryEmit(track)
             }
         }
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
@@ -405,9 +432,12 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             runCatching { it.dispose() }
         }
         session.localRenderer?.let { renderer -> session.videoTrack?.removeSink(renderer) }
-        session.remoteRenderer?.let { renderer -> session.remoteVideoTracks.values.forEach { it.removeSink(renderer) } }
+        session.remoteRenderers.forEach { (trackId, renderer) ->
+            session.remoteVideoTracks[trackId]?.removeSink(renderer)
+        }
         session.localRenderer = null
-        session.remoteRenderer = null
+        session.remoteRenderers.clear()
+        session.pendingRemoteRenderer = null
         session.peer?.close()
         session.peer?.dispose()
         session.audioTrack?.dispose()
@@ -423,7 +453,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         val connectionStates = MutableStateFlow(CallConnectionState.NEW)
         val remoteVideoTracks = ConcurrentHashMap<String, VideoTrack>()
         @Volatile var localRenderer: SurfaceViewRenderer? = null
-        @Volatile var remoteRenderer: SurfaceViewRenderer? = null
+        val remoteRenderers = ConcurrentHashMap<String, SurfaceViewRenderer>()
+        @Volatile var pendingRemoteRenderer: SurfaceViewRenderer? = null
         val subscribedTrackKeys = mutableSetOf<String>()
         var peer: PeerConnection? = null
         var providerSessionId: String? = null
