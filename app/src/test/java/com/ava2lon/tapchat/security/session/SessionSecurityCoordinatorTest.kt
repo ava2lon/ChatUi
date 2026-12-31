@@ -86,6 +86,46 @@ class SessionSecurityCoordinatorTest {
         assertThat(coordinator.snapshot.value.accountId).isNull()
     }
 
+    @Test
+    fun authenticatedSessionFenceDoesNotUnlockCryptoAndRejectsStaleGeneration() = runTest {
+        val account = UUID.randomUUID()
+        val sessions = MutableStateFlow<AuthSessionState>(AuthSessionState.SignedIn(account.toString()))
+        val coordinator = SessionSecurityCoordinator(FakeAuthRepository(sessions), backgroundScope)
+
+        coordinator.start()
+        runCurrent()
+        val generation = coordinator.snapshot.value.generation
+
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+        assertThat(coordinator.isAuthenticatedSessionCurrent(account, generation)).isTrue()
+        assertThat(coordinator.isCurrent(account, generation)).isFalse()
+
+        coordinator.lockNow()
+
+        assertThat(coordinator.isAuthenticatedSessionCurrent(account, generation)).isFalse()
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+    }
+
+    @Test
+    fun authenticatedSessionFenceRejectsPreviousAccountAfterSwitch() = runTest {
+        val accountA = UUID.randomUUID()
+        val accountB = UUID.randomUUID()
+        val sessions = MutableStateFlow<AuthSessionState>(AuthSessionState.SignedIn(accountA.toString()))
+        val coordinator = SessionSecurityCoordinator(FakeAuthRepository(sessions), backgroundScope)
+
+        coordinator.start()
+        runCurrent()
+        val generationA = coordinator.snapshot.value.generation
+        assertThat(coordinator.isAuthenticatedSessionCurrent(accountA, generationA)).isTrue()
+
+        sessions.value = AuthSessionState.SignedIn(accountB.toString())
+        runCurrent()
+
+        assertThat(coordinator.isAuthenticatedSessionCurrent(accountA, generationA)).isFalse()
+        assertThat(coordinator.isAuthenticatedSessionCurrent(accountB, coordinator.snapshot.value.generation)).isTrue()
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+    }
+
     private class FakeAuthRepository(
         private val sessions: MutableStateFlow<AuthSessionState>
     ) : AuthRepository {
