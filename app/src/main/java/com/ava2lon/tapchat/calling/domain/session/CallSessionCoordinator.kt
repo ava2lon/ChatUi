@@ -245,8 +245,19 @@ class CallSessionCoordinator @Inject constructor(
                     incoming = incoming,
                     onAnswer = { /* The in-app call action owns acceptance and permission checks. */ },
                     onDisconnect = { runCatching { endCall(call.id) } },
-                    onSetActive = { runCatching { media.setMicrophoneEnabled(call.id, preferredMicrophoneState[call.id] ?: true) } },
-                    onSetInactive = { runCatching { media.setMicrophoneEnabled(call.id, false) } }
+                    onSetActive = {
+                        runCatching {
+                            val enabled = preferredMicrophoneState[call.id] ?: true
+                            if (groupSfu.hasSession(call.id)) groupSfu.setMicrophoneEnabled(call.id, enabled)
+                            else media.setMicrophoneEnabled(call.id, enabled)
+                        }
+                    },
+                    onSetInactive = {
+                        runCatching {
+                            if (groupSfu.hasSession(call.id)) groupSfu.setMicrophoneEnabled(call.id, false)
+                            else media.setMicrophoneEnabled(call.id, false)
+                        }
+                    }
                 )
             }
         } catch (error: Exception) {
