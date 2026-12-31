@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +51,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ava2lon.tapchat.calling.domain.model.CallState
+import com.ava2lon.tapchat.calling.domain.model.CallScope
 import com.ava2lon.tapchat.calling.domain.model.CallType
 import java.time.Duration
 import java.time.Instant
@@ -121,7 +123,54 @@ fun ActiveCallScreen(
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
 
-            if (isVideo && !isIncoming) {
+            if (isVideo && !isIncoming && call.scope == CallScope.GROUP) {
+                val remoteTrackIds = state.remoteVideoTrackIds.take(6)
+                val remoteRenderers = remember(context, id, remoteTrackIds) {
+                    remoteTrackIds.associateWith { SurfaceViewRenderer(context) }
+                }
+                val localRenderer = remember(context, id) { SurfaceViewRenderer(context) }
+                DisposableEffect(id, localRenderer, remoteTrackIds) {
+                    viewModel.attachLocalVideoRenderer(localRenderer)
+                    remoteRenderers.forEach { (trackId, renderer) ->
+                        viewModel.attachRemoteVideoRenderer(trackId, renderer)
+                    }
+                    onDispose {
+                        remoteRenderers.values.forEach(viewModel::detachVideoRenderer)
+                        viewModel.detachVideoRenderer(localRenderer)
+                    }
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().padding(vertical = 20.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (remoteRenderers.isEmpty()) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text("Waiting for other participants' video…")
+                            }
+                        } else {
+                            remoteRenderers.values.toList().chunked(2).forEach { rowRenderers ->
+                                Row(
+                                    Modifier.weight(1f).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowRenderers.forEach { renderer ->
+                                        AndroidView(
+                                            factory = { renderer },
+                                            modifier = Modifier.weight(1f).fillMaxSize()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    AndroidView(
+                        factory = { localRenderer },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(112.dp, 160.dp)
+                    )
+                }
+            } else if (isVideo && !isIncoming) {
                 val remoteRenderer = remember(context, id) { SurfaceViewRenderer(context) }
                 val localRenderer = remember(context, id) { SurfaceViewRenderer(context) }
                 DisposableEffect(id, remoteRenderer, localRenderer) {
