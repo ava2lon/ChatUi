@@ -142,7 +142,7 @@ class TapChatDatabaseTest {
             direction = "Sent", status = "Sending", body = "A"
         )
         val messageB = Message(
-            id = UUID.randomUUID(), conversation_id = conversationId, sender_id = accountA,
+            id = UUID.randomUUID(), conversation_id = conversationId, sender_id = accountB,
             direction = "Sent", status = "Sending", body = "B"
         )
         val outboxA = MessageOutboxEntity(
@@ -166,6 +166,34 @@ class TapChatDatabaseTest {
         )).isEqualTo(1)
         assertThat(database.messageOutboxDao().pendingForAccount(accountA)).isEmpty()
         assertThat(database.messageOutboxDao().pendingForAccount(accountB)).isEmpty()
+    }
+
+    @Test
+    fun outboxCannotClaimAnotherSendersMessage() = runBlocking {
+        val accountA = UUID.randomUUID()
+        val accountB = UUID.randomUUID()
+        val conversationId = UUID.randomUUID()
+        database.userProfileDao().insert(
+            UserProfile(user_id = accountA, display_name = "Account A")
+        )
+        database.conversationDao().insert(
+            Conversation(id = conversationId, title = "Outbox owner validation")
+        )
+        val message = Message(
+            id = UUID.randomUUID(), conversation_id = conversationId, sender_id = accountA,
+            direction = "Sent", status = "Pending", body = "owned by A"
+        )
+        val forgedOutbox = MessageOutboxEntity(
+            outboxId = UUID.randomUUID(), message_id = message.id, account_id = accountB,
+            created_at = 1L, updated_at = 1L
+        )
+
+        val failure = runCatching {
+            database.messageOutboxDao().enqueue(message, forgedOutbox)
+        }.exceptionOrNull()
+        assertThat(failure).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(database.messageDao().getForConversation(conversationId).first()).isEmpty()
+        assertThat(database.messageOutboxDao().pendingCount(accountB)).isEqualTo(0)
     }
 
     @Test
