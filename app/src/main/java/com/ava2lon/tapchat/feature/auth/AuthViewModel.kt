@@ -6,6 +6,7 @@ import com.ava2lon.tapchat.data.remote.BackendUnavailableException
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.calling.notifications.PushTokenRegistrationCoordinator
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
+import com.ava2lon.tapchat.security.session.SessionSecurityCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -32,7 +33,8 @@ data class AuthUiState(
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val repository: AuthRepository,
-    private val pushTokenRegistrationCoordinator: PushTokenRegistrationCoordinator
+    private val pushTokenRegistrationCoordinator: PushTokenRegistrationCoordinator,
+    private val sessionSecurityCoordinator: SessionSecurityCoordinator
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(AuthUiState())
@@ -106,6 +108,8 @@ class AuthViewModel @Inject constructor(
     }
 
     fun signOut() = execute {
+        // Close the local sensitive-data gate before any network-dependent cleanup.
+        sessionSecurityCoordinator.lockNow()
         runCatching { pushTokenRegistrationCoordinator?.unregisterCurrentDevice() }
         repository.signOut()
         mutableState.update { it.copy(mode = AuthScreenMode.LOGIN, message = null) }
