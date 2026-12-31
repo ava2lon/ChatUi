@@ -3,6 +3,8 @@ import com.ava2lon.tapchat.data.local.MessageLocalDataSource
 import com.ava2lon.tapchat.data.remote.MessageRemoteDataSource
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.database.Message
+import com.ava2lon.tapchat.database.MessageOutboxEntity
+import com.ava2lon.tapchat.security.session.SessionSecurityCoordinator
 import com.ava2lon.tapchat.domain.model.MessageModel
 import com.ava2lon.tapchat.domain.model.MessageReactionSummary
 import com.ava2lon.tapchat.domain.repository.MessageRepository
@@ -13,18 +15,50 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider,private val syncScheduler:MessageSyncScheduler,private val mediaRepository:MediaRepository):MessageRepository{
- override suspend fun retryPendingMessages(attempt:Int):Boolean {
-  if(attempt>=12){local.failPendingMessages();return false}
-  val client=provider.client?:return false
-  if(client.auth.currentSessionOrNull()?.user?.id.isNullOrBlank())return false
-  val pending=local.pendingMessages()
-  for(message in pending){
-   try{sendMessage(message.conversation_id.toString(),message.body,message.clientMessageId?:message.id,message.replyToId,message.forwardedFromMessageId)}
-   catch(e:CancellationException){throw e}
-   catch(_:Exception){ }
+class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider,private val syncScheduler:MessageSyncScheduler,private val mediaRepository:MediaRepository, private val sessionSecurity:SessionSecurityCoordinator):MessageRepository{
+ override suspend fun retryPendingMessages(accountId:UUID,generation:Long,attempt:Int):Boolean {
+  fun sessionIsCurrent():Boolean {
+   val liveUser=provider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+   return liveUser==accountId && sessionSecurity.isAuthenticatedSessionCurrent(accountId,generation)
   }
-  return local.pendingMessages().isNotEmpty()
+  if(!sessionIsCurrent()) return false
+  val pending=local.pendingForAccount(accountId)
+  val outbox=local.pendingOutboxForAccount(accountId).associateBy { it.message_id }
+  for(message in pending){
+   val entry=outbox[message.id] ?: continue
+   if(!sessionIsCurrent()) return true
+   if(entry.attempt_count>=12){
+    if(sessionIsCurrent()){
+     local.updateOutboxMessageStatus(entry.outboxId,accountId,"Failed")
+     local.deleteOutbox(entry.outboxId,accountId)
+    }
+    continue
+   }
+   try{
+    if(!sessionIsCurrent()) return true
+    local.updateOutbox(entry.outboxId,accountId,"Sending",System.currentTimeMillis())
+    local.updateOutboxMessageStatus(entry.outboxId,accountId,"Sending")
+    if(!sessionIsCurrent()) return true
+    val ack=remote.sendMessage(message.conversation_id,message.clientMessageId?:message.id,message.body,message.replyToId,message.forwardedFromMessageId)
+    if(!sessionIsCurrent()) return true
+    val row=Message(ack.id,ack.conversationId,ack.senderId,"Sent","Sent",ack.body,created_at=ack.createdAt,clientMessageId=ack.clientMessageId,replyToId=ack.replyToMessageId,forwardedFromMessageId=ack.forwardedFromMessageId,editedAt=ack.editedAt,deletedAt=ack.deletedAt)
+    local.reconcile(accountId,message.clientMessageId?:message.id,row)
+    local.deleteOutbox(entry.outboxId,accountId)
+   }catch(e:CancellationException){throw e}
+   catch(e:Exception){
+    if(!sessionIsCurrent()) return true
+    val msg=e.message.orEmpty()
+    val permanent=listOf("401","403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)}
+    if(permanent){
+     local.updateOutboxMessageStatus(entry.outboxId,accountId,"Failed")
+     local.deleteOutbox(entry.outboxId,accountId)
+    }else{
+     local.updateOutbox(entry.outboxId,accountId,"Retry",System.currentTimeMillis())
+     local.updateOutboxMessageStatus(entry.outboxId,accountId,"Pending")
+    }
+   }
+  }
+  return sessionIsCurrent() && local.pendingOutboxCount(accountId)>0
  }
  override fun getMessages(conversationId:String):Flow<List<MessageModel>> = runCatching{UUID.fromString(conversationId)}.fold(local::getMessages){flowOf(emptyList())}
  override suspend fun loadOlderMessages(conversationId:String,cursorAt:Long,cursorId:UUID,limit:Int):List<MessageModel>{
