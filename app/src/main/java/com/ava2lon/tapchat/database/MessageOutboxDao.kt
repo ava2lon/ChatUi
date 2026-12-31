@@ -17,6 +17,8 @@ interface MessageOutboxDao {
 
     @Transaction
     suspend fun enqueue(message: Message, row: MessageOutboxEntity) {
+        require(message.id == row.message_id) { "Outbox row must reference the enqueued message." }
+        require(message.sender_id == row.account_id) { "Outbox owner must match the message sender." }
         insertMessage(message)
         insert(row)
     }
