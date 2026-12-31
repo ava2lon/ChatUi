@@ -221,3 +221,31 @@ The release workflow file could not be identified from the attempted workflow pa
 ### Gate outcome
 
 **No dependency change is justified.** Keep the 1.6.0 hostile-ciphertext regression as a red security gate. Do not point Gradle at a mutable Git branch, use a guessed 1.7.0 coordinate, or upgrade the TapChat toolchain to API 37/AGP 9.5.3 without verified artifact metadata and a compatibility plan. Re-open the spike only after a verifiable immutable 1.7.0 artifact and its exact provenance are available. Then run the unchanged Android tamper-then-original test before any wider protocol evaluation.
+
+
+## Upstream v1.7.0 release workflow and publication result (2026-12-31)
+
+The upstream tag's actual release workflow was subsequently located at `.github/workflows/create-release.yml` in ref `v1.7.0`. This corrects the earlier note that the workflow path could not be identified.
+
+The release workflow run for tag commit `7f65f0d2ca60d3cb9dab3259d30fd3d6b65ff1ef` is GitHub Actions run `50435351252`:
+
+- The `nostr` job completed successfully, including linter, full checks, Nostr publication and GitHub Release creation.
+- The `central` job passed linter and full checks, built/signed the Maven publications and uploaded a Central Portal deployment bundle (`eaf11f38-b6df-454b-96ad-335b4f7ae939`), but Central validation rejected the deployment because the publisher organization had reached its monthly file-count limit. The log states the quota resets 2027-01-01. The job therefore ended in failure; this run does **not** establish successful Maven Central publication.
+- The separate Test/Build workflow run `50435262629` completed successfully. It includes Ubuntu Android host tests, JVM/Linux tests, build, and cross-implementation interoperability checks against ts-mls, OpenMLS and mls-rs; downstream marmot-kmp and cordn-kmp tests also passed. These upstream CI results are valuable but do not replace TapChat's Android emulator hostile-ciphertext regression against the released binary.
+
+Evidence:
+- Release workflow source: https://github.com/vitorpamplona/mls-kmp/blob/v1.7.0/.github/workflows/create-release.yml
+- Release workflow run: https://github.com/vitorpamplona/mls-kmp/actions/runs/50435351252
+- Test/Build workflow run: https://github.com/vitorpamplona/mls-kmp/actions/runs/50435262629
+- Release tag commit: https://github.com/vitorpamplona/mls-kmp/commit/7f65f0d2ca60d3cb9dab3259d30fd3d6b65ff1ef
+
+### Revised disposition
+
+- v1.7.0 source tag includes the receive-ratchet reservation fix.
+- Upstream tagged source passed its Test/Build and interoperability workflow.
+- Nostr/Blossom publication and GitHub Release succeeded.
+- Maven Central publication was attempted but **blocked by the publisher's monthly file-count quota**; the Central workflow did not complete successfully.
+- The exact Android artifact and immutable published bytes are still not verified through Maven Central; Central index pages still show 1.6.0.
+- TapChat's tamper-then-original Android regression has **not** yet been run against a 1.7.0 release artifact.
+
+**Decision remains: do not change TapChat's dependency yet.** Recheck Central after the stated quota reset, verify the exact Android artifact and metadata/checksums, then test the exact resolved artifact in the isolated spike. Do not infer publication merely from the successful Nostr release or upstream source CI. No TapChat app dependency or production code has been changed.
