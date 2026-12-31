@@ -151,7 +151,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 sessionId,
                 remote.map { SfuRemoteTrackReference(it.sessionId, it.trackId) }
             )
-            val offer = response.result["sessionDescription"]?.jsonObject
+            val result = checkNotNull(response.result) { "Metered subscribe response was empty." }
+            val offer = result["sessionDescription"]?.jsonObject
                 ?: error("Metered subscribe response did not contain an SDP offer.")
             val offerSdp = offer["sdp"]?.jsonPrimitive?.content
                 ?: error("Metered subscribe response contained no SDP.")
@@ -195,7 +196,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 localTracks,
                 SfuSessionDescription("offer", offer.description)
             )
-            val answer = response.result["sessionDescription"]?.jsonObject
+            val result = checkNotNull(response.result) { "Metered ICE restart response was empty." }
+            val answer = result["sessionDescription"]?.jsonObject
                 ?: error("Metered ICE restart response did not contain an SDP answer.")
             val answerSdp = answer["sdp"]?.jsonPrimitive?.content
                 ?: error("Metered ICE restart response contained no SDP.")
@@ -323,7 +325,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 tracks,
                 SfuSessionDescription("offer", offer.description)
             )
-            val answer = response.result["sessionDescription"]?.jsonObject
+            val result = checkNotNull(response.result) { "Metered publish response was empty." }
+            val answer = result["sessionDescription"]?.jsonObject
                 ?: error("Metered publish response did not contain an SDP answer.")
             val answerSdp = answer["sdp"]?.jsonPrimitive?.content
                 ?: error("Metered publish response contained no SDP.")
