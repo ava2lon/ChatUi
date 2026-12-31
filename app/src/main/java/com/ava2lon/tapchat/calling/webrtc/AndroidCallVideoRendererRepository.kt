@@ -8,14 +8,21 @@ import livekit.org.webrtc.SurfaceViewRenderer
 
 @Singleton
 class AndroidCallVideoRendererRepository @Inject constructor(
-    private val webRtc: WebRtcRepositoryImpl
+    private val webRtc: WebRtcRepositoryImpl,
+    private val groupSfu: MeteredGroupSfuSessionManager
 ) : CallVideoRendererRepository {
-    override suspend fun attachLocalRenderer(callId: UUID, renderer: SurfaceViewRenderer) =
-        webRtc.attachLocalRenderer(callId, renderer)
+    override suspend fun attachLocalRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        if (groupSfu.hasSession(callId)) groupSfu.attachLocalRenderer(callId, renderer)
+        else webRtc.attachLocalRenderer(callId, renderer)
+    }
 
-    override suspend fun attachRemoteRenderer(callId: UUID, renderer: SurfaceViewRenderer) =
-        webRtc.attachRemoteRenderer(callId, renderer)
+    override suspend fun attachRemoteRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        if (groupSfu.hasSession(callId)) groupSfu.attachRemoteRenderer(callId, renderer)
+        else webRtc.attachRemoteRenderer(callId, renderer)
+    }
 
-    override suspend fun detachRenderer(callId: UUID, renderer: SurfaceViewRenderer) =
-        webRtc.detachRenderer(callId, renderer)
+    override suspend fun detachRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
+        if (groupSfu.hasSession(callId)) groupSfu.detachRenderer(callId, renderer)
+        else webRtc.detachRenderer(callId, renderer)
+    }
 }
