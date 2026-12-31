@@ -478,29 +478,36 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         requireNotNull(sessions[callId]) { "No group SFU session for call $callId." }
 
     private fun dispose(session: Session) {
-        session.cameraCapturer?.let {
-            runCatching { it.stopCapture() }
-            runCatching { it.dispose() }
+        // Startup failure and a concurrent call teardown can both reach dispose().
+        // Make native-resource release idempotent to avoid double-disposing WebRTC objects.
+        synchronized(session) {
+            if (session.disposed) return
+            session.disposed = true
+            session.cameraCapturer?.let {
+                runCatching { it.stopCapture() }
+                runCatching { it.dispose() }
+            }
+            session.localRenderer?.let { renderer -> session.videoTrack?.removeSink(renderer) }
+            session.remoteRenderers.forEach { (trackId, renderer) ->
+                session.remoteVideoTracks[trackId]?.removeSink(renderer)
+            }
+            session.localRenderer = null
+            session.remoteRenderers.clear()
+            session.pendingRemoteRenderer = null
+            session.peer?.close()
+            session.peer?.dispose()
+            session.audioTrack?.dispose()
+            session.audioSource?.dispose()
+            session.videoTrack?.dispose()
+            session.videoSource?.dispose()
+            session.textureHelper?.dispose()
         }
-        session.localRenderer?.let { renderer -> session.videoTrack?.removeSink(renderer) }
-        session.remoteRenderers.forEach { (trackId, renderer) ->
-            session.remoteVideoTracks[trackId]?.removeSink(renderer)
-        }
-        session.localRenderer = null
-        session.remoteRenderers.clear()
-        session.pendingRemoteRenderer = null
-        session.peer?.close()
-        session.peer?.dispose()
-        session.audioTrack?.dispose()
-        session.audioSource?.dispose()
-        session.videoTrack?.dispose()
-        session.videoSource?.dispose()
-        session.textureHelper?.dispose()
     }
 
     private class Session(val callId: UUID, val remoteTracks: MutableSharedFlow<MediaStreamTrack>) {
         val lifecycleMutex = Mutex()
         val negotiationMutex = Mutex()
+        @Volatile var disposed = false
         val connectionStates = MutableStateFlow(CallConnectionState.NEW)
         val remoteVideoTracks = ConcurrentHashMap<String, VideoTrack>()
         @Volatile var localRenderer: SurfaceViewRenderer? = null
