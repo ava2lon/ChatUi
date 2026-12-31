@@ -39,7 +39,7 @@ import livekit.org.webrtc.VideoSource
 import livekit.org.webrtc.VideoTrack
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.content
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Owns one WebRTC PeerConnection per local device for a group call.
@@ -154,7 +154,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             val result = checkNotNull(response.result) { "Metered subscribe response was empty." }
             val offer = result["sessionDescription"]?.jsonObject
                 ?: error("Metered subscribe response did not contain an SDP offer.")
-            val offerSdp = offer["sdp"]?.jsonPrimitive?.content
+            val offerSdp = offer["sdp"]?.jsonPrimitive?.contentOrNull
                 ?: error("Metered subscribe response contained no SDP.")
             val offerType = offer["type"]?.jsonPrimitive?.content
             require(offerType == "offer") { "Metered subscribe response was not an SDP offer." }
