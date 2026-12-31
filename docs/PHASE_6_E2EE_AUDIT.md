@@ -220,3 +220,26 @@ The current inspection establishes the primary plaintext paths, but is not a sub
 ### Current gate
 
 Phase 5 is merged and its automated CI gate is green. Live calling acceptance is deferred to final QA by owner instruction. Phase 6 may now proceed with the remaining source-wide audit and protocol integration evaluation. No production E2EE is active, and no feature may be marked encrypted until ciphertext-only server paths and device-side authenticated decryption are implemented and tested.
+
+
+## 12. Post-Phase-5 merge source audit addendum (2026-12-31)
+
+This addendum supersedes the pre-merge Phase 5 blocker and earlier base-SHA statements above. Phase 5 PR #15 is merged into main at `8a90fa9d18bef7b9ee6db3eeb84fb7534f1ba0a2`. The Phase 6 branch is based on that merge. The owner has explicitly deferred live calling acceptance tests until the app is ready; those tests remain pending and are not represented as passed.
+
+### Additional directly inspected code paths
+
+- `SupabaseMessagingRemoteDataSource`: send maps plaintext to `send_message_v2.p_body`; edit maps plaintext to `edit_message.p_body`; history DTO decodes `body: String` and maps it directly into `RemoteMessage`.
+- `MessageRepositoryImpl`: pending retry replays `message.body`; latest/older sync maps remote plaintext into Room; send inserts plaintext into Room before network send and reconciles plaintext acknowledgement; media message captions are also inserted as plaintext.
+- `MediaDownloadProcessor`: downloads raw object bytes into `filesDir/media/cache/{accountId}`, verifies a server-provided checksum, renames the raw partial file to its final path, and separately downloads the thumbnail as raw bytes. Checksum validation detects corruption, not authenticity or confidentiality.
+- `MediaDownloadRepositoryImpl`: durable transfer rows contain local file paths; WorkManager persists attachment/account identifiers and resumes downloads. These identifiers are not content keys, but recovery and logout cleanup must be designed around encrypted staging and cache lifecycle.
+- `ChatScreen`: message text is rendered from `message.body`; edit UI initializes the editor from plaintext; attachment open/share flow creates a share copy and passes it to Android `FileProvider`. The share-copy path must only materialize authenticated plaintext on an explicit user action and must clean up safely.
+- `TapChatDatabase`: Room schema version remains 6 on the audited Phase 5 merge. Existing message and media transfer entities therefore remain unencrypted at rest.
+- Phase 3 SQL: `send_message_v2` and `edit_message` retain plaintext body parameters; message history RPCs return the messages row. Phase 4 SQL: attachment metadata includes optional `encryption_metadata`, but upload reservation, object policy and checksum do not encrypt file bytes.
+
+### Remaining source-audit items before implementation
+
+The following must still be enumerated with repository-wide search and direct inspection: every notification producer/consumer and FCM payload contract; notification preview rendering; analytics/crash reporting and exception serialization; clipboard, selection, Android Sharesheet and export flows; all image/video/audio thumbnail and transcoding temporary files; logout/account-switch cleanup; group membership mutation and Realtime ordering; all message SQL RPCs/triggers/RLS policies; attachment upload source and staged-file lifecycle; backup/Android Auto Backup policy; and all message/media tests and fixtures. A search returning no matches is not sufficient proof of absence.
+
+### Audit conclusion
+
+The existing product has multiple independent plaintext surfaces: server message rows and RPC payloads, Room message rows, media Storage objects, media cache/share copies, and potentially notification/UI/diagnostic surfaces that still require full enumeration. A future implementation must replace the full data path with authenticated ciphertext envelopes and protocol-managed state. No partial encryption rollout or silent legacy fallback is acceptable. No cryptographic implementation, migration, Edge Function, or production change has been made by this addendum.
