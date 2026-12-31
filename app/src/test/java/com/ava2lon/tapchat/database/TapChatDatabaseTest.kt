@@ -75,7 +75,7 @@ class TapChatDatabaseTest {
         )
 
         assertThat(database.conversationDao().getAll().first()).hasSize(1)
-        assertThat(database.messageDao().getForConversation(conversationId, userId).first()).hasSize(1)
+        assertThat(database.messageDao().getForConversation(conversationId).first()).hasSize(1)
         assertThat(database.conversationParticipantDao().getParticipants(conversationId)).hasSize(1)
         assertThat(database.attachmentMetadataDao().getForMessage(messageId)).hasSize(1)
         val cachedProfile = database.userProfileDao().getById(userId)
