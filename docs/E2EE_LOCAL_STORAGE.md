@@ -38,3 +38,17 @@ Additional source review identified UI and OS surfaces that must be included in 
 - Java/Kotlin immutable Strings and Compose state cannot be reliably zeroized. The design must minimize plaintext lifetime and references, not claim deterministic memory erasure.
 
 Required tests: seed recognizable canary plaintext and inspect Room, files, WorkManager input data, task snapshots, notifications, logs/crash events, clipboard/IME surfaces and external share lifecycle. Verify account lock immediately blocks further decrypt/read access even if leased media cleanup must wait for a player/viewer to release its lease.
+
+
+## Account isolation and background-worker storage review (2026-12-31)
+
+The existing local outbox is not yet safe to reuse as an E2EE queue without redesign:
+
+- Room `Message` has `sender_id` but no immutable owner-account/session-generation field. Pending text DAO queries are global. `MessageSyncWorker` carries no account identity in WorkManager input, and `retryPendingMessages` replays all pending rows whenever any authenticated session exists. The send path then obtains the current authenticated user. On a shared device/account switch, an old account's pending row can be attempted under the new account context. This is a confirmed design-level cross-account isolation risk in the current source.
+- Retry exhaustion also globally marks all pending text rows failed. Every retry, failure, reconciliation, and cleanup query must be owner-scoped.
+- Media upload/download workers already carry account UUIDs and tags; those are identifiers, not message content/keys. E2EE must bind their operations to immutable account/device/session generation and revalidate owner before every decrypt, encrypt, upload and state mutation. Periodic recovery/cleanup workers must enforce per-row owner checks.
+- Conversation list data currently sets lastMessagePreview to null, so no persisted plaintext message snippet is presently emitted there. Keep it generic/null by default after E2EE; only derive opt-in previews in memory after authenticated decryption.
+- DataStore currently contains preferences only (theme, notifications, read receipts, last destination). Media download preferences are also configuration values. Keep all message content, crypto secrets and decrypted previews out of these stores.
+- Sign-out triggers media cleanup but shared Room messages are deliberately retained. A future CryptoSessionCoordinator must lock synchronously on auth-state change, invalidate decrypted StateFlows and cancel in-flight crypto operations before asynchronous cache cleanup. Old ViewModels and workers must be fenced by an auth-session generation.
+
+Required multi-account test: create a pending outbox item as account A, sign out and sign in as account B, execute queued/recovered workers and assert no read/decrypt/send/state mutation for A's record; then sign back in as A and verify only the authorized device resumes it. WorkManager cancellation alone is insufficient because a running worker can race cancellation.
