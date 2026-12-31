@@ -2,7 +2,7 @@ create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
 begin;
-select plan(74);
+select plan(80);
 
 select has_table('public', 'calls', 'calls table exists');
 select has_table('public', 'call_participants', 'call participants table exists');
@@ -233,6 +233,13 @@ select throws_ok(
   ),
   '23514', null, 'call event metadata rejects SDP payloads'
 );
+
+select has_table('public', 'call_sfu_sessions', 'Metered SFU session mapping exists');
+select ok((select relrowsecurity from pg_class where oid='public.call_sfu_sessions'::regclass), 'SFU session mapping has RLS enabled');
+select ok(not has_table_privilege('authenticated','public.call_sfu_sessions','SELECT'), 'authenticated users cannot enumerate SFU session mappings');
+select ok(not has_table_privilege('authenticated','public.call_sfu_sessions','INSERT'), 'authenticated users cannot create SFU session mappings');
+select ok(not has_table_privilege('authenticated','public.call_sfu_sessions','UPDATE'), 'authenticated users cannot alter SFU session mappings');
+select ok(has_table_privilege('service_role','public.call_sfu_sessions','SELECT'), 'trusted service role can read SFU session mappings');
 
 select * from finish();
 rollback;
