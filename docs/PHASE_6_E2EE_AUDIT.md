@@ -243,3 +243,11 @@ The following must still be enumerated with repository-wide search and direct in
 ### Audit conclusion
 
 The existing product has multiple independent plaintext surfaces: server message rows and RPC payloads, Room message rows, media Storage objects, media cache/share copies, and potentially notification/UI/diagnostic surfaces that still require full enumeration. A future implementation must replace the full data path with authenticated ciphertext envelopes and protocol-managed state. No partial encryption rollout or silent legacy fallback is acceptable. No cryptographic implementation, migration, Edge Function, or production change has been made by this addendum.
+
+
+### Notification and explicit-share review
+
+- The merged Phase 5 `TapChatFirebaseMessagingService` handles only `tapchat_call_invite` and `tapchat_missed_call` data messages. The inspected Phase 5 FCM sender sends call identifiers, caller/conversation identifiers, call type and expiry metadata; it does not send chat message bodies. This is not evidence of an implemented encrypted chat-message notification pipeline. The chat-message notification path is not present in the inspected service and must be verified against all future push producers before enabling message notifications.
+- `AndroidCallNotificationRepository` creates a Calls notification channel with `VISIBILITY_PUBLIC`; incoming call notification content contains caller name (or a generic contact label) and call type. This is call metadata, not message plaintext, but the lock-screen visibility setting should be reviewed under the final privacy controls.
+- `MediaShareFileManager.createShareCopy` copies the cached attachment bytes verbatim into `filesDir/media/share`; cleanup is scheduled daily and removes files older than 30 days. Thus a future encrypted-media implementation must distinguish ciphertext cache from the explicitly user-requested plaintext export/share copy, use clear consent/UI, minimize retention, and ensure cancellation/logout cleanup. FileProvider grants access to the exported copy.
+- Repository-wide GitHub code search did not surface notification/clipboard/analytics references reliably; therefore no absence claim is made for clipboard, analytics or crash logging. These remain open audit items pending complete local repository search and test coverage.
