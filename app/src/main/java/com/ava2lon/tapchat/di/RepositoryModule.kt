@@ -26,7 +26,7 @@ import javax.inject.Singleton
 object RepositoryModule {
  @Provides @Singleton fun provideConversationLocalDataSource(c:ConversationDao,m:MessageDao)=ConversationLocalDataSource(c,m)
  @Provides @Singleton fun provideConversationRemoteDataSource(p:SupabaseClientProvider):ConversationRemoteDataSource=SupabaseConversationRemoteDataSource(p)
- @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource,r:ConversationRemoteDataSource):ConversationRepository=ConversationRepositoryImpl(l,r)
+ @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource,r:ConversationRemoteDataSource,g:SessionSecurityCoordinator):ConversationRepository=ConversationRepositoryImpl(l,r,g)
  @Provides @Singleton fun provideMessageLocalDataSource(m:MessageDao,o:MessageOutboxDao)=MessageLocalDataSource(m,o)
  @Provides @Singleton fun provideMessageRemoteDataSource(p:SupabaseClientProvider):MessageRemoteDataSource=SupabaseMessagingRemoteDataSource(p)
  @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider,s:MessageSyncScheduler,m:MediaRepository,g:SessionSecurityCoordinator):MessageRepository=MessageRepositoryImpl(l,r,p,s,m,g)
