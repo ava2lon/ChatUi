@@ -74,8 +74,9 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         check(sessions.putIfAbsent(callId, session) == null) {
             "A group SFU session was concurrently created for this call."
         }
-        try {
-            val config = PeerConnection.RTCConfiguration(rtcServers).apply {
+        session.lifecycleMutex.withLock {
+            try {
+                val config = PeerConnection.RTCConfiguration(rtcServers).apply {
                 sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
                 bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
                 rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
@@ -121,11 +122,12 @@ class MeteredGroupSfuSessionManager @Inject constructor(
             if (callType == CallType.VIDEO) attachCamera(session)
 
             publishLocalTracks(session)
-        } catch (failure: Throwable) {
-            sessions.remove(callId, session)
-            remoteTrackStreams.remove(callId)
-            dispose(session)
-            throw failure
+            } catch (failure: Throwable) {
+                sessions.remove(callId, session)
+                remoteTrackStreams.remove(callId)
+                dispose(session)
+                throw failure
+            }
         }
     }
 
@@ -300,7 +302,11 @@ class MeteredGroupSfuSessionManager @Inject constructor(
 
     suspend fun close(callId: UUID) {
         val session = sessions.remove(callId) ?: return
-        session.negotiationMutex.withLock { dispose(session) }
+        // Wait for startup to finish before disposing native resources. start() holds this
+        // lifecycle lock from reservation through provider negotiation and local publishing.
+        session.lifecycleMutex.withLock {
+            session.negotiationMutex.withLock { dispose(session) }
+        }
         remoteTrackStreams.remove(callId)
     }
 
@@ -493,6 +499,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     }
 
     private class Session(val callId: UUID, val remoteTracks: MutableSharedFlow<MediaStreamTrack>) {
+        val lifecycleMutex = Mutex()
         val negotiationMutex = Mutex()
         val connectionStates = MutableStateFlow(CallConnectionState.NEW)
         val remoteVideoTracks = ConcurrentHashMap<String, VideoTrack>()
