@@ -71,9 +71,10 @@ class CallSessionCoordinator @Inject constructor(
         runCatching {
             connectivityManager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    val wasUnavailable = lastAvailableNetwork == null
                     val changed = lastAvailableNetwork != null && lastAvailableNetwork != network
                     lastAvailableNetwork = network
-                    if (changed) scope.launch { restartActiveCalls() }
+                    if (changed || wasUnavailable) scope.launch { restartActiveCalls() }
                 }
 
                 override fun onLost(network: Network) {
@@ -216,7 +217,9 @@ class CallSessionCoordinator @Inject constructor(
             val groupConnectionJob = if (call.scope == CallScope.GROUP) {
                 scope.launch {
                     groupSfu.observeConnectionStates(call.id).collect { state ->
-                        runCatching { calls.reportConnectionState(call.id, state) }
+                        if (state !in setOf(CallConnectionState.NEW, CallConnectionState.CLOSED)) {
+                            runCatching { calls.reportConnectionState(call.id, state) }
+                        }
                         if (state == CallConnectionState.FAILED) {
                             runCatching { calls.endCall(call.id, CallEndReason.NETWORK) }
                             releaseLocalResources(call.id)
@@ -271,7 +274,10 @@ class CallSessionCoordinator @Inject constructor(
                     RESTART_DELAYS_MS.forEach { delayMs ->
                         kotlinx.coroutines.delay(delayMs)
                         if (connectivityManager.activeNetwork == null) return@forEach
-                        val result = runCatching { webRtc.restartIce(callId) }
+                        val result = runCatching {
+                            if (groupSfu.hasSession(callId)) groupSfu.restartIce(callId)
+                            else webRtc.restartIce(callId)
+                        }
                         if (result.isSuccess) {
                             recovered = true
                             return@launch
