@@ -2,13 +2,11 @@ package com.ava2lon.tapchat.security.session
 
 import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.domain.repository.AuthSessionState
+import com.google.common.truth.Truth.assertThat
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertFalse
-import org.junit.AssertTrue
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SessionSecurityCoordinatorTest {
@@ -21,21 +19,20 @@ class SessionSecurityCoordinatorTest {
 
         coordinator.start()
         runCurrent()
-        assertTrue(coordinator.snapshot.value.locked)
+        assertThat(coordinator.snapshot.value.locked).isTrue()
 
         sessions.value = AuthSessionState.SignedIn(account.toString())
         runCurrent()
         val generation = coordinator.snapshot.value.generation
-        assertTrue(coordinator.snapshot.value.locked)
-        assertFalse(coordinator.isCurrent(account, generation))
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+        assertThat(coordinator.isCurrent(account, generation)).isFalse()
 
-        assertTrue(coordinator.unlockAfterIdentityValidation(account, device, generation))
-        assertTrue(coordinator.isCurrent(account, generation))
+        assertThat(coordinator.unlockAfterIdentityValidation(account, device, generation)).isTrue()
+        assertThat(coordinator.isCurrent(account, generation)).isTrue()
 
-        // Duplicate auth emissions must not invalidate an already validated identity.
         sessions.value = AuthSessionState.SignedIn(account.toString())
         runCurrent()
-        assertTrue(coordinator.isCurrent(account, generation))
+        assertThat(coordinator.isCurrent(account, generation)).isTrue()
     }
 
     @Test
@@ -50,11 +47,11 @@ class SessionSecurityCoordinatorTest {
         val staleGeneration = coordinator.snapshot.value.generation
         coordinator.lockNow()
 
-        assertTrue(coordinator.snapshot.value.locked)
-        assertFalse(coordinator.unlockAfterIdentityValidation(account, device, staleGeneration))
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+        assertThat(coordinator.unlockAfterIdentityValidation(account, device, staleGeneration)).isFalse()
         val currentGeneration = coordinator.snapshot.value.generation
-        assertTrue(coordinator.unlockAfterIdentityValidation(account, device, currentGeneration))
-        assertTrue(coordinator.isCurrent(account, currentGeneration))
+        assertThat(coordinator.unlockAfterIdentityValidation(account, device, currentGeneration)).isTrue()
+        assertThat(coordinator.isCurrent(account, currentGeneration)).isTrue()
     }
 
     @Test
@@ -68,25 +65,25 @@ class SessionSecurityCoordinatorTest {
         coordinator.start()
         runCurrent()
         val generationA = coordinator.snapshot.value.generation
-        assertTrue(coordinator.unlockAfterIdentityValidation(accountA, device, generationA))
+        assertThat(coordinator.unlockAfterIdentityValidation(accountA, device, generationA)).isTrue()
 
         sessions.value = AuthSessionState.SignedIn(accountB.toString())
         runCurrent()
         val afterSwitch = coordinator.snapshot.value
-        assertTrue(afterSwitch.locked)
-        assertEquals(accountB, afterSwitch.accountId)
-        assertTrue(afterSwitch.generation > generationA)
-        assertFalse(coordinator.isCurrent(accountA, generationA))
+        assertThat(afterSwitch.locked).isTrue()
+        assertThat(afterSwitch.accountId).isEqualTo(accountB)
+        assertThat(afterSwitch.generation).isGreaterThan(generationA)
+        assertThat(coordinator.isCurrent(accountA, generationA)).isFalse()
 
         sessions.value = AuthSessionState.RefreshFailed
         runCurrent()
-        assertTrue(coordinator.snapshot.value.locked)
-        assertEquals(null, coordinator.snapshot.value.accountId)
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+        assertThat(coordinator.snapshot.value.accountId).isNull()
 
         sessions.value = AuthSessionState.SignedIn("not-a-uuid")
         runCurrent()
-        assertTrue(coordinator.snapshot.value.locked)
-        assertEquals(null, coordinator.snapshot.value.accountId)
+        assertThat(coordinator.snapshot.value.locked).isTrue()
+        assertThat(coordinator.snapshot.value.accountId).isNull()
     }
 
     private class FakeAuthRepository(
