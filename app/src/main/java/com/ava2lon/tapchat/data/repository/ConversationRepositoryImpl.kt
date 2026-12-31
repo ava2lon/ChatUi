@@ -34,14 +34,24 @@ class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,p
    GroupMember(it.userId,it.username,it.displayName,it.role,it.joinedAt)
   }
  override suspend fun addGroupMember(conversationId:String,userId:String)=remote.addGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
- override suspend fun removeGroupMember(conversationId:String,userId:String)=remote.removeGroupMember(UUID.fromString(conversationId),UUID.fromString(userId))
+ override suspend fun removeGroupMember(conversationId:String,userId:String) {
+  val conversation=UUID.fromString(conversationId)
+  val member=UUID.fromString(userId)
+  remote.removeGroupMember(conversation,member)
+  local.deactivateParticipant(conversation,member)
+ }
  override suspend fun setGroupMemberAdmin(conversationId:String,userId:String,isAdmin:Boolean)=remote.setGroupMemberAdmin(UUID.fromString(conversationId),UUID.fromString(userId),isAdmin)
  override suspend fun updateGroupMetadata(conversationId:String,title:String,description:String?,avatarUrl:String?) {
   val id = UUID.fromString(conversationId)
   remote.updateGroupMetadata(id,title,description,avatarUrl)
   local.updateGroupMetadata(id,title,description,avatarUrl)
  }
- override suspend fun leaveGroup(conversationId:String)=remote.leaveGroup(UUID.fromString(conversationId))
+ override suspend fun leaveGroup(conversationId:String) {
+  val conversation=UUID.fromString(conversationId)
+  val account=sessionSecurity.snapshot.value.accountId
+  remote.leaveGroup(conversation)
+  if(account!=null) local.deactivateParticipant(conversation,account)
+ }
  override suspend fun transferGroupOwnership(conversationId:String,newOwnerId:String)=remote.transferGroupOwnership(UUID.fromString(conversationId),UUID.fromString(newOwnerId))
  override suspend fun markAsRead(conversationId:String)=remote.markAsRead(UUID.fromString(conversationId))
 }
