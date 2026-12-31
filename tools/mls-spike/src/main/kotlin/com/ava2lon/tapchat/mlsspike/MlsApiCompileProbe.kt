@@ -11,7 +11,7 @@ import com.vitorpamplona.mls.group.MlsGroup
  */
 internal class MlsApiCompileProbe {
     fun createGroupAndEncryptProbe(): ByteArray {
-        val group = MlsGroup.create(identity = "tapchat-mls-compatibility-probe".encodeToByteArray())
+        val group = MlsGroup.create("tapchat-mls-compatibility-probe".encodeToByteArray())
         return group.encrypt("compile-probe".encodeToByteArray())
     }
 }
