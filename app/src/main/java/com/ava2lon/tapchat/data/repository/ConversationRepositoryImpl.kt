@@ -9,10 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 class ConversationRepositoryImpl(private val local:ConversationLocalDataSource,private val remote:ConversationRemoteDataSource):ConversationRepository {
  override fun getConversations():Flow<List<ConversationSummary>> = local.getConversations()
- override fun getConversations():Flow<List<ConversationSummary>> =
-  sessionSecurity.snapshot.flatMapLatest { snapshot ->
-   snapshot.accountId?.let(local::getConversations) ?: flowOf(emptyList())
-  }
  override fun getConversation(conversationId:String):Flow<ConversationSummary?> = try {
   val id=UUID.fromString(conversationId)
   kotlinx.coroutines.flow.flow { emit(local.getConversation(id)?.let{c->ConversationSummary(c.id,c.title?:"Conversation",c.avatarUrl,null,c.updatedAt,0,c.isGroup,c.description)}) }
