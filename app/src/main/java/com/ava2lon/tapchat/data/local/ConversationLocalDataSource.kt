@@ -3,7 +3,6 @@ package com.ava2lon.tapchat.data.local
 import com.ava2lon.tapchat.database.Conversation
 import com.ava2lon.tapchat.database.ConversationDao
 import com.ava2lon.tapchat.database.MessageDao
-import com.ava2lon.tapchat.database.ConversationParticipantDao
 import com.ava2lon.tapchat.database.TapChatDatabase
 import com.ava2lon.tapchat.domain.model.ConversationSummary
 import kotlinx.coroutines.flow.Flow
@@ -15,11 +14,10 @@ import java.util.UUID
 
 class ConversationLocalDataSource(
     private val conversationDao: ConversationDao,
-    private val messageDao: MessageDao,
-    private val participantDao: ConversationParticipantDao
+    private val messageDao: MessageDao
 ) {
-    fun getConversations(accountId: UUID): Flow<List<ConversationSummary>> {
-        return conversationDao.getAllForAccount(accountId).map { conversations ->
+    fun getConversations(): Flow<List<ConversationSummary>> {
+        return conversationDao.getAll().map { conversations ->
             conversations.map { c ->
                 ConversationSummary(
                     conversationId = c.id,
@@ -39,6 +37,4 @@ class ConversationLocalDataSource(
     suspend fun insert(conversation: Conversation) = conversationDao.insert(conversation)
     suspend fun updateGroupMetadata(id: UUID, title: String, description: String?, avatarUrl: String?) =
         conversationDao.updateGroupMetadata(id, title, description, avatarUrl, System.currentTimeMillis())
-    suspend fun deactivateParticipant(conversationId: UUID, userId: UUID) =
-        participantDao.deactivate(conversationId, userId)
 }
