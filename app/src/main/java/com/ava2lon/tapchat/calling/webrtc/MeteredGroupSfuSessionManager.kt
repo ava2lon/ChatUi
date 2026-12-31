@@ -130,7 +130,7 @@ class MeteredGroupSfuSessionManager @Inject constructor(
     fun hasSession(callId: UUID): Boolean = sessions.containsKey(callId)
 
     fun remoteVideoTrackIds(callId: UUID): List<String> =
-        requireSession(callId).remoteVideoTracks.keys().toList()
+        requireSession(callId).remoteVideoTracks.keys.toList()
 
     fun observeConnectionStates(callId: UUID): Flow<CallConnectionState> =
         requireSession(callId).connectionStates.asStateFlow()
@@ -168,6 +168,29 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 SfuSessionDescription("answer", answer.description)
             )
             remote.forEach { session.subscribedTrackKeys += "${it.sessionId}:${it.trackId}" }
+        }
+    }
+
+    suspend fun restartIce(callId: UUID) {
+        val session = requireSession(callId)
+        session.negotiationMutex.withLock {
+            val peer = checkNotNull(session.peer)
+            peer.restartIce()
+            val offer = createDescription(peer, offer = true, iceRestart = true)
+            setDescription(peer, offer, local = true)
+            val response = sfu.renegotiate(
+                callId,
+                checkNotNull(session.providerSessionId),
+                SfuSessionDescription("offer", offer.description)
+            )
+            val answer = response.result["sessionDescription"]?.jsonObject
+                ?: error("Metered ICE restart response did not contain an SDP answer.")
+            val answerSdp = answer["sdp"]?.jsonPrimitive?.content
+                ?: error("Metered ICE restart response contained no SDP.")
+            require(answer["type"]?.jsonPrimitive?.content == "answer") {
+                "Metered ICE restart response was not an SDP answer."
+            }
+            setDescription(peer, SessionDescription(SessionDescription.Type.ANSWER, answerSdp), local = false)
         }
     }
 
@@ -382,12 +405,15 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 PeerConnection.PeerConnectionState.CONNECTING -> CallConnectionState.CONNECTING
                 else -> CallConnectionState.NEW
             }
-            session.connectionStates.tryEmit(mapped)
+            session.connectionStates.value = mapped
         }
     }
 
-    private suspend fun createDescription(peer: PeerConnection, offer: Boolean): SessionDescription =
+    private suspend fun createDescription(peer: PeerConnection, offer: Boolean, iceRestart: Boolean = false): SessionDescription =
         suspendCancellableCoroutine { continuation ->
+            val constraints = MediaConstraints().apply {
+                if (iceRestart) mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+            }
             val observer = object : SdpObserver {
                 override fun onCreateSuccess(description: SessionDescription) {
                     if (continuation.isActive) continuation.resume(description) {}
@@ -400,8 +426,8 @@ class MeteredGroupSfuSessionManager @Inject constructor(
                 }
                 override fun onSetFailure(error: String) = Unit
             }
-            if (offer) peer.createOffer(observer, MediaConstraints())
-            else peer.createAnswer(observer, MediaConstraints())
+            if (offer) peer.createOffer(observer, constraints)
+            else peer.createAnswer(observer, constraints)
         }
 
     private suspend fun setDescription(
