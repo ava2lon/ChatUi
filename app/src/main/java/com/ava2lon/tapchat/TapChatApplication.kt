@@ -6,6 +6,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.ava2lon.tapchat.data.remote.RealtimeSessionCoordinator
 import com.ava2lon.tapchat.data.remote.MediaAccountSessionCoordinator
+import com.ava2lon.tapchat.security.session.SessionSecurityCoordinator
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -14,6 +15,7 @@ class TapChatApplication : Application() {
     @Inject lateinit var realtimeSessionCoordinator: RealtimeSessionCoordinator
     @Inject lateinit var mediaAccountSessionCoordinator: MediaAccountSessionCoordinator
     @Inject lateinit var pushTokenRegistrationCoordinator: PushTokenRegistrationCoordinator
+    @Inject lateinit var sessionSecurityCoordinator: SessionSecurityCoordinator
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.FIREBASE_CONFIGURED && FirebaseApp.getApps(this).isEmpty()) {
@@ -27,6 +29,8 @@ class TapChatApplication : Application() {
                     .build()
             )
         }
+        // Establish the fail-closed security observer before other session-bound workers.
+        sessionSecurityCoordinator.start()
         realtimeSessionCoordinator.start()
         mediaAccountSessionCoordinator.start()
         pushTokenRegistrationCoordinator.start()
