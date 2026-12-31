@@ -24,3 +24,17 @@ Field-level encryption protects only the fields actually encrypted. It does not 
 Room is version 7 and `Message.body` is a plaintext `String`; attachment metadata also persists filename, MIME type, dimensions, duration, waveform, checksum and local paths. The database builder uses default Room/SQLite and the manifest sets `allowBackup=false`; neither setting encrypts the database or supplies recovery. The media account coordinator intentionally retains shared Room messages when switching accounts while clearing account-scoped media cache. Crypto state, decrypted message projections and account-specific keys therefore need explicit account binding, locking and invalidation on logout/account replacement. A test must switch from account A to account B and prove A's decrypted content and keys cannot be read or rendered.
 
 The existing media cache manager uses playback/view leases and may defer physical file deletion while a consumer holds a lease. Decrypted cache needs the same lifetime discipline plus an immediate logical lock: logout/revocation must block reads and opens immediately even if physical deletion is deferred. MLS serialized group state and KeyPackage private material must be Keystore-wrapped, protected against rollback, excluded from Android backup, and overwritten when superseded.
+
+
+## UI plaintext lifetime and operating-system egress review (2026-12-31)
+
+Additional source review identified UI and OS surfaces that must be included in the local-storage threat boundary:
+
+- ChatScreen renders decrypted message text and seeds the edit dialog's Compose state from the existing message body. E2EE integration must gate rendering on an unlocked/authorized crypto state and clear message/edit/composer state on logout, account switch, conversation switch, lock timeout, key revocation and identity-change handling. Do not persist decrypted text into SavedStateHandle, saved-instance state, Room, DataStore or WorkManager inputs.
+- The default Compose text fields currently have no explicit privacy-oriented IME flag in the inspected screen. A future E2EE UI should request no personalized learning where Android supports it, while clearly documenting that third-party keyboards remain outside TapChat's trust boundary.
+- No explicit FLAG_SECURE use was found in the inspected source search. Decide whether chat windows should block screenshots/task snapshots/screen recording, and test Recents previews and OEM behavior. FLAG_SECURE is a defense-in-depth control, not a guarantee against a compromised device or external camera.
+- Standard Android backup is disabled in the manifest. That does not encrypt local SQLite/files, protect runtime memory, or provide account/device recovery.
+- Opening an attachment creates a share copy and grants a FileProvider URI to another app. Treat this as deliberate plaintext export; use short retention, cleanup/revocation where possible, and warn that the receiving app may retain its own copy.
+- Java/Kotlin immutable Strings and Compose state cannot be reliably zeroized. The design must minimize plaintext lifetime and references, not claim deterministic memory erasure.
+
+Required tests: seed recognizable canary plaintext and inspect Room, files, WorkManager input data, task snapshots, notifications, logs/crash events, clipboard/IME surfaces and external share lifecycle. Verify account lock immediately blocks further decrypt/read access even if leased media cleanup must wait for a player/viewer to release its lease.
