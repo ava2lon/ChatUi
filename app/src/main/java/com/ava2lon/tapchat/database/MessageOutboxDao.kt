@@ -49,6 +49,9 @@ interface MessageOutboxDao {
     @Query("DELETE FROM message_outbox WHERE outboxId = :outboxId AND account_id = :accountId")
     suspend fun deleteForAccount(outboxId: UUID, accountId: UUID): Int
 
+    @Query("UPDATE message_outbox SET status = 'Retry', updated_at = :now WHERE account_id = :accountId AND status = 'Sending' AND updated_at < :staleBefore")
+    suspend fun recoverStaleSending(accountId: UUID, staleBefore: Long, now: Long): Int
+
     @Query("SELECT COUNT(*) FROM message_outbox WHERE account_id = :accountId AND status IN ('Pending', 'Retry')")
     suspend fun pendingCount(accountId: UUID): Int
 
