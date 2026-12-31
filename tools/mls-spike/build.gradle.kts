@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.ava2lon.tapchat.mlsspike"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
@@ -13,7 +13,7 @@ android {
 
 dependencies {
     // Deliberately isolated: this dependency is not added to :app.
-    implementation("com.vitorpamplona.mls:mls-android:1.6.0")
+    implementation("com.vitorpamplona.mls:mls-jvm:1.6.0")
 }
 
 tasks.register("verifyMlsSpike") {
