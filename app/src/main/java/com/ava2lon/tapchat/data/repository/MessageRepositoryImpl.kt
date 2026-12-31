@@ -138,14 +138,42 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   val conversation=UUID.fromString(conversationId);require(body.isNotBlank()&&body.length<=10000){"Message must contain 1 to 10000 characters."}
   val client=provider.client?:error("Supabase backend is unavailable.")
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:error("Authentication is required.")
-  local.insert(Message(clientMessageId,conversation,sender,"Sent","Pending",body,created_at=System.currentTimeMillis(),clientMessageId=clientMessageId,replyToId=replyToMessageId,forwardedFromMessageId=forwardedFromMessageId))
-  syncScheduler.enqueue()
+  val generation=sessionSecurity.snapshot.value.generation
+  check(sessionSecurity.isAuthenticatedSessionCurrent(sender,generation)) { "Authenticated session is not ready for message delivery." }
+  val now=System.currentTimeMillis()
+  val message=Message(clientMessageId,conversation,sender,"Sent","Pending",body,created_at=now,clientMessageId=clientMessageId,replyToId=replyToMessageId,forwardedFromMessageId=forwardedFromMessageId)
+  val outbox=MessageOutboxEntity(UUID.randomUUID(),clientMessageId,sender,"Pending",0,now,now)
+  local.enqueue(message,outbox)
+  syncScheduler.enqueue(sender,generation)
   try{
-   local.updateStatus(clientMessageId,"Sending")
+   check(sessionSecurity.isAuthenticatedSessionCurrent(sender,generation) && client.auth.currentSessionOrNull()?.user?.id==sender.toString()) { "Account session changed before message delivery." }
+   local.updateOutbox(outbox.outboxId,sender,"Sending",System.currentTimeMillis())
+   local.updateOutboxMessageStatus(outbox.outboxId,sender,"Sending")
    val ack=remote.sendMessage(conversation,clientMessageId,body,replyToMessageId,forwardedFromMessageId)
+   check(sessionSecurity.isAuthenticatedSessionCurrent(sender,generation) && client.auth.currentSessionOrNull()?.user?.id==sender.toString()) { "Account session changed during message delivery." }
    val row=Message(ack.id,ack.conversationId,ack.senderId,"Sent","Sent",ack.body,created_at=ack.createdAt,clientMessageId=ack.clientMessageId,replyToId=ack.replyToMessageId,forwardedFromMessageId=ack.forwardedFromMessageId,editedAt=ack.editedAt,deletedAt=ack.deletedAt)
-   local.reconcile(sender,clientMessageId,row);return ack.id
-  }catch(e:CancellationException){local.updateStatus(clientMessageId,"Pending");throw e}
-  catch(e:Exception){val msg=e.message.orEmpty();val permanent=listOf("401","403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)};local.updateStatus(clientMessageId,if(permanent)"Failed" else "Pending");if(!permanent)syncScheduler.enqueue();throw e}
+   local.reconcile(sender,clientMessageId,row)
+   local.deleteOutbox(outbox.outboxId,sender)
+   return ack.id
+  }catch(e:CancellationException){
+   if(sessionSecurity.isAuthenticatedSessionCurrent(sender,generation)){
+    local.updateOutbox(outbox.outboxId,sender,"Pending",System.currentTimeMillis())
+    local.updateOutboxMessageStatus(outbox.outboxId,sender,"Pending")
+   }
+   throw e
+  }catch(e:Exception){
+   if(!sessionSecurity.isAuthenticatedSessionCurrent(sender,generation)) throw e
+   val msg=e.message.orEmpty()
+   val permanent=listOf("401","403","42501","22023","P0001","Authentication required","Invalid message","Conversation not found","Reply target unavailable").any{msg.contains(it,true)}
+   if(permanent){
+    local.updateOutboxMessageStatus(outbox.outboxId,sender,"Failed")
+    local.deleteOutbox(outbox.outboxId,sender)
+   }else{
+    local.updateOutbox(outbox.outboxId,sender,"Retry",System.currentTimeMillis())
+    local.updateOutboxMessageStatus(outbox.outboxId,sender,"Pending")
+    syncScheduler.enqueue(sender,generation)
+   }
+   throw e
+  }
  }
 }
