@@ -36,6 +36,7 @@ function isSessionDescription(value: unknown): value is SessionDescription {
 
 async function meteredRequest(path: string, method: string, body?: JsonObject): Promise<{ ok: boolean; status: number; data: unknown }> {
   const response = await fetch(`${sfuBaseUrl}/api/sfu/${encodeURIComponent(sfuAppId)}${path}`, {
+    signal: AbortSignal.timeout(10_000),
     method,
     headers: {
       authorization: `Bearer ${sfuSecret}`,
@@ -80,9 +81,15 @@ Deno.serve(async (request) => {
   const { data: userData, error: authError } = await userClient.auth.getUser();
   if (authError || !userData.user) return respond(401, { error: "unauthorized" });
 
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > 128_000) {
+    return respond(413, { error: "request_too_large" });
+  }
   let body: JsonObject;
   try {
-    const parsed: unknown = await request.json();
+    const rawBody = await request.text();
+    if (rawBody.length > 128_000) return respond(413, { error: "request_too_large" });
+    const parsed: unknown = JSON.parse(rawBody);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return respond(400, { error: "invalid_request" });
     }
@@ -188,7 +195,8 @@ Deno.serve(async (request) => {
     const { data: sessions, error: sessionsError } = await admin.from("call_sfu_sessions")
       .select("provider_session_id,user_id,device_id")
       .eq("call_id", body.call_id)
-      .eq("session_state", "active");
+      .eq("session_state", "active")
+      .limit(32);
     if (sessionsError) return respond(503, { error: "sfu_session_lookup_failed" });
 
     const tracks: JsonObject[] = [];
