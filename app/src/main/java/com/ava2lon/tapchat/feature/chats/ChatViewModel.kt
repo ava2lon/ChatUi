@@ -10,7 +10,6 @@ import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
 import com.ava2lon.tapchat.calling.domain.model.CallType
 import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
-import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
 import com.ava2lon.tapchat.media.data.download.MediaCacheManager
@@ -45,7 +44,6 @@ class ChatViewModel @Inject constructor(
     private val repository: MessageRepository,
     private val conversationRepository: ConversationRepository,
     private val realtime: SupabaseConversationRealtimeDataSource,
-    private val syncScheduler: MessageSyncScheduler,
     private val mediaRepository: MediaRepository,
     private val mediaUploadRepository: MediaUploadRepository,
     private val mediaDownloadRepository: MediaDownloadRepository,
@@ -78,7 +76,6 @@ class ChatViewModel @Inject constructor(
     private val messages = repository.getMessages(conversationId)
 
     init {
-        syncScheduler.enqueue()
         viewModelScope.launch {
             messages.collect { items ->
                 runCatching { repository.getReactions(items.map { it.messageId }) }
