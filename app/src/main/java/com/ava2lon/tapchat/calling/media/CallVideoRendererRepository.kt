@@ -10,5 +10,6 @@ import livekit.org.webrtc.SurfaceViewRenderer
 interface CallVideoRendererRepository {
     suspend fun attachLocalRenderer(callId: UUID, renderer: SurfaceViewRenderer)
     suspend fun attachRemoteRenderer(callId: UUID, renderer: SurfaceViewRenderer)
+    suspend fun attachRemoteTrackRenderer(callId: UUID, trackId: String, renderer: SurfaceViewRenderer)
     suspend fun detachRenderer(callId: UUID, renderer: SurfaceViewRenderer)
 }
