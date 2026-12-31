@@ -310,7 +310,8 @@ class CallSessionCoordinator @Inject constructor(
         setupMutex.withLock { callId in activeCallIds }
 
     private suspend fun releaseLocalResources(callId: UUID) {
-        setupMutex.withLock { activeCallIds.remove(callId) }
+        val wasActive = setupMutex.withLock { activeCallIds.remove(callId) }
+        if (!wasActive) return
         restartJobs.remove(callId)?.cancel()
         preferredMicrophoneState.remove(callId)
         observerJobs.remove(callId)?.forEach { it.cancel() }
