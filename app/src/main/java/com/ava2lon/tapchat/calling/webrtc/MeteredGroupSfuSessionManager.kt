@@ -1,0 +1,333 @@
+package com.ava2lon.tapchat.calling.webrtc
+
+import android.content.Context
+import com.ava2lon.tapchat.calling.data.remote.SfuPublishedTrack
+import com.ava2lon.tapchat.calling.data.remote.SfuRemoteTrackReference
+import com.ava2lon.tapchat.calling.data.remote.SfuSessionDescription
+import com.ava2lon.tapchat.calling.data.remote.SupabaseMeteredGroupSfuRepository
+import com.ava2lon.tapchat.calling.domain.model.CallType
+import com.ava2lon.tapchat.calling.domain.model.IceServer
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.suspendCancellableCoroutine
+import livekit.org.webrtc.AudioSource
+import livekit.org.webrtc.AudioTrack
+import livekit.org.webrtc.Camera1Enumerator
+import livekit.org.webrtc.Camera2Enumerator
+import livekit.org.webrtc.CameraVideoCapturer
+import livekit.org.webrtc.IceCandidate
+import livekit.org.webrtc.MediaConstraints
+import livekit.org.webrtc.MediaStreamTrack
+import livekit.org.webrtc.PeerConnection
+import livekit.org.webrtc.RtpTransceiver
+import livekit.org.webrtc.SdpObserver
+import livekit.org.webrtc.SessionDescription
+import livekit.org.webrtc.SurfaceTextureHelper
+import livekit.org.webrtc.VideoSource
+import livekit.org.webrtc.VideoTrack
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.content
+
+/**
+ * Owns one WebRTC PeerConnection per local device for a group call.
+ * Metered handles media routing; Supabase is used only for trusted control-plane requests.
+ */
+@Singleton
+class MeteredGroupSfuSessionManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val engine: WebRtcEngineProvider,
+    private val sfu: SupabaseMeteredGroupSfuRepository
+) {
+    private val sessions = ConcurrentHashMap<UUID, Session>()
+
+    suspend fun start(callId: UUID, callType: CallType, iceServers: List<IceServer>) {
+        require(iceServers.isNotEmpty()) { "Authenticated ICE servers are required." }
+        check(!sessions.containsKey(callId)) { "A group SFU session already exists for this call." }
+
+        val rtcServers = iceServers.flatMap { server ->
+            server.urls.map { url ->
+                PeerConnection.IceServer.builder(url).apply {
+                    server.username?.takeIf(String::isNotBlank)?.let(::setUsername)
+                    server.credential?.takeIf(String::isNotBlank)?.let(::setPassword)
+                }.createIceServer()
+            }
+        }
+        require(rtcServers.isNotEmpty()) { "No usable ICE server URLs were provided." }
+
+        val session = Session(callId)
+        val config = PeerConnection.RTCConfiguration(rtcServers).apply {
+            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+            rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+        }
+        val peer = engine.factory.createPeerConnection(config, observer(session))
+            ?: error("WebRTC could not create a group-call PeerConnection.")
+        session.peer = peer
+
+        try {
+            session.audioTransceiver = peer.addTransceiver(
+                MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
+                RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
+            ) ?: error("Unable to create the group audio transceiver.")
+            if (callType == CallType.VIDEO) {
+                session.videoTransceiver = peer.addTransceiver(
+                    MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO,
+                    RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
+                ) ?: error("Unable to create the group video transceiver.")
+            }
+
+            val initialOffer = createDescription(peer, offer = true)
+            setDescription(peer, initialOffer, local = true)
+            val created = sfu.createSession(
+                callId,
+                SfuSessionDescription("offer", initialOffer.description)
+            )
+            require(created.sessionId.isNotBlank())
+            setDescription(
+                peer,
+                SessionDescription(SessionDescription.Type.ANSWER, created.sessionDescription.sdp),
+                local = false
+            )
+            session.providerSessionId = created.sessionId
+
+            val audioSource = engine.factory.createAudioSource(MediaConstraints())
+            val audioTrack = engine.factory.createAudioTrack("tapchat-group-audio-$callId", audioSource)
+            check(session.audioTransceiver?.sender?.setTrack(audioTrack, false) == true) {
+                "Unable to attach the group audio track."
+            }
+            session.audioSource = audioSource
+            session.audioTrack = audioTrack
+
+            if (callType == CallType.VIDEO) attachCamera(session)
+
+            check(sessions.putIfAbsent(callId, session) == null) {
+                "A group SFU session was concurrently created for this call."
+            }
+            publishLocalTracks(session)
+        } catch (failure: Throwable) {
+            dispose(session)
+            throw failure
+        }
+    }
+
+    fun observeRemoteTracks(callId: UUID): Flow<MediaStreamTrack> =
+        requireNotNull(sessions[callId]) { "No group SFU session for this call." }
+            .remoteTracks.asSharedFlow()
+
+    suspend fun refreshSubscriptions(callId: UUID) {
+        val session = requireSession(callId)
+        session.negotiationMutex.withLock {
+            val sessionId = checkNotNull(session.providerSessionId)
+            val remote = sfu.listTracks(callId).tracks
+                .filter { it.sessionId != sessionId }
+                .distinctBy { "${it.sessionId}:${it.trackId}" }
+            if (remote.isEmpty()) return
+            val response = sfu.subscribeTracks(
+                callId,
+                sessionId,
+                remote.map { SfuRemoteTrackReference(it.sessionId, it.trackId) }
+            )
+            val offer = response.result["sessionDescription"]?.jsonObject
+                ?: error("Metered subscribe response did not contain an SDP offer.")
+            val offerSdp = offer["sdp"]?.jsonPrimitive?.content
+                ?: error("Metered subscribe response contained no SDP.")
+            val offerType = offer["type"]?.jsonPrimitive?.content
+            require(offerType == "offer") { "Metered subscribe response was not an SDP offer." }
+
+            val peer = checkNotNull(session.peer)
+            setDescription(peer, SessionDescription(SessionDescription.Type.OFFER, offerSdp), local = false)
+            val answer = createDescription(peer, offer = false)
+            setDescription(peer, answer, local = true)
+            sfu.renegotiate(
+                callId,
+                sessionId,
+                SfuSessionDescription("answer", answer.description)
+            )
+        }
+    }
+
+    suspend fun setMicrophoneEnabled(callId: UUID, enabled: Boolean) {
+        requireSession(callId).audioTrack?.setEnabled(enabled)
+            ?: error("Group audio track is not initialized.")
+    }
+
+    suspend fun setCameraEnabled(callId: UUID, enabled: Boolean) {
+        requireSession(callId).videoTrack?.setEnabled(enabled)
+            ?: error("Group video capture is not initialized.")
+    }
+
+    suspend fun close(callId: UUID) {
+        val session = sessions.remove(callId) ?: return
+        session.negotiationMutex.withLock { dispose(session) }
+    }
+
+    private suspend fun publishLocalTracks(session: Session) {
+        session.negotiationMutex.withLock {
+            val peer = checkNotNull(session.peer)
+            val tracks = buildList {
+                val audio = checkNotNull(session.audioTrack)
+                val audioMid = session.audioTransceiver?.mid
+                    ?: error("Audio transceiver MID is unavailable.")
+                add(SfuPublishedTrack(audio.id(), audioMid, "microphone"))
+
+                session.videoTrack?.let { video ->
+                    val videoMid = session.videoTransceiver?.mid
+                        ?: error("Video transceiver MID is unavailable.")
+                    add(SfuPublishedTrack(video.id(), videoMid, "camera"))
+                }
+            }
+            val offer = createDescription(peer, offer = true)
+            setDescription(peer, offer, local = true)
+            val response = sfu.publishTracks(
+                session.callId,
+                checkNotNull(session.providerSessionId),
+                tracks,
+                SfuSessionDescription("offer", offer.description)
+            )
+            val answer = response.result["sessionDescription"]?.jsonObject
+                ?: error("Metered publish response did not contain an SDP answer.")
+            val answerSdp = answer["sdp"]?.jsonPrimitive?.content
+                ?: error("Metered publish response contained no SDP.")
+            require(answer["type"]?.jsonPrimitive?.content == "answer") {
+                "Metered publish response was not an SDP answer."
+            }
+            setDescription(peer, SessionDescription(SessionDescription.Type.ANSWER, answerSdp), local = false)
+        }
+    }
+
+    private fun attachCamera(session: Session) {
+        val enumerator = if (Camera2Enumerator.isSupported(context)) {
+            Camera2Enumerator(context)
+        } else {
+            Camera1Enumerator(true)
+        }
+        val cameraName = enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
+            ?: enumerator.deviceNames.firstOrNull { enumerator.isBackFacing(it) }
+            ?: error("No supported camera is available.")
+        val capturer = enumerator.createCapturer(cameraName, null)
+            ?: error("Unable to create the group-call camera capturer.")
+        val source = engine.factory.createVideoSource(false)
+        val texture = SurfaceTextureHelper.create(
+            "TapChatGroupCamera-${session.callId}",
+            engine.eglBase.eglBaseContext
+        )
+        capturer.initialize(texture, context.applicationContext, source.capturerObserver)
+        capturer.startCapture(1280, 720, 24)
+        val track = engine.factory.createVideoTrack("tapchat-group-video-${session.callId}", source)
+        check(session.videoTransceiver?.sender?.setTrack(track, false) == true) {
+            capturer.stopCapture()
+            capturer.dispose()
+            texture.dispose()
+            source.dispose()
+            track.dispose()
+            error("Unable to attach the group video track.")
+        }
+        session.cameraCapturer = capturer
+        session.videoSource = source
+        session.textureHelper = texture
+        session.videoTrack = track
+    }
+
+    private fun observer(session: Session) = object : PeerConnection.Observer {
+        override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = Unit
+        override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+        override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) = Unit
+        override fun onIceCandidate(candidate: IceCandidate) = Unit
+        override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) = Unit
+        override fun onAddStream(stream: livekit.org.webrtc.MediaStream) = Unit
+        override fun onRemoveStream(stream: livekit.org.webrtc.MediaStream) = Unit
+        override fun onDataChannel(channel: livekit.org.webrtc.DataChannel) = Unit
+        override fun onRenegotiationNeeded() = Unit
+        override fun onAddTrack(
+            receiver: livekit.org.webrtc.RtpReceiver,
+            streams: Array<out livekit.org.webrtc.MediaStream>
+        ) {
+            receiver.track()?.let { track -> session.remoteTracks.tryEmit(track) }
+        }
+        override fun onConnectionChange(state: PeerConnection.PeerConnectionState) = Unit
+    }
+
+    private suspend fun createDescription(peer: PeerConnection, offer: Boolean): SessionDescription =
+        suspendCancellableCoroutine { continuation ->
+            val observer = object : SdpObserver {
+                override fun onCreateSuccess(description: SessionDescription) {
+                    if (continuation.isActive) continuation.resume(description) {}
+                }
+                override fun onSetSuccess() = Unit
+                override fun onCreateFailure(error: String) {
+                    if (continuation.isActive) continuation.resumeWith(
+                        Result.failure(IllegalStateException(error))
+                    )
+                }
+                override fun onSetFailure(error: String) = Unit
+            }
+            if (offer) peer.createOffer(observer, MediaConstraints())
+            else peer.createAnswer(observer, MediaConstraints())
+        }
+
+    private suspend fun setDescription(
+        peer: PeerConnection,
+        description: SessionDescription,
+        local: Boolean
+    ) {
+        suspendCancellableCoroutine { continuation ->
+            val observer = object : SdpObserver {
+                override fun onCreateSuccess(value: SessionDescription) = Unit
+                override fun onSetSuccess() {
+                    if (continuation.isActive) continuation.resume(Unit) {}
+                }
+                override fun onCreateFailure(error: String) = Unit
+                override fun onSetFailure(error: String) {
+                    if (continuation.isActive) continuation.resumeWith(
+                        Result.failure(IllegalStateException(error))
+                    )
+                }
+            }
+            if (local) peer.setLocalDescription(observer, description)
+            else peer.setRemoteDescription(observer, description)
+        }
+    }
+
+    private fun requireSession(callId: UUID): Session =
+        requireNotNull(sessions[callId]) { "No group SFU session for call $callId." }
+
+    private fun dispose(session: Session) {
+        session.cameraCapturer?.let {
+            runCatching { it.stopCapture() }
+            runCatching { it.dispose() }
+        }
+        session.peer?.close()
+        session.peer?.dispose()
+        session.audioTrack?.dispose()
+        session.audioSource?.dispose()
+        session.videoTrack?.dispose()
+        session.videoSource?.dispose()
+        session.textureHelper?.dispose()
+    }
+
+    private class Session(val callId: UUID) {
+        val negotiationMutex = Mutex()
+        val remoteTracks = MutableSharedFlow<MediaStreamTrack>(extraBufferCapacity = 32)
+        var peer: PeerConnection? = null
+        var providerSessionId: String? = null
+        var audioTransceiver: RtpTransceiver? = null
+        var videoTransceiver: RtpTransceiver? = null
+        var audioSource: AudioSource? = null
+        var audioTrack: AudioTrack? = null
+        var videoSource: VideoSource? = null
+        var videoTrack: VideoTrack? = null
+        var cameraCapturer: CameraVideoCapturer? = null
+        var textureHelper: SurfaceTextureHelper? = null
+    }
+}
