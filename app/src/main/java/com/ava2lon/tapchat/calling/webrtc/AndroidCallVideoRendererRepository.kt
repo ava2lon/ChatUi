@@ -21,6 +21,11 @@ class AndroidCallVideoRendererRepository @Inject constructor(
         else webRtc.attachRemoteRenderer(callId, renderer)
     }
 
+    override suspend fun attachRemoteTrackRenderer(callId: UUID, trackId: String, renderer: SurfaceViewRenderer) {
+        if (groupSfu.hasSession(callId)) groupSfu.attachRemoteTrackRenderer(callId, trackId, renderer)
+        else webRtc.attachRemoteRenderer(callId, renderer)
+    }
+
     override suspend fun detachRenderer(callId: UUID, renderer: SurfaceViewRenderer) {
         if (groupSfu.hasSession(callId)) groupSfu.detachRenderer(callId, renderer)
         else webRtc.detachRenderer(callId, renderer)
