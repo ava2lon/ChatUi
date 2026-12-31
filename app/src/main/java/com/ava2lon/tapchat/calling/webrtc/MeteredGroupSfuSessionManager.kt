@@ -74,17 +74,17 @@ class MeteredGroupSfuSessionManager @Inject constructor(
         check(sessions.putIfAbsent(callId, session) == null) {
             "A group SFU session was concurrently created for this call."
         }
-        val config = PeerConnection.RTCConfiguration(rtcServers).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
-            rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
-            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
-        }
-        val peer = engine.factory.createPeerConnection(config, observer(session))
-            ?: error("WebRTC could not create a group-call PeerConnection.")
-        session.peer = peer
-
         try {
+            val config = PeerConnection.RTCConfiguration(rtcServers).apply {
+                sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+                bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+                rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
+                continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            }
+            val peer = engine.factory.createPeerConnection(config, observer(session))
+                ?: error("WebRTC could not create a group-call PeerConnection.")
+            session.peer = peer
+
             session.audioTransceiver = peer.addTransceiver(
                 MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
                 RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
