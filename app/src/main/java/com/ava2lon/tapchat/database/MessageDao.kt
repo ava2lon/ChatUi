@@ -7,7 +7,7 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 @Dao interface MessageDao {
- @Query("""SELECT m.* FROM (SELECT m.* FROM messages m INNER JOIN conversation_participants p ON p.conversation_id=m.conversation_id WHERE m.conversation_id=:conversationId AND p.user_id=:accountId AND p.is_active=1 ORDER BY m.created_at DESC,m.id DESC LIMIT :limit) m ORDER BY m.created_at ASC,m.id ASC""") fun getForConversation(conversationId:UUID,accountId:UUID,limit:Int=100):Flow<List<Message>>
+ @Query("""SELECT * FROM (SELECT * FROM messages WHERE conversation_id=:conversationId ORDER BY created_at DESC,id DESC LIMIT :limit) ORDER BY created_at ASC,id ASC""") fun getForConversation(conversationId:UUID,limit:Int=100):Flow<List<Message>>
  @Query("""SELECT * FROM messages WHERE conversation_id=:conversationId AND (created_at<:cursorAt OR (created_at=:cursorAt AND id<:cursorId)) ORDER BY created_at DESC,id DESC LIMIT :limit""") suspend fun getOlderThan(conversationId:UUID,cursorAt:Long,cursorId:UUID,limit:Int=50):List<Message>
  @Query("SELECT conversation_id FROM messages WHERE id=:id LIMIT 1") suspend fun getConversationId(id:UUID):UUID?
  @Query("SELECT * FROM messages WHERE id=:id LIMIT 1") suspend fun getById(id:UUID):Message?
