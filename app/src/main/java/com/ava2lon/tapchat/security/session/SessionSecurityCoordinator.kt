@@ -73,16 +73,8 @@ class SessionSecurityCoordinator @Inject constructor(
         val current = mutableSnapshot.value
         if (current.generation != expectedGeneration ||
             current.accountId != accountId ||
-            observedAccountId != accountId ||
-            current.locked.not()
-        ) {
-            // The current snapshot is locked by default; successful validation is the
-            // only transition allowed to change it to unlocked.
-            if (current.generation != expectedGeneration ||
-                current.accountId != accountId ||
-                observedAccountId != accountId
-            ) return@synchronized false
-        }
+            observedAccountId != accountId
+        ) return@synchronized false
         mutableSnapshot.value = current.copy(deviceId = deviceId, locked = false)
         true
     }
@@ -124,13 +116,6 @@ class SessionSecurityCoordinator @Inject constructor(
                     locked = true
                 )
                 observedAccountId = nextAccount
-            } else if (current.accountId != nextAccount || !current.locked) {
-                // A repeated authenticated status must not silently unlock or reset state.
-                mutableSnapshot.value = current.copy(
-                    accountId = nextAccount,
-                    deviceId = null,
-                    locked = true
-                )
             }
         }
     }
