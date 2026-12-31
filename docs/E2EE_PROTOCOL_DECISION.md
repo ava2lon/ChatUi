@@ -94,3 +94,41 @@ Sources: https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-android
 - Maven Central metadata reports project inception in 2026 and current artifact age of roughly 20 days at review time. This reinforces the maturity/maintenance risk; a recent publication and a clean dependency scan do not constitute a security audit.
 
 **Decision remains unchanged:** MLS-KMP 1.6.0 is the preferred *isolated spike candidate*, not an approved production dependency. Do not change TapChat's Gradle catalog until the isolated spike has resolved and locked the exact transitive graph, compiled with the repository toolchain, passed protocol vectors/interoperability, Android lifecycle/persistence tests and dependency/license/security review. No dependency was added.
+
+
+## Revalidation against upstream release and current source (2026-12-31)
+
+The upstream repository and published artifacts were checked again after the earlier compatibility note. This changes several details and supersedes any implication that the latest upstream source is identical to the latest Maven Central release.
+
+### Published release versus upstream main
+
+- The upstream repository's current main source sets VERSION_NAME=1.7.0, Kotlin 2.5.0, AGP 9.5.3, compileSdk 37, minSdk 26, and crypto-kmp 2.2.0.
+- The current upstream mls/build.gradle.kts uses the Android Kotlin Multiplatform library plugin and exposes crypto-kmp as an API dependency. The current source therefore has a newer build toolchain than TapChat and is not a drop-in source-build target for TapChat's Kotlin 2.4.0 / AGP 9.0.0 / compileSdk 36 baseline.
+- Maven Central metadata checked during this review still surfaced the published MLS Android artifact at com.vitorpamplona.mls:mls-android:1.6.0. Its published metadata lists com.vitorpamplona.crypto:crypto-android:2.1.2 and Kotlin stdlib 2.4.21 as compile dependencies. The published mls metadata module likewise references crypto 2.1.2 and Kotlin stdlib 2.4.21.
+- The crypto-kmp repository's current version catalog sets crypto-kmp 2.2.0; its README says 2.1.2 was the first release whose files were published identically to Maven Central and Nostr + Blossom. The earlier concern that crypto-kmp was necessarily unavailable from Maven Central is therefore too broad: the exact 2.1.2 transitive artifact is listed in Maven Central metadata. The release source and current upstream main must still be distinguished.
+- TapChat remains on Kotlin plugin 2.4.0, AGP 9.0.0, Gradle 9.1.0, compileSdk 36, minSdk 26, JVM 17. The published artifact's Kotlin stdlib 2.4.21 is newer than TapChat's Kotlin plugin. Compatibility is unverified; no forced stdlib downgrade or silent Kotlin/AGP upgrade is acceptable.
+
+### Protocol and state-management constraints confirmed in upstream guides
+
+- The engine's own getting-started guide states MLS group state must be saved after every state-changing operation, including proposals, send and receive, and that serialized state contains private keys and current/retained epoch secrets. State must be encrypted at rest and older state copies overwritten; restoring an old state can rewind the sending ratchet and reuse keys.
+- The guide documents five retained prior epochs for late-message decryption and 64 resumption secrets. Skipped-message keys are retained for out-of-order delivery (default tolerance 1000 in the application-policy guide). These retention windows must be explicitly evaluated and tested against TapChat's forward-secrecy requirements.
+- The upstream security guide states MlsGroup is mutable and not thread-safe. Every call, including decrypt, must be serialized per group; concurrent encrypt calls risk key/nonce reuse. TapChat would need a durable per-conversation execution lane and crash-safe state/message transaction ordering.
+- The upstream application-rules guide says default policy is permissive. Credential validation, identity continuity, commit authorization, proposal authorization, external join authorization, and join validation are application responsibilities. TapChat must implement a restrictive, consistent policy on every device; the engine default cannot be used as TapChat's authorization model.
+- MLS authenticated data is readable to the delivery service. It must contain only explicitly approved routing metadata, never secrets or plaintext identity material. The server can drop, delay, reorder or fork messages/commits; client fork detection and deterministic commit delivery are required.
+- KeyPackage bundles contain private keys, must be protected at rest and deleted after their Welcome is processed. Group state and KeyPackage bundles must be wrapped by a Keystore-protected key, with rollback/stale-state defenses; a normal backup of historical MLS state can undo forward secrecy.
+
+### Updated spike disposition
+
+**No dependency or application source changes are approved yet.** The exact published Android candidate to test is com.vitorpamplona.mls:mls-android:1.6.0 with its published crypto-kmp 2.1.2 Android dependency, not an unpinned main checkout or the generic multiplatform metadata artifact. The next gate is a reproducible clean build using TapChat's actual wrapper/toolchain, plus API compile and runtime tests on minSdk 26 devices/emulators. The Kotlin 2.4.0 versus stdlib 2.4.21 metadata relationship must be resolved by evidence, not assumption.
+
+A dependency-resolution-only check is insufficient. The spike must also test the library's real Android API, official vector/interoperability behavior, serialization round trips, process death, state rollback rejection, Keystore wrapping/unwrapping, one-at-a-time per-group execution, concurrent send/receive stress, retained-epoch policy, restrictive credential/commit policy, and removed-member exclusion. The exact Android artifact, crypto artifact, source commits, checksums, licenses, and vulnerability/advisory results must be recorded in an SBOM/provenance report.
+
+Sources reviewed:
+- https://github.com/vitorpamplona/mls-kmp/blob/main/gradle/libs.versions.toml
+- https://github.com/vitorpamplona/mls-kmp/blob/main/mls/build.gradle.kts
+- https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/persistence.md
+- https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/security.md
+- https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/application-rules.md
+- https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls-android
+- https://central.sonatype.com/artifact/com.vitorpamplona.crypto/crypto-android
+- https://github.com/vitorpamplona/crypto-kmp
