@@ -57,22 +57,13 @@ private const val MAX_SEEN_SIGNAL_IDS = 4096
 class WebRtcRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val signaling: CallSignalingRepository,
-    private val supabaseProvider: SupabaseClientProvider
+    private val supabaseProvider: SupabaseClientProvider,
+    private val engine: WebRtcEngineProvider
 ) : WebRtcRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessions = mutableMapOf<UUID, Session>()
     private val eventStreams = ConcurrentHashMap<UUID, MutableSharedFlow<WebRtcEvent>>()
     private val mutex = Mutex()
-    private val eglBase: EglBase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { EglBase.create() }
-    private val factory: PeerConnectionFactory by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        PeerConnectionFactory.initialize(
-            PeerConnectionFactory.InitializationOptions.builder(context.applicationContext).createInitializationOptions()
-        )
-        PeerConnectionFactory.builder()
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
-            .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
-            .createPeerConnectionFactory()
-    }
 
     override fun observeEvents(callId: UUID): Flow<WebRtcEvent> =
         eventStream(callId).asSharedFlow()
@@ -92,7 +83,7 @@ class WebRtcRepositoryImpl @Inject constructor(
 
             val session = Session(callId, eventStream(callId))
             val constraints = MediaConstraints()
-            val audioSource = factory.createAudioSource(constraints)
+            val audioSource = engine.factory.createAudioSource(constraints)
             val audioTrack = factory.createAudioTrack("tapchat-audio-$callId", audioSource)
             session.audioSource = audioSource
             session.audioTrack = audioTrack
@@ -101,7 +92,7 @@ class WebRtcRepositoryImpl @Inject constructor(
                 runCatching {
                     val capturer = createCameraCapturer() ?: error("No supported camera capturer is available.")
                     val videoSource = factory.createVideoSource(false)
-                    val textureHelper = SurfaceTextureHelper.create("TapChatCamera-$callId", eglBase.eglBaseContext)
+                    val textureHelper = SurfaceTextureHelper.create("TapChatCamera-$callId", engine.eglBase.eglBaseContext)
                     capturer.initialize(textureHelper, context.applicationContext, videoSource.capturerObserver)
                     capturer.startCapture(1280, 720, 24)
                     val videoTrack = factory.createVideoTrack("tapchat-video-$callId", videoSource)
