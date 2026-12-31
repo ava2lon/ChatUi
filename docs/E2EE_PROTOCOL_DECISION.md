@@ -56,3 +56,24 @@ No custom cipher, KDF, ratchet, key exchange, signature scheme, or group key sch
 - OpenMLS repository: https://github.com/openmls/openmls
 - MLS RFC 9420: https://www.rfc-editor.org/rfc/rfc9420.html
 - MLS-KMP repository: https://github.com/vitorpamplona/mls-kmp
+
+
+## Follow-up evidence review — MLS-KMP (2026-12-31)
+
+The upstream documentation and Maven Central metadata were rechecked on 2026-12-31. The candidate is more technically substantive than the initial brief evaluation established:
+
+- Upstream README describes an RFC 9420 engine implementing TLS presentation-language encoding, HPKE, ratchet tree, key schedule, secret tree, message framing, proposals, commits and Welcome, with ciphersuite `0x0001`.
+- The upstream project documents replay of official MLS working-group test vectors and cross-implementation interoperability with OpenMLS, mls-rs and ts-mls, including passive-client vectors and live MLS test-runner interoperability. This is meaningful protocol-conformance evidence, not an independent security audit.
+- The validation guide documents negative tests for malformed messages, signatures, epochs, membership/confirmation tags, LeafNode validation and hostile inputs. It also explicitly leaves credential authenticity, identity continuity, authorization of commits/proposals and external joins to the integrating application.
+- The security guide documents important operational constraints: old serialized group states retain old secrets; the implementation retains five prior epochs and 64 resumption secrets; skipped-message keys are retained for out-of-order delivery; KeyPackage bundles must be deleted after Welcome processing; and an `MlsGroup` is mutable and not thread-safe, requiring strict per-group serialization/locking. It also notes the delivery service can drop, delay, reorder, or fork commits and that all clients must enforce the same group policy.
+- Maven Central metadata surfaced `com.vitorpamplona.mls:mls:1.6.0`, MIT, with a recent 2026 inception. The project is therefore new despite its documented interoperability suite.
+
+Sources reviewed: https://github.com/vitorpamplona/mls-kmp ; https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/validation.md ; https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/security.md ; https://github.com/vitorpamplona/mls-kmp/blob/main/docs/guide/application-rules.md ; https://central.sonatype.com/artifact/com.vitorpamplona.mls/mls
+
+### Updated assessment
+
+MLS-KMP is now a stronger *spike candidate* because it documents official-vector coverage and multi-implementation interoperability. It is still **not approved for production**. The review found no independently published third-party cryptographic audit report or assurance statement. Protocol test-vector coverage does not establish implementation resistance to side channels, memory disclosure, dependency compromise, serialization/state rollback, Android Keystore integration flaws or application authorization mistakes.
+
+Before any dependency is added to TapChat, the spike must pin an exact immutable release and dependency graph; build and test on the app's actual Android toolchain and supported ABIs/minSdk; reproduce upstream tests; exercise Android process-death restore with Keystore-wrapped state; test rollback and stale-state rejection; enforce one serialized execution lane per group; implement non-permissive TapChat-specific credential/commit policy; and prove group/device removal and removed-member exclusion. The spike must also quantify the security implications of retaining old epochs, resumption secrets and skipped-message keys and decide whether upstream configuration/API permits an acceptable retention policy.
+
+No dependency has been added and no protocol selection has been made. The prior decision to defer selection remains in force.
