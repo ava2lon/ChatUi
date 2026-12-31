@@ -99,15 +99,13 @@ class TapChatDatabaseTest {
         database.conversationDao().insert(
             Conversation(id = conversationId, title = "Outbox isolation")
         )
-        database.messageDao().insert(
-            Message(
-                id = messageId,
-                conversation_id = conversationId,
-                sender_id = accountA,
-                direction = "Sent",
-                status = "Pending",
-                body = "queued"
-            )
+        val message = Message(
+            id = messageId,
+            conversation_id = conversationId,
+            sender_id = accountA,
+            direction = "Sent",
+            status = "Pending",
+            body = "queued"
         )
         val outbox = MessageOutboxEntity(
             outboxId = UUID.randomUUID(),
@@ -116,7 +114,7 @@ class TapChatDatabaseTest {
             created_at = 10L,
             updated_at = 10L
         )
-        database.messageOutboxDao().insert(outbox)
+        database.messageOutboxDao().enqueue(message, outbox)
 
         assertThat(database.messageOutboxDao().pendingForAccount(accountA))
             .containsExactly(outbox)
@@ -125,6 +123,49 @@ class TapChatDatabaseTest {
             .isEqualTo(0)
         assertThat(database.messageOutboxDao().pendingForAccount(accountA))
             .containsExactly(outbox)
+    }
+
+    @Test
+    fun outboxAttemptAndStaleRecoveryAreScopedToOwningAccount() = runBlocking {
+        val accountA = UUID.randomUUID()
+        val accountB = UUID.randomUUID()
+        val conversationId = UUID.randomUUID()
+        database.userProfileDao().insert(
+            UserProfile(user_id = accountA, display_name = "Account A")
+        )
+        database.conversationDao().insert(
+            Conversation(id = conversationId, title = "Outbox recovery")
+        )
+        val now = 10_000L
+        val messageA = Message(
+            id = UUID.randomUUID(), conversation_id = conversationId, sender_id = accountA,
+            direction = "Sent", status = "Sending", body = "A"
+        )
+        val messageB = Message(
+            id = UUID.randomUUID(), conversation_id = conversationId, sender_id = accountA,
+            direction = "Sent", status = "Sending", body = "B"
+        )
+        val outboxA = MessageOutboxEntity(
+            outboxId = UUID.randomUUID(), message_id = messageA.id, account_id = accountA,
+            status = "Sending", attempt_count = 1, created_at = 1L, updated_at = 1L
+        )
+        val outboxB = MessageOutboxEntity(
+            outboxId = UUID.randomUUID(), message_id = messageB.id, account_id = accountB,
+            status = "Sending", attempt_count = 1, created_at = 1L, updated_at = 1L
+        )
+        database.messageOutboxDao().enqueue(messageA, outboxA)
+        database.messageOutboxDao().enqueue(messageB, outboxB)
+
+        assertThat(database.messageOutboxDao().recoverStaleSending(accountA, 5_000L, now))
+            .isEqualTo(1)
+        assertThat(database.messageOutboxDao().pendingForAccount(accountA).single().status)
+            .isEqualTo("Retry")
+        assertThat(database.messageOutboxDao().pendingForAccount(accountB)).isEmpty()
+        assertThat(database.messageOutboxDao().updateForAccount(
+            outboxA.outboxId, accountA, "Sending", now
+        )).isEqualTo(1)
+        assertThat(database.messageOutboxDao().pendingForAccount(accountA)).isEmpty()
+        assertThat(database.messageOutboxDao().pendingForAccount(accountB)).isEmpty()
     }
 
     @Test
