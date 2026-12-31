@@ -208,6 +208,17 @@ class CallSessionCoordinator @Inject constructor(
                     }
                 }
             }
+            val groupConnectionJob = if (call.scope == CallScope.GROUP) {
+                scope.launch {
+                    groupSfu.observeConnectionStates(call.id).collect { state ->
+                        runCatching { calls.reportConnectionState(call.id, state) }
+                        if (state == CallConnectionState.FAILED) {
+                            runCatching { calls.endCall(call.id, CallEndReason.NETWORK) }
+                            releaseLocalResources(call.id)
+                        }
+                    }
+                }
+            } else null
             val groupSubscriptionJob = if (call.scope == CallScope.GROUP) {
                 scope.launch {
                     while (setupCallExists(call.id)) {
@@ -216,7 +227,7 @@ class CallSessionCoordinator @Inject constructor(
                     }
                 }
             } else null
-            observerJobs[call.id] = listOfNotNull(callJob, rtcJob, groupSubscriptionJob)
+            observerJobs[call.id] = listOfNotNull(callJob, rtcJob, groupConnectionJob, groupSubscriptionJob)
 
             runCatching {
                 telecom.registerCall(
