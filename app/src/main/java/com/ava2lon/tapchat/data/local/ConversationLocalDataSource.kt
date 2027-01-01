@@ -64,7 +64,19 @@ class ConversationLocalDataSource(
                 database.userProfileDao().getById(accountId)
                     ?: UserProfile(user_id = accountId, created_at = now, updated_at = now)
             )
-            conversationDao.insertAll(parsed)
+            // Insert only missing rows, then update fields owned by the server.
+            // REPLACE would reset local creation time, avatar/description, pin/mute,
+            // archive state and last-message metadata on every membership refresh.
+            conversationDao.insertMissing(parsed)
+            parsed.forEach { conversation ->
+                conversationDao.updateRemoteSummary(
+                    id = conversation.id,
+                    title = conversation.title,
+                    isGroup = conversation.isGroup,
+                    updatedAt = conversation.updatedAt,
+                    unreadCount = conversation.unreadCount
+                )
+            }
             database.conversationParticipantDao().reconcileAccountMembership(
                 accountId = accountId,
                 activeConversationIds = parsed.map { it.id },
