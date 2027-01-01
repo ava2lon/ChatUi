@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 class MessageLocalDataSource(private val dao:MessageDao, private val outboxDao: MessageOutboxDao){
- fun getMessages(id:UUID):Flow<List<MessageModel>> = dao.getForConversation(id).map{rows->rows.map(::toDomain)}
+ fun getMessages(id:UUID,accountId:UUID):Flow<List<MessageModel>> = dao.getForConversation(id,accountId).map{rows->rows.map(::toDomain)}
  suspend fun insert(row:Message)=dao.insert(row)
  suspend fun enqueue(row: Message, outbox: MessageOutboxEntity)=outboxDao.enqueue(row,outbox)
  suspend fun pendingForAccount(accountId: UUID)=outboxDao.pendingMessagesForAccount(accountId)
@@ -21,7 +21,7 @@ class MessageLocalDataSource(private val dao:MessageDao, private val outboxDao: 
  suspend fun deleteOutbox(outboxId: UUID, accountId: UUID)=outboxDao.deleteForAccount(outboxId,accountId)
  suspend fun pendingOutboxCount(accountId: UUID)=outboxDao.pendingCount(accountId)
  suspend fun insertAll(rows:List<Message>)=dao.insertAll(rows)
- suspend fun getOlderMessages(id:UUID,cursorAt:Long,cursorId:UUID,limit:Int)=dao.getOlderThan(id,cursorAt,cursorId,limit).map(::toDomain)
+ suspend fun getOlderMessages(id:UUID,accountId:UUID,cursorAt:Long,cursorId:UUID,limit:Int)=dao.getOlderThan(id,accountId,cursorAt,cursorId,limit).map(::toDomain)
  suspend fun updateStatus(id:UUID,status:String)=dao.updateStatus(id,status)
  suspend fun deleteById(id:UUID)=dao.deleteById(id)
  suspend fun deleteByIds(ids:List<UUID>) { ids.distinct().chunked(500).forEach { dao.deleteByIds(it) } }
