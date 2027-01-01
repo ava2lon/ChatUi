@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.ava2lon.tapchat.data.remote.SupabaseConversationRealtimeDataSource
 import com.ava2lon.tapchat.calling.domain.model.CallType
 import com.ava2lon.tapchat.calling.domain.session.CallSessionCoordinator
+import com.ava2lon.tapchat.domain.repository.AuthRepository
+import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
 import com.ava2lon.tapchat.media.data.download.MediaCacheManager
@@ -33,6 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,6 +47,7 @@ class ChatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: MessageRepository,
     private val conversationRepository: ConversationRepository,
+    private val authRepository: AuthRepository,
     private val realtime: SupabaseConversationRealtimeDataSource,
     private val mediaRepository: MediaRepository,
     private val mediaUploadRepository: MediaUploadRepository,
@@ -68,6 +73,7 @@ class ChatViewModel @Inject constructor(
     private val otherUserTyping = MutableStateFlow(false)
     private val otherUserOnline = MutableStateFlow(false)
     private val isGroup = MutableStateFlow(false)
+    private val accessAllowed = MutableStateFlow(false)
     private val reactions = MutableStateFlow<Map<UUID, com.ava2lon.tapchat.domain.model.MessageReactionSummary>>(emptyMap())
     private var voiceStartJob: Job? = null
     private var typingStopJob: Job? = null
@@ -76,6 +82,30 @@ class ChatViewModel @Inject constructor(
     private val messages = repository.getMessages(conversationId)
 
     init {
+        // Keep an open chat bound to the currently authenticated account and the
+        // server-authoritative active-membership list. A lost session or membership
+        // revocation closes the UI gate and clears transient plaintext immediately.
+        viewModelScope.launch {
+            authRepository.observeSession().collectLatest { session ->
+                accessAllowed.value = false
+                clearSensitiveChatState()
+                val signedIn = session as? AuthSessionState.SignedIn ?: return@collectLatest
+                val accountId = runCatching { UUID.fromString(signedIn.userId) }.getOrNull()
+                    ?: return@collectLatest
+                while (true) {
+                    val activeConversation = runCatching {
+                        conversationRepository.getConversation(conversationId).first()
+                    }.getOrNull()
+                    if (activeConversation == null) {
+                        accessAllowed.value = false
+                        clearSensitiveChatState()
+                        break
+                    }
+                    accessAllowed.value = true
+                    delay(15_000L)
+                }
+            }
+        }
         viewModelScope.launch {
             messages.collect { items ->
                 runCatching { repository.getReactions(items.map { it.messageId }) }
@@ -176,15 +206,42 @@ class ChatViewModel @Inject constructor(
         state.copy(isOtherUserOnline = isOnline)
     }
 
-    val uiState = combine(presenceUiState, isGroup, activeCallId, callError) { state, group, callId, callMessage ->
-        state.copy(isGroup = group, activeCallId = callId, callError = callMessage)
+    val uiState = combine(presenceUiState, isGroup, activeCallId, callError, accessAllowed) { state, group, callId, callMessage, allowed ->
+        if (!allowed) ChatScreenUiState(conversationId)
+        else state.copy(isGroup = group, activeCallId = callId, callError = callMessage)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         ChatScreenUiState(conversationId)
     )
 
+    private fun clearSensitiveChatState() {
+        draft.value = ""
+        sending.value = false
+        loadingOlder.value = false
+        error.value = null
+        selectedMedia.value = emptyList()
+        downloadProgress.value = emptyMap()
+        reactions.value = emptyMap()
+        otherUserTyping.value = false
+        otherUserOnline.value = false
+        activeCallId.value = null
+        callError.value = null
+        typingExpiryJob?.cancel()
+        typingExpiryJob = null
+        typingStopJob?.cancel()
+        typingStopJob = null
+        typingActive = false
+        voiceStartJob?.cancel()
+        voiceStartJob = null
+        viewModelScope.launch {
+            runCatching { mediaPlaybackRepository.pause() }
+            runCatching { voiceRecordingRepository.cancel() }
+        }
+    }
+
     fun startCall(type: CallType) {
+        if (!accessAllowed.value) return
         if (isGroup.value) {
             callError.value = "Group calls are not enabled until the LiveKit SFU is configured and verified."
             return
@@ -206,6 +263,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun loadOlderMessages() {
+        if (!accessAllowed.value) return
         val oldest = uiState.value.messages.firstOrNull() ?: return
         if (loadingOlder.value) return
         viewModelScope.launch {
@@ -221,6 +279,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun onDraftChanged(value: String) {
+        if (!accessAllowed.value) return
         draft.value = value
         error.value = null
         if (value.isBlank()) {
@@ -255,6 +314,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun editMessage(messageId: UUID, body: String) {
+        if (!accessAllowed.value) return
         viewModelScope.launch {
             runCatching { repository.editMessage(messageId, body) }
                 .onFailure { error.value = it.message ?: "Message could not be edited." }
@@ -262,6 +322,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun deleteMessageForEveryone(messageId: UUID) {
+        if (!accessAllowed.value) return
         viewModelScope.launch {
             runCatching {
                 val attachments = mediaRepository.getAttachmentsForMessage(messageId)
@@ -274,6 +335,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun deleteMessageForMe(messageId: UUID) {
+        if (!accessAllowed.value) return
         viewModelScope.launch {
             runCatching {
                 val attachments = mediaRepository.getAttachmentsForMessage(messageId)
@@ -298,6 +360,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun reactToMessage(messageId: UUID, reaction: String) {
+        if (!accessAllowed.value) return
         viewModelScope.launch {
             val isMine = reaction in reactions.value[messageId]?.mine.orEmpty()
             runCatching {
@@ -310,6 +373,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun startVoiceRecording() {
+        if (!accessAllowed.value) return
         if (sending.value || selectedMedia.value.isNotEmpty() || voiceStartJob?.isActive == true) return
         val path = File(appContext.filesDir, "media/staging/voice-" + UUID.randomUUID() + ".m4a").absolutePath
         voiceStartJob = viewModelScope.launch {
@@ -319,6 +383,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun finishVoiceRecording() {
+        if (!accessAllowed.value) return
         if (sending.value) return
         sending.value = true
         viewModelScope.launch {
@@ -365,6 +430,7 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch { voiceRecordingRepository.cancel() }
     }
     fun createAttachmentShareCopy(attachment: MediaAttachment, onReady: (File) -> Unit) {
+        if (!accessAllowed.value) return
         val path = attachment.localPath ?: run { error.value = "Download the attachment before opening it."; return }
         viewModelScope.launch {
             runCatching { mediaShareFileManager.createShareCopy(path, attachment.originalFilename) }
@@ -377,6 +443,7 @@ class ChatViewModel @Inject constructor(
     fun releaseMediaLease(attachmentId: UUID) = mediaCacheManager.release(attachmentId)
 
     fun playAttachment(attachment: MediaAttachment) {
+        if (!accessAllowed.value) return
         val path = attachment.localPath ?: return
         viewModelScope.launch { runCatching { mediaPlaybackRepository.play(attachment.id, path) }.onFailure { error.value = it.message } }
     }
@@ -386,6 +453,7 @@ class ChatViewModel @Inject constructor(
     fun setPlaybackSpeed(speed: Float) { viewModelScope.launch { mediaPlaybackRepository.setSpeed(speed) } }
 
     fun downloadAttachment(attachmentId: UUID) {
+        if (!accessAllowed.value) return
         viewModelScope.launch {
             mediaDownloadRepository.download(attachmentId).collect { progress ->
                 downloadProgress.value = downloadProgress.value + (attachmentId to progress)
@@ -396,6 +464,7 @@ class ChatViewModel @Inject constructor(
     fun onMediaPickerError(message: String) { error.value = message }
 
     fun onMediaSelected(items: List<MediaSelection>) {
+        if (!accessAllowed.value) return
         if (items.isEmpty()) return
         val combined = (selectedMedia.value + items).distinctBy { it.sourceUri }
         if (combined.size > 10) { error.value = "You can attach up to 10 files to one message."; return }
@@ -413,6 +482,7 @@ class ChatViewModel @Inject constructor(
     }
 
     fun sendMedia() {
+        if (!accessAllowed.value) return
         val selected = selectedMedia.value
         if (selected.isEmpty() || sending.value) return
         val type = attachmentType(selected.first().declaredMimeType) ?: run { error.value = "Unsupported attachment type."; return }
@@ -445,6 +515,7 @@ class ChatViewModel @Inject constructor(
         else -> null
     }
     fun send() {
+        if (!accessAllowed.value) return
         val body = draft.value.trim()
         if (body.isEmpty() || sending.value) return
         sending.value = true
