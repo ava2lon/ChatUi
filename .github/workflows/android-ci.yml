@@ -9,7 +9,9 @@ on:
 # A PR push already triggers pull_request:synchronize; avoid duplicate emulator jobs.
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Keep an active validation run alive while newer commits arrive.
+  # GitHub retains only the newest pending run in this concurrency group.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -63,7 +65,30 @@ jobs:
 
       - name: Run unit tests
         id: unit-tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            log_file="$(mktemp)"
+            set +e
+            ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$log_file"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then
+              rm -f "$log_file"
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -Eqi 'HTTP 429|Too Many Requests|status code 5[0-9][0-9]|Could not GET.*(maven|google)|Read timed out|Connection reset|Temporary failure in name resolution' "$log_file"; then
+              echo "Transient dependency/network failure; retrying unit tests (attempt $((attempt + 1))/3)."
+              rm -f "$log_file"
+              sleep $((attempt * 30))
+              continue
+            fi
+            echo "Unit tests failed for a non-retryable reason (or retry budget exhausted)."
+            rm -f "$log_file"
+            exit "$status"
+          done
+          exit 1
 
       - name: Run instrumented UI tests
         id: instrumented-tests
