@@ -1,40 +1,86 @@
 package com.ava2lon.tapchat.data.local
 
+import androidx.room.withTransaction
+import com.ava2lon.tapchat.data.remote.MyConversationDto
 import com.ava2lon.tapchat.database.Conversation
-import com.ava2lon.tapchat.database.ConversationDao
-import com.ava2lon.tapchat.database.MessageDao
+import com.ava2lon.tapchat.database.ConversationParticipant
 import com.ava2lon.tapchat.database.TapChatDatabase
+import com.ava2lon.tapchat.database.UserProfile
 import com.ava2lon.tapchat.domain.model.ConversationSummary
+import java.time.Instant
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.combine
-import java.util.UUID
 
 class ConversationLocalDataSource(
-    private val conversationDao: ConversationDao,
-    private val messageDao: MessageDao
+    private val database: TapChatDatabase
 ) {
-    fun getConversations(): Flow<List<ConversationSummary>> {
-        return conversationDao.getAll().map { conversations ->
-            conversations.map { c ->
+    private val conversationDao get() = database.conversationDao()
+
+    fun getConversations(accountId: UUID): Flow<List<ConversationSummary>> =
+        conversationDao.getForAccount(accountId).map { conversations ->
+            conversations.map { conversation ->
                 ConversationSummary(
-                    conversationId = c.id,
-                    title = c.title ?: "Conversation",
-                    avatarUrl = c.avatarUrl,
+                    conversationId = conversation.id,
+                    title = conversation.title ?: "Conversation",
+                    avatarUrl = conversation.avatarUrl,
                     lastMessagePreview = null,
-                    lastMessageAt = c.updatedAt,
-                    unreadCount = 0,
-                    isGroup = c.isGroup,
-                    description = c.description
+                    lastMessageAt = conversation.lastMessageAt ?: conversation.updatedAt,
+                    unreadCount = conversation.unreadCount,
+                    isGroup = conversation.isGroup,
+                    description = conversation.description
                 )
             }
         }
+
+    suspend fun getConversation(id: UUID, accountId: UUID): Conversation? =
+        conversationDao.getByIdForAccount(id, accountId)
+
+    suspend fun syncActiveMembership(accountId: UUID, remoteRows: List<MyConversationDto>) {
+        val now = System.currentTimeMillis()
+        val parsed = remoteRows.map { row ->
+            val conversationId = UUID.fromString(row.id)
+            val updatedAt = Instant.parse(row.updatedAt).toEpochMilli()
+            val kind = row.kind.lowercase()
+            require(kind == "direct" || kind == "group") { "Unsupported conversation kind." }
+            Conversation(
+                id = conversationId,
+                title = row.title,
+                isGroup = kind == "group",
+                updatedAt = updatedAt,
+                createdAt = updatedAt,
+                unreadCount = row.unreadCount
+            )
+        }
+        require(parsed.map { it.id }.distinct().size == parsed.size) {
+            "Membership response contains duplicate conversation IDs."
+        }
+
+        // A complete, successfully decoded RPC response is reconciled atomically.
+        // Any fetch/decode/validation failure occurs before this transaction and leaves
+        // the previous cache untouched; the caller must not display it as fresh.
+        database.withTransaction {
+            database.userProfileDao().insert(
+                database.userProfileDao().getById(accountId)
+                    ?: UserProfile(user_id = accountId, created_at = now, updated_at = now)
+            )
+            conversationDao.insertAll(parsed)
+            database.conversationParticipantDao().reconcileAccountMembership(
+                accountId = accountId,
+                activeConversationIds = parsed.map { it.id },
+                now = now
+            )
+        }
     }
 
-    suspend fun getConversation(id: UUID): Conversation? = conversationDao.getById(id)
     suspend fun insert(conversation: Conversation) = conversationDao.insert(conversation)
-    suspend fun updateGroupMetadata(id: UUID, title: String, description: String?, avatarUrl: String?) =
-        conversationDao.updateGroupMetadata(id, title, description, avatarUrl, System.currentTimeMillis())
+
+    suspend fun updateGroupMetadata(
+        id: UUID,
+        title: String,
+        description: String?,
+        avatarUrl: String?
+    ) = conversationDao.updateGroupMetadata(
+        id, title, description, avatarUrl, System.currentTimeMillis()
+    )
 }
