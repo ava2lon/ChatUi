@@ -5,14 +5,25 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
+import java.util.UUID
 
 @Dao
 interface ConversationDao {
-    @Query("SELECT * FROM conversations ORDER BY updated_at DESC LIMIT 1000")
-    fun getAll(): Flow<List<Conversation>>
+    @Query("""
+        SELECT c.* FROM conversations c
+        INNER JOIN conversation_participants cp ON cp.conversation_id = c.id
+        WHERE cp.user_id = :accountId AND cp.is_active = 1
+        ORDER BY c.updated_at DESC LIMIT 1000
+    """)
+    fun getForAccount(accountId: UUID): Flow<List<Conversation>>
 
-    @Query("SELECT * FROM conversations WHERE id = :id LIMIT 1")
-    suspend fun getById(id: java.util.UUID): Conversation?
+    @Query("""
+        SELECT c.* FROM conversations c
+        INNER JOIN conversation_participants cp ON cp.conversation_id = c.id
+        WHERE c.id = :id AND cp.user_id = :accountId AND cp.is_active = 1
+        LIMIT 1
+    """)
+    suspend fun getByIdForAccount(id: UUID, accountId: UUID): Conversation?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(conversation: Conversation)
@@ -21,8 +32,8 @@ interface ConversationDao {
     suspend fun insertAll(conversations: List<Conversation>)
 
     @Query("UPDATE conversations SET title = :title, description = :description, avatarUrl = :avatarUrl, updated_at = :updatedAt WHERE id = :id")
-    suspend fun updateGroupMetadata(id: java.util.UUID, title: String, description: String?, avatarUrl: String?, updatedAt: Long)
+    suspend fun updateGroupMetadata(id: UUID, title: String, description: String?, avatarUrl: String?, updatedAt: Long)
 
     @Query("UPDATE conversations SET updated_at = :updatedAt WHERE id = :id")
-    suspend fun updateTimestamp(id: java.util.UUID, updatedAt: Long)
+    suspend fun updateTimestamp(id: UUID, updatedAt: Long)
 }
