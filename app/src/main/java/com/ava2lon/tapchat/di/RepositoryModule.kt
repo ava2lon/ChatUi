@@ -12,6 +12,8 @@ import com.ava2lon.tapchat.data.sync.MessageSyncScheduler
 import com.ava2lon.tapchat.database.ConversationDao
 import com.ava2lon.tapchat.database.MessageDao
 import com.ava2lon.tapchat.database.MessageOutboxDao
+import com.ava2lon.tapchat.database.TapChatDatabase
+import com.ava2lon.tapchat.domain.repository.AuthRepository
 import com.ava2lon.tapchat.security.session.SessionSecurityCoordinator
 import com.ava2lon.tapchat.domain.repository.ConversationRepository
 import com.ava2lon.tapchat.domain.repository.MessageRepository
@@ -24,9 +26,9 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 @Module @InstallIn(SingletonComponent::class)
 object RepositoryModule {
- @Provides @Singleton fun provideConversationLocalDataSource(c:ConversationDao,m:MessageDao)=ConversationLocalDataSource(c,m)
+ @Provides @Singleton fun provideConversationLocalDataSource(db:TapChatDatabase)=ConversationLocalDataSource(db)
  @Provides @Singleton fun provideConversationRemoteDataSource(p:SupabaseClientProvider):ConversationRemoteDataSource=SupabaseConversationRemoteDataSource(p)
- @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource,r:ConversationRemoteDataSource):ConversationRepository=ConversationRepositoryImpl(l,r)
+ @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource,r:ConversationRemoteDataSource,a:AuthRepository):ConversationRepository=ConversationRepositoryImpl(l,r,a)
  @Provides @Singleton fun provideMessageLocalDataSource(m:MessageDao,o:MessageOutboxDao)=MessageLocalDataSource(m,o)
  @Provides @Singleton fun provideMessageRemoteDataSource(p:SupabaseClientProvider):MessageRemoteDataSource=SupabaseMessagingRemoteDataSource(p)
  @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider,s:MessageSyncScheduler,m:MediaRepository,g:SessionSecurityCoordinator):MessageRepository=MessageRepositoryImpl(l,r,p,s,m,g)
