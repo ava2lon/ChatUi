@@ -261,7 +261,7 @@ class TapChatDatabaseTest {
             database.messageOutboxDao().enqueue(message, forgedOutbox)
         }.exceptionOrNull()
         assertThat(failure).isInstanceOf(IllegalArgumentException::class.java)
-        assertThat(database.messageDao().getForConversation(conversationId).first()).isEmpty()
+        assertThat(database.messageDao().getForConversation(conversationId, accountA).first()).isEmpty()
         assertThat(database.messageOutboxDao().pendingCount(accountB)).isEqualTo(0)
     }
 
