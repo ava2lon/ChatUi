@@ -10,6 +10,16 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 @Serializable
+data class MyConversationDto(
+ @SerialName("id") val id: String,
+ @SerialName("kind") val kind: String,
+ @SerialName("title") val title: String? = null,
+ @SerialName("updated_at") val updatedAt: String,
+ @SerialName("unread_count") val unreadCount: Int = 0,
+ @SerialName("last_read_at") val lastReadAt: String? = null
+)
+
+@Serializable
 data class GroupMemberDto(
  @SerialName("user_id") val userId: String,
  val username: String? = null,
@@ -18,7 +28,7 @@ data class GroupMemberDto(
  @SerialName("joined_at") val joinedAt: String
 )
 
-interface ConversationRemoteDataSource {
+interface ConversationRemoteDataSource {\n suspend fun listMyConversations():List<MyConversationDto>
  suspend fun listGroupMembers(conversationId:UUID):List<GroupMemberDto>
  suspend fun startDirectConversation(otherUserId:UUID):UUID
  suspend fun createGroupConversation(title:String,description:String?,memberIds:List<UUID>):UUID
@@ -33,6 +43,8 @@ interface ConversationRemoteDataSource {
 @Singleton
 class SupabaseConversationRemoteDataSource @Inject constructor(private val provider:SupabaseClientProvider):ConversationRemoteDataSource {
  private fun client()=provider.client?:throw BackendUnavailableException()
+ override suspend fun listMyConversations():List<MyConversationDto> =
+  client().postgrest.rpc("list_my_conversations").decodeList()
  override suspend fun listGroupMembers(conversationId:UUID):List<GroupMemberDto> =
   client().postgrest.rpc("list_group_members",buildJsonObject{put("p_conversation_id",conversationId.toString())}).decodeList()
  override suspend fun startDirectConversation(otherUserId:UUID):UUID=UUID.fromString(client().postgrest.rpc("start_direct_conversation",buildJsonObject{put("p_other_user_id",otherUserId.toString())}).decodeSingle<String>())
