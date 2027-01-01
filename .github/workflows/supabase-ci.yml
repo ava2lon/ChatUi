@@ -3,8 +3,14 @@ name: Supabase SQL CI
 on:
   push:
     branches: [main, "fix/**", "feat/**"]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-ci.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-ci.yml"
 
 permissions:
   contents: read
