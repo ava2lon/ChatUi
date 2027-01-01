@@ -30,6 +30,13 @@ interface ConversationParticipantDao {
     """)
     suspend fun activateForAccount(accountId: UUID, activeConversationIds: List<UUID>)
 
+    @Query("""
+        UPDATE conversation_participants
+        SET last_read_at = :lastReadAt
+        WHERE user_id = :accountId AND conversation_id = :conversationId AND is_active = 1
+    """)
+    suspend fun updateLastReadAt(accountId: UUID, conversationId: UUID, lastReadAt: Long?)
+
     @Transaction
     suspend fun reconcileAccountMembership(accountId: UUID, activeConversationIds: List<UUID>, now: Long) {
         if (activeConversationIds.isEmpty()) {
