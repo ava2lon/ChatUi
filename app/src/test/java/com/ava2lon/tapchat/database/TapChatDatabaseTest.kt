@@ -129,6 +129,48 @@ class TapChatDatabaseTest {
     }
 
     @Test
+    fun membershipRefreshPreservesLocallyOwnedConversationMetadata() = runBlocking {
+        val accountId = UUID.randomUUID()
+        val conversationId = UUID.randomUUID()
+        val local = ConversationLocalDataSource(database)
+        local.syncActiveMembership(
+            accountId,
+            listOf(MyConversationDto(conversationId.toString(), "group", "Server title", "2027-01-01T10:00:00Z", 2))
+        )
+
+        val original = database.conversationDao().getByIdForAccount(conversationId, accountId)!!
+        database.conversationDao().insert(
+            original.copy(
+                avatarUrl = "https://example.invalid/group.png",
+                description = "Locally cached description",
+                lastMessageId = UUID.randomUUID(),
+                lastMessageAt = 1_735_000_000_000L,
+                isMuted = true,
+                isPinned = true,
+                isArchived = true
+            )
+        )
+
+        local.syncActiveMembership(
+            accountId,
+            listOf(MyConversationDto(conversationId.toString(), "group", "Updated server title", "2027-01-01T11:00:00Z", 1))
+        )
+
+        val refreshed = database.conversationDao().getByIdForAccount(conversationId, accountId)!!
+        assertThat(refreshed.title).isEqualTo("Updated server title")
+        assertThat(refreshed.updatedAt).isEqualTo(Instant.parse("2027-01-01T11:00:00Z").toEpochMilli())
+        assertThat(refreshed.unreadCount).isEqualTo(1)
+        assertThat(refreshed.createdAt).isEqualTo(original.createdAt)
+        assertThat(refreshed.avatarUrl).isEqualTo("https://example.invalid/group.png")
+        assertThat(refreshed.description).isEqualTo("Locally cached description")
+        assertThat(refreshed.lastMessageId).isNotNull()
+        assertThat(refreshed.lastMessageAt).isEqualTo(1_735_000_000_000L)
+        assertThat(refreshed.isMuted).isTrue()
+        assertThat(refreshed.isPinned).isTrue()
+        assertThat(refreshed.isArchived).isTrue()
+    }
+
+    @Test
     fun malformedMembershipResponseDoesNotPartiallyChangeLocalMembership() = runBlocking {
         val accountId = UUID.randomUUID()
         val existingConversation = UUID.randomUUID()
