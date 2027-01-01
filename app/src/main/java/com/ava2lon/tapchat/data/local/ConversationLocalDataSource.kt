@@ -69,7 +69,7 @@ class ConversationLocalDataSource(
             // REPLACE would reset local creation time, avatar/description, pin/mute,
             // archive state and last-message metadata on every membership refresh.
             conversationDao.insertMissing(parsed.map { it.first })
-            parsed.forEach { (conversation, lastReadAt) ->
+            parsed.forEach { (conversation, _) ->
                 conversationDao.updateRemoteSummary(
                     id = conversation.id,
                     title = conversation.title,
