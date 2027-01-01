@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.ava2lon.tapchat.data.local.ConversationLocalDataSource
+import com.ava2lon.tapchat.data.remote.MyConversationDto
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -74,7 +76,7 @@ class TapChatDatabaseTest {
             )
         )
 
-        assertThat(database.conversationDao().getAll().first()).hasSize(1)
+        assertThat(database.conversationDao().getForAccount(userId).first()).hasSize(1)
         assertThat(database.messageDao().getForConversation(conversationId).first()).hasSize(1)
         assertThat(database.conversationParticipantDao().getParticipants(conversationId)).hasSize(1)
         assertThat(database.attachmentMetadataDao().getForMessage(messageId)).hasSize(1)
@@ -85,6 +87,70 @@ class TapChatDatabaseTest {
         assertThat(cachedProfile?.is_online).isTrue()
         assertThat(database.userProfileDao().observeById(userId).first()?.avatar_path)
             .contains(userId.toString())
+    }
+
+    @Test
+    fun membershipSyncIsAtomicAccountScopedAndRevokesRemovedConversationVisibility() = runBlocking {
+        val accountA = UUID.randomUUID()
+        val accountB = UUID.randomUUID()
+        val conversationOne = UUID.randomUUID()
+        val conversationTwo = UUID.randomUUID()
+        val local = ConversationLocalDataSource(database)
+
+        local.syncActiveMembership(
+            accountA,
+            listOf(
+                MyConversationDto(conversationOne.toString(), "group", "Group One", "2027-01-01T10:00:00Z", 2),
+                MyConversationDto(conversationTwo.toString(), "direct", "Person Two", "2027-01-01T11:00:00Z", 0)
+            )
+        )
+        assertThat(database.conversationDao().getForAccount(accountA).first().map { it.id })
+            .containsExactly(conversationOne, conversationTwo).inOrder()
+        assertThat(database.conversationDao().getForAccount(accountB).first()).isEmpty()
+
+        local.syncActiveMembership(
+            accountB,
+            listOf(MyConversationDto(conversationTwo.toString(), "direct", "Person Two", "2027-01-01T11:00:00Z", 0))
+        )
+        assertThat(database.conversationDao().getForAccount(accountB).first().map { it.id })
+            .containsExactly(conversationTwo)
+
+        // A's complete refreshed server response no longer includes conversationTwo.
+        local.syncActiveMembership(
+            accountA,
+            listOf(MyConversationDto(conversationOne.toString(), "group", "Group One", "2027-01-01T10:00:00Z", 1))
+        )
+        assertThat(database.conversationDao().getForAccount(accountA).first().map { it.id })
+            .containsExactly(conversationOne)
+        assertThat(database.conversationDao().getForAccount(accountB).first().map { it.id })
+            .containsExactly(conversationTwo)
+        assertThat(database.conversationParticipantDao().getParticipants(conversationTwo)
+            .filter { it.user_id == accountA }.single().isActive).isFalse()
+    }
+
+    @Test
+    fun malformedMembershipResponseDoesNotPartiallyChangeLocalMembership() = runBlocking {
+        val accountId = UUID.randomUUID()
+        val existingConversation = UUID.randomUUID()
+        val local = ConversationLocalDataSource(database)
+        local.syncActiveMembership(
+            accountId,
+            listOf(MyConversationDto(existingConversation.toString(), "group", "Existing", "2027-01-01T10:00:00Z", 0))
+        )
+
+        val failure = runCatching {
+            local.syncActiveMembership(
+                accountId,
+                listOf(
+                    MyConversationDto(UUID.randomUUID().toString(), "group", "Valid", "2027-01-01T11:00:00Z", 0),
+                    MyConversationDto("not-a-uuid", "group", "Malformed", "2027-01-01T12:00:00Z", 0)
+                )
+            )
+        }.exceptionOrNull()
+
+        assertThat(failure).isNotNull()
+        assertThat(database.conversationDao().getForAccount(accountId).first().map { it.id })
+            .containsExactly(existingConversation)
     }
 
     @Test
