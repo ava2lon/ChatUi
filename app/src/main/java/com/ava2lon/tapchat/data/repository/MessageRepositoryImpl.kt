@@ -1,5 +1,9 @@
 package com.ava2lon.tapchat.data.repository
 import com.ava2lon.tapchat.data.local.MessageLocalDataSource
+import com.ava2lon.tapchat.data.local.ConversationLocalDataSource
+import com.ava2lon.tapchat.data.remote.ConversationRemoteDataSource
+import com.ava2lon.tapchat.domain.repository.AuthRepository
+import com.ava2lon.tapchat.domain.repository.AuthSessionState
 import com.ava2lon.tapchat.data.remote.MessageRemoteDataSource
 import com.ava2lon.tapchat.data.remote.SupabaseClientProvider
 import com.ava2lon.tapchat.database.Message
@@ -15,7 +19,10 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider,private val syncScheduler:MessageSyncScheduler,private val mediaRepository:MediaRepository, private val sessionSecurity:SessionSecurityCoordinator):MessageRepository{
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val remote:MessageRemoteDataSource,private val provider:SupabaseClientProvider,private val syncScheduler:MessageSyncScheduler,private val mediaRepository:MediaRepository, private val sessionSecurity:SessionSecurityCoordinator, private val authRepository:AuthRepository, private val conversationLocal:ConversationLocalDataSource, private val conversationRemote:ConversationRemoteDataSource):MessageRepository{
  override suspend fun retryPendingMessages(accountId:UUID,generation:Long,attempt:Int):Boolean {
   fun sessionIsCurrent():Boolean {
    val liveUser=provider.client?.auth?.currentSessionOrNull()?.user?.id?.let { runCatching { UUID.fromString(it) }.getOrNull() }
@@ -62,23 +69,42 @@ class MessageRepositoryImpl(private val local:MessageLocalDataSource,private val
   }
   return sessionIsCurrent() && local.pendingOutboxCount(accountId)>0
  }
- override fun getMessages(conversationId:String):Flow<List<MessageModel>> = runCatching{UUID.fromString(conversationId)}.fold(local::getMessages){flowOf(emptyList())}
+ override fun getMessages(conversationId:String):Flow<List<MessageModel>> {
+  val id=runCatching{UUID.fromString(conversationId)}.getOrNull()?:return flowOf(emptyList())
+  return authRepository.observeSession().flatMapLatest { session ->
+   val accountId=(session as? AuthSessionState.SignedIn)?.userId?.let { runCatching{UUID.fromString(it)}.getOrNull() }
+   if(accountId==null) flowOf(emptyList()) else flow {
+    try {
+     val memberships=conversationRemote.listMyConversations()
+     conversationLocal.syncActiveMembership(accountId,memberships)
+     if(memberships.any { UUID.fromString(it.id)==id }) emitAll(local.getMessages(id,accountId))
+     else emit(emptyList())
+    } catch(cancelled:CancellationException) { throw cancelled }
+    catch(_:Exception) { emit(emptyList()) }
+   }
+  }
+ }
  override suspend fun loadOlderMessages(conversationId:String,cursorAt:Long,cursorId:UUID,limit:Int):List<MessageModel>{
   require(limit in 1..100)
   val conversation=UUID.fromString(conversationId)
-  val client=provider.client?:return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
-  val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)
-   ?:return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
+  val client=provider.client?:return emptyList()
+  val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:return emptyList()
+  val memberships=conversationRemote.listMyConversations()
+  conversationLocal.syncActiveMembership(sender,memberships)
+  if(memberships.none { UUID.fromString(it.id)==conversation }) return emptyList()
   val rows=remote.fetchOlderMessages(conversation,cursorAt,cursorId,limit)
   local.insertAll(rows.map{m->Message(m.id,m.conversationId,m.senderId,if(m.senderId==sender)"Sent" else "Received","Sent",m.body,created_at=m.createdAt,clientMessageId=m.clientMessageId,replyToId=m.replyToMessageId,forwardedFromMessageId=m.forwardedFromMessageId,editedAt=m.editedAt,deletedAt=m.deletedAt,message_type=m.messageType)})
   mediaRepository.syncAttachments(rows.map { it.id })
   local.deleteByIds(remote.fetchMyDeletedMessageIds(conversation))
-  return local.getOlderMessages(conversation,cursorAt,cursorId,limit)
+  return local.getOlderMessages(conversation,sender,cursorAt,cursorId,limit)
  }
  override suspend fun syncLatestMessages(conversationId:String){
   val id=UUID.fromString(conversationId)
   val client=provider.client?:return
   val sender=client.auth.currentSessionOrNull()?.user?.id?.let(UUID::fromString)?:return
+  val memberships=conversationRemote.listMyConversations()
+  conversationLocal.syncActiveMembership(sender,memberships)
+  if(memberships.none { UUID.fromString(it.id)==id }) return
   val generation=sessionSecurity.snapshot.value.generation
   if(sessionSecurity.isAuthenticatedSessionCurrent(sender,generation)) syncScheduler.enqueue(sender,generation)
   val rows=remote.fetchLatestMessages(id,50)
