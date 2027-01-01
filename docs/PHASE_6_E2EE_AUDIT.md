@@ -455,3 +455,27 @@ A first fail-closed process-local session gate has now been added on the Phase 6
 - Unit tests cover initial lock, validated unlock, duplicate auth events, stale bootstrap rejection, explicit lock, account switch, refresh failure and malformed account ID.
 
 **Security boundary limitation:** this is a foundation, not yet enforcement over message access. Message/reaction/media repositories, workers, ViewModels and cache readers do not yet capture and validate the gate generation. The current auth observer is process-local and does not persist a generation across process death; a fresh process starts locked by default. No claim is made that the cross-account pending-message issue is fixed until the dedicated owner-bound outbox and all relevant repository/worker entry points are migrated and tested. Android CI for the implementation is running at the time of this note; results must be checked before treating the change as validated.
+
+
+### Account-scoped conversation membership synchronization — corrected source finding (2027-01-01)
+
+A deeper inspection of the Phase 3 SQL migration found that the backend already exposes an appropriate account-scoped source of truth: `public.list_my_conversations()`. It returns only rows where `conversation_members.user_id = auth.uid()` and `is_active = true`, and the underlying conversation SELECT policy also requires active membership. The backend membership relation is `public.conversation_members`; it is **not** the Android Room table `conversation_participants`.
+
+This corrects the earlier broad statement that no server-to-Room membership source exists. The RPC exists; the missing component is the Android synchronization/reconciliation path.
+
+Relevant existing contract:
+- `list_my_conversations()` returns conversation ID, kind, display title, updated timestamp, unread count and last-read timestamp.
+- The RPC is already used by the Phase 3 backend design and applies the authenticated user's active membership filter.
+- `list_group_members(p_conversation_id)` is a separate group-details RPC and is not the correct source for the account's full conversation list.
+- The Room `conversation_participants` table has a foreign key to `user_profiles`. A sync that inserts the active account's membership row must ensure the corresponding local profile row exists, and must perform profile/conversation/participant writes atomically.
+- Existing `ConversationDao.getAll()` currently returns every cached conversation without an account-membership join. The earlier attempted filter was correctly reverted because no sync path populated the table.
+
+Required implementation sequence:
+1. Add a typed DTO and remote data-source method for `list_my_conversations()`; parse UUIDs and timestamps strictly and reject malformed rows rather than silently manufacturing identifiers.
+2. For the currently authenticated account only, atomically upsert the conversation metadata, a minimal local profile row if needed for the Room foreign key, and that account's active `conversation_participants` row.
+3. Reconcile membership only after a complete successful RPC response. Mark that account's previously active participant rows inactive when their conversation IDs are absent from the complete response. A network/decoding/authorization failure must not be treated as an empty membership list and must not revoke cached membership based on partial data.
+4. Make conversation-list and conversation/message cache reads account-scoped through the active participant row. Keep shared conversation/message records shared; do not assign a single account owner to a group message.
+5. Fence the flow with the active auth account and session generation. On account change or lock, emit no prior account's cached conversations or plaintext state.
+6. Add migration, DAO transaction, RPC mapping, complete-vs-failed reconciliation, removed-member, A-to-B-to-A, malformed payload, and session-switch tests. Verify the exact SQL function signature/return columns against the deployed migration before implementation.
+
+The existing RPC is an appropriate starting point for cache visibility, but it does not provide cryptographic membership or key rotation. It must not be treated as an E2EE authorization mechanism. No code change or runtime enforcement is claimed by this audit correction.
