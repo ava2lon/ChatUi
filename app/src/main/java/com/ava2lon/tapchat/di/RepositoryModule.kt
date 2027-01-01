@@ -31,6 +31,6 @@ object RepositoryModule {
  @Provides @Singleton fun provideConversationRepository(l:ConversationLocalDataSource,r:ConversationRemoteDataSource,a:AuthRepository):ConversationRepository=ConversationRepositoryImpl(l,r,a)
  @Provides @Singleton fun provideMessageLocalDataSource(m:MessageDao,o:MessageOutboxDao)=MessageLocalDataSource(m,o)
  @Provides @Singleton fun provideMessageRemoteDataSource(p:SupabaseClientProvider):MessageRemoteDataSource=SupabaseMessagingRemoteDataSource(p)
- @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider,s:MessageSyncScheduler,m:MediaRepository,g:SessionSecurityCoordinator):MessageRepository=MessageRepositoryImpl(l,r,p,s,m,g)
+ @Provides @Singleton fun provideMessageRepository(l:MessageLocalDataSource,r:MessageRemoteDataSource,p:SupabaseClientProvider,s:MessageSyncScheduler,m:MediaRepository,g:SessionSecurityCoordinator,a:AuthRepository,cl:ConversationLocalDataSource,cr:ConversationRemoteDataSource):MessageRepository=MessageRepositoryImpl(l,r,p,s,m,g,a,cl,cr)
  @Provides @Singleton fun provideGetConversations(r:ConversationRepository)=GetConversations(r)
 }
