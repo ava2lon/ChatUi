@@ -224,6 +224,7 @@ class ChatViewModel @Inject constructor(
     )
 
     private fun clearSensitiveChatState() {
+        val callIdToEnd = activeCallId.value?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         draft.value = ""
         sending.value = false
         loadingOlder.value = false
@@ -243,8 +244,9 @@ class ChatViewModel @Inject constructor(
         voiceStartJob?.cancel()
         voiceStartJob = null
         viewModelScope.launch {
-            runCatching { mediaPlaybackRepository.pause() }
+            runCatching { mediaPlaybackRepository.stop() }
             runCatching { voiceRecordingRepository.cancel() }
+            callIdToEnd?.let { runCatching { callSessionCoordinator.endCall(it) } }
         }
     }
 
