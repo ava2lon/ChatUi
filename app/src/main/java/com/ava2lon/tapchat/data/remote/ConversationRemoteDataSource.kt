@@ -28,7 +28,8 @@ data class GroupMemberDto(
  @SerialName("joined_at") val joinedAt: String
 )
 
-interface ConversationRemoteDataSource {\n suspend fun listMyConversations():List<MyConversationDto>
+interface ConversationRemoteDataSource {
+ suspend fun listMyConversations():List<MyConversationDto>
  suspend fun listGroupMembers(conversationId:UUID):List<GroupMemberDto>
  suspend fun startDirectConversation(otherUserId:UUID):UUID
  suspend fun createGroupConversation(title:String,description:String?,memberIds:List<UUID>):UUID
