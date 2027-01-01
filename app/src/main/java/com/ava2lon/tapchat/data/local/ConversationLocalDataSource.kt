@@ -41,6 +41,7 @@ class ConversationLocalDataSource(
         val parsed = remoteRows.map { row ->
             val conversationId = UUID.fromString(row.id)
             val updatedAt = Instant.parse(row.updatedAt).toEpochMilli()
+            val lastReadAt = row.lastReadAt?.let { Instant.parse(it).toEpochMilli() }
             val kind = row.kind.lowercase()
             require(kind == "direct" || kind == "group") { "Unsupported conversation kind." }
             Conversation(
@@ -50,9 +51,9 @@ class ConversationLocalDataSource(
                 updatedAt = updatedAt,
                 createdAt = updatedAt,
                 unreadCount = row.unreadCount
-            )
+            ) to lastReadAt
         }
-        require(parsed.map { it.id }.distinct().size == parsed.size) {
+        require(parsed.map { it.first.id }.distinct().size == parsed.size) {
             "Membership response contains duplicate conversation IDs."
         }
 
