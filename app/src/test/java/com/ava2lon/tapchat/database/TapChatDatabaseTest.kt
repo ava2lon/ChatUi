@@ -35,7 +35,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun daoOperationsPersistConversationMessageAndRelatedRows() = runBlocking {
+    fun daoOperationsPersistConversationMessageAndRelatedRows(): Unit = runBlocking {
         val userId = UUID.randomUUID()
         val conversationId = UUID.randomUUID()
         val messageId = UUID.randomUUID()
@@ -90,7 +90,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun membershipSyncIsAtomicAccountScopedAndRevokesRemovedConversationVisibility() = runBlocking {
+    fun membershipSyncIsAtomicAccountScopedAndRevokesRemovedConversationVisibility(): Unit = runBlocking {
         val accountA = UUID.randomUUID()
         val accountB = UUID.randomUUID()
         val conversationOne = UUID.randomUUID()
@@ -129,7 +129,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun membershipRefreshPreservesLocallyOwnedConversationMetadata() = runBlocking {
+    fun membershipRefreshPreservesLocallyOwnedConversationMetadata(): Unit = runBlocking {
         val accountId = UUID.randomUUID()
         val conversationId = UUID.randomUUID()
         val local = ConversationLocalDataSource(database)
@@ -171,7 +171,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun malformedMembershipResponseDoesNotPartiallyChangeLocalMembership() = runBlocking {
+    fun malformedMembershipResponseDoesNotPartiallyChangeLocalMembership(): Unit = runBlocking {
         val accountId = UUID.randomUUID()
         val existingConversation = UUID.randomUUID()
         val local = ConversationLocalDataSource(database)
@@ -234,7 +234,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun outboxAttemptAndStaleRecoveryAreScopedToOwningAccount() = runBlocking {
+    fun outboxAttemptAndStaleRecoveryAreScopedToOwningAccount(): Unit = runBlocking {
         val accountA = UUID.randomUUID()
         val accountB = UUID.randomUUID()
         val conversationId = UUID.randomUUID()
@@ -280,7 +280,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun outboxCannotClaimAnotherSendersMessage() = runBlocking {
+    fun outboxCannotClaimAnotherSendersMessage(): Unit = runBlocking {
         val accountA = UUID.randomUUID()
         val accountB = UUID.randomUUID()
         val conversationId = UUID.randomUUID()
@@ -308,7 +308,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun callHistoryParticipantsAndEventsPersistLocally() = runBlocking {
+    fun callHistoryParticipantsAndEventsPersistLocally(): Unit = runBlocking {
         val now = Instant.parse("2026-12-30T14:00:00Z")
         val callId = UUID.randomUUID()
         val accountId = UUID.randomUUID()
@@ -373,7 +373,7 @@ class TapChatDatabaseTest {
     }
 
     @Test
-    fun profileCacheSurvivesDatabaseReopen() = runBlocking {
+    fun profileCacheSurvivesDatabaseReopen(): Unit = runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
         val name = "tapchat-profile-cache-test.db"
         context.deleteDatabase(name)
