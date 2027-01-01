@@ -28,8 +28,24 @@ interface ConversationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(conversation: Conversation)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(conversations: List<Conversation>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissing(conversations: List<Conversation>)
+
+    @Query("""
+        UPDATE conversations
+        SET title = :title,
+            isGroup = :isGroup,
+            updated_at = :updatedAt,
+            unread_count = :unreadCount
+        WHERE id = :id
+    """)
+    suspend fun updateRemoteSummary(
+        id: UUID,
+        title: String?,
+        isGroup: Boolean,
+        updatedAt: Long,
+        unreadCount: Int
+    )
 
     @Query("UPDATE conversations SET title = :title, description = :description, avatarUrl = :avatarUrl, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateGroupMetadata(id: UUID, title: String, description: String?, avatarUrl: String?, updatedAt: Long)
