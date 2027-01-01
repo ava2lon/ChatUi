@@ -97,9 +97,13 @@ class ChatViewModel @Inject constructor(
                         conversationRepository.getConversation(conversationId).first()
                     }.getOrNull()
                     if (activeConversation == null) {
+                        // Fail closed while offline or after revocation, but keep
+                        // rechecking so a transient network failure does not strand
+                        // an otherwise authorized user behind a permanently closed gate.
                         accessAllowed.value = false
                         clearSensitiveChatState()
-                        break
+                        delay(15_000L)
+                        continue
                     }
                     accessAllowed.value = true
                     delay(15_000L)
@@ -108,6 +112,10 @@ class ChatViewModel @Inject constructor(
         }
         viewModelScope.launch {
             messages.collect { items ->
+                if (!accessAllowed.value) {
+                    reactions.value = emptyMap()
+                    return@collect
+                }
                 runCatching { repository.getReactions(items.map { it.messageId }) }
                     .onSuccess { reactions.value = it }
             }
