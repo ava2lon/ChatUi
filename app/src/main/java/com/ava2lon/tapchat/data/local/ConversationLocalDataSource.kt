@@ -68,8 +68,8 @@ class ConversationLocalDataSource(
             // Insert only missing rows, then update fields owned by the server.
             // REPLACE would reset local creation time, avatar/description, pin/mute,
             // archive state and last-message metadata on every membership refresh.
-            conversationDao.insertMissing(parsed)
-            parsed.forEach { conversation ->
+            conversationDao.insertMissing(parsed.map { it.first })
+            parsed.forEach { (conversation, lastReadAt) ->
                 conversationDao.updateRemoteSummary(
                     id = conversation.id,
                     title = conversation.title,
@@ -78,11 +78,15 @@ class ConversationLocalDataSource(
                     unreadCount = conversation.unreadCount
                 )
             }
-            database.conversationParticipantDao().reconcileAccountMembership(
+            val participantDao = database.conversationParticipantDao()
+            participantDao.reconcileAccountMembership(
                 accountId = accountId,
-                activeConversationIds = parsed.map { it.id },
+                activeConversationIds = parsed.map { it.first.id },
                 now = now
             )
+            parsed.forEach { (conversation, lastReadAt) ->
+                participantDao.updateLastReadAt(accountId, conversation.id, lastReadAt)
+            }
         }
     }
 
