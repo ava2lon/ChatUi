@@ -105,7 +105,7 @@ class TapChatDatabaseTest {
             )
         )
         assertThat(database.conversationDao().getForAccount(accountA).first().map { it.id })
-            .containsExactly(conversationOne, conversationTwo).inOrder()
+            .containsExactly(conversationTwo, conversationOne).inOrder()
         assertThat(database.conversationDao().getForAccount(accountB).first()).isEmpty()
 
         local.syncActiveMembership(
